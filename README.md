@@ -19,6 +19,7 @@ zurückkehren. Dort gibt es auch neue Torpedos.
 - **Arcade:** 2 bis 6 Spieler jagen sich, jeder an seinem eigenen Handy im selben WLAN. Der erste Treffer gewinnt die Runde (`goal` in `app/arena.js`). Das Sonar zeigt Boote in der Nähe ungefähr und verrät dafür die eigene Richtung.
 - **Fahrzeuge:** Vor jeder Fahrt wählst du Küstenboot, Standardboot oder U-Kreuzer. In der Arcade-Lobby kommen
   Schnellboot, Korvette und Fischkutter dazu. Sie tauchen nicht und haben Wasserbomben.
+  Korvette und Kutter schicken außerdem ein Suchflugzeug los, das U-Boote ungefähr meldet.
 - **Kompass, Fahrt, Tiefe:** in jeder Ansicht bedienbar. Getaucht leert sich die Batterie, oben lädt sie.
 
 Die Sprache (Deutsch oder Englisch) folgt der Gerätesprache und lässt sich im Hauptmenü umstellen.

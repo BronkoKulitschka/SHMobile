@@ -226,6 +226,7 @@
     if (m.t === 'look') ARENA.look(a, slot, m.b);
     if (m.t === 'fire') ARENA.fire(a, slot, m.b);
     if (m.t === 'bomb') ARENA.bomb(a, slot);
+    if (m.t === 'plane') ARENA.plane(a, slot, m);
     if (m.t === 'sonar') ARENA.sonar(a, slot);
   }
   function guestLeft(mine, slot) {
@@ -340,7 +341,7 @@
     heardAt = performance.now();
   }
   function toHost(data) {
-    if (room.host) { const { t, b } = data; if (t === 'order') ARENA.order(room.arena, room.me, data); if (t === 'look') ARENA.look(room.arena, room.me, b); if (t === 'fire') ARENA.fire(room.arena, room.me, b); if (t === 'bomb') ARENA.bomb(room.arena, room.me); if (t === 'sonar') ARENA.sonar(room.arena, room.me); } else room.links.get(-1)?.send(data);
+    if (room.host) { const { t, b } = data; if (t === 'order') ARENA.order(room.arena, room.me, data); if (t === 'look') ARENA.look(room.arena, room.me, b); if (t === 'fire') ARENA.fire(room.arena, room.me, b); if (t === 'bomb') ARENA.bomb(room.arena, room.me); if (t === 'plane') ARENA.plane(room.arena, room.me, data); if (t === 'sonar') ARENA.sonar(room.arena, room.me); } else room.links.get(-1)?.send(data);
   }
   function flush() {
     const now = JSON.stringify(wishes());
@@ -375,6 +376,7 @@
     move(game.boat, game.boat.speed, game.boat.heading);
     for (const s of game.ships) if (s.v && s.sunkAt === undefined) { move(s, s.v, s.heading); const c = game.contacts[s.id]; if (c?.seen) { c.x = s.x; c.y = s.y; } }
     for (const t of game.torpedoes) { move(t, SIM.TORPEDO.speed, t.heading); t.run += SIM.TORPEDO.speed * dt; }
+    for (const q of game.planes) move(q, ARENA.RULES.plane.speed, q.heading);
     for (const q of game.shells) { move(q, SIM.GUN.speed, q.heading); q.run += SIM.GUN.speed * dt; }
     game.shells = game.shells.filter((q) => q.run < q.range);
   }
@@ -392,6 +394,7 @@
   const fire = (bearing) => { if (game && !game.arcade.down) toHost({ t: 'fire', b: bearing }); };
 
   const bomb = () => { if (game && !game.arcade.down && game.bombs && !game.bombReload) toHost({ t: 'bomb' }); };
+  const plane = ({ x, y }) => { if (game && !game.arcade.down && game.planeReady) toHost({ t: 'plane', x, y }); };
   const sonar = () => { if (game && !game.arcade.down && !game.arcade.sonar) { SOUND.play('ping'); toHost({ t: 'sonar' }); } };
 
   function init(hooks) {
@@ -408,5 +411,5 @@
     addEventListener('pagehide', closeRoom);
     fromLink();
   }
-  root.ARCADE = { init, open, quit, endNow, tick, fire, bomb, sonar, note, get room() { return room; } };
+  root.ARCADE = { init, open, quit, endNow, tick, fire, bomb, plane, sonar, note, get room() { return room; } };
 })(globalThis);
