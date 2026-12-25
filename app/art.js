@@ -229,9 +229,18 @@
   // Wassersäule nach einer Wasserbombe oder einem Fehlschuss. age: 0 bis 1
   function splash(g, x, y, scale, age, high = 30) {
     const h = Math.sin(Math.min(1, age * 1.15) * Math.PI) * high * scale;
-    if (h > 0) for (let i = -6; i <= 6; i++) { const top = h * (1 - Math.abs(i) * 0.11) * (0.75 + 0.3 * hash(i + 31)); rect(g, x + i * high * 0.05 * scale, y - top, high * 0.055 * scale, top, i % 2 ? C.foam : i % 3 ? '#a9cbbd' : C.bone); }
-    for (let i = 0; i < 16; i++) { const a = hash(i) * 6.3, d = age * high * (0.5 + hash(i + 9)); rect(g, x + Math.cos(a) * d * scale, y - Math.sin(age * 3.1) * high * hash(i + 4) * 1.2 * scale, scale, scale, C.bone); }
-    for (let i = 0; i < 14; i++) { const wide = (0.3 + age) * high; rect(g, x + (hash(i + 60) - 0.5) * 2 * wide * scale, y + hash(i + 70) * 4 * scale, (3 + hash(i) * 5) * scale, Math.max(1, 0.5 * scale), i % 3 ? C.foam : C.bone); }
+    if (h > 0) {
+      // Schmaler Strahl in der Mitte, ausgefranster Fuß, dunklere Schlieren
+      const half = high * 0.36 * scale, step = half > 24 ? 2 : 1;
+      for (let i = -Math.ceil(half); i <= half; i += step) {
+        const u = Math.abs(i) / Math.max(1, half), n = Math.round(i / step), rag = hash(n + 400), top = h * (0.74 * Math.exp(-u * u * 9) + 0.26 * (1 - u)) * (0.78 + 0.3 * rag);
+        if (top < 1) continue;
+        rect(g, x + i, y - top, step, top, u > 0.6 ? '#8fb8ac' : rag > 0.7 ? C.bone : rag > 0.3 ? C.foam : '#a9cbbd');
+        if (top > 8) { rect(g, x + i, y - top, step, Math.min(3, top * 0.1), C.bone); for (let q = 0; q < 2; q++) rect(g, x + i, y - top * (0.15 + 0.6 * hash(n * 3 + q)), step, top * 0.12, '#7ea99e'); rect(g, x + i, y - 2, step, 2, C.bone); }
+      }
+    }
+    for (let i = 0; i < 16; i++) { const a = hash(i) * 6.3, d = age * high * (0.5 + hash(i + 9)); rect(g, x + Math.cos(a) * d * scale, y - Math.sin(age * 3.1) * high * hash(i + 4) * 1.2 * scale, Math.min(3, scale), Math.min(3, scale), i % 3 ? C.bone : C.foam); }
+    for (let i = 0; i < 14; i++) { const wide = (0.3 + age) * high; rect(g, x + (hash(i + 60) - 0.5) * 2 * wide * scale, y + hash(i + 70) * 4 * scale, (3 + hash(i) * 5) * scale, Math.min(2, Math.max(1, 0.5 * scale)), i % 3 ? C.foam : C.bone); }
   }
   // Einschlag einer Granate: Blitz, Funken und Rauch. age: 0 bis 1
   function burst(g, x, y, scale, age) {
