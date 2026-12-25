@@ -537,7 +537,7 @@
     if (!SIM.canLook(s)) {
       gradientDeep(g, W, H);
       for (let i = 0; i < 90; i++) rect(g, (i * 47 + t * 6) % W, (i * 31 + t * (4 + (i % 3) * 2)) % H, 1 + (i % 7 === 0), 1, i % 5 ? '#3f7674' : '#7fae9f');
-      label(W / 2, H / 2, I18N.T('tooDeep'), '');
+      label(W / 2, H * 0.68, I18N.T('tooDeep'), '');
       return;
     }
     const day = sky(s.time), f = focal(W), horizon = Math.round(H / 2 + Math.sin(t * 0.9) * (surfaced ? 5 : 2));

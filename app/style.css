@@ -52,9 +52,11 @@ header { display: flex; gap: 10px; align-items: center; padding: 6px 8px; }
 #tools button[data-value=sonar] { min-width: 96px; }
 #tools button:disabled { background: var(--ink); color: #c3b795; }
 
-/* Kleine Handys: Knöpfe nebeneinander, damit unten Platz für Hinweise bleibt */
+/* Kleine Handys: Knöpfe auf beide Seiten verteilen, damit das Fadenkreuz frei bleibt */
 @container (max-height: 340px) {
-  #tools { display: flex; flex-wrap: wrap; justify-content: flex-end; max-width: 230px; }
+  #tools { left: 8px; grid-template-columns: auto auto; justify-content: space-between; grid-auto-flow: dense; pointer-events: none; }
+  #tools button { grid-column: 2; pointer-events: auto; }
+  #tools button:is([data-value=fire], [data-value=sonar], [data-value=clear]) { grid-column: 1; justify-self: start; }
 }
 @media (max-width: 345px) {
   header { gap: 6px; }
