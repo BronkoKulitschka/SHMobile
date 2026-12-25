@@ -1,7 +1,7 @@
 // Direkte Verbindung zwischen Handys im selben WLAN, ohne Server.
 // Beide Seiten tauschen ihre Verbindungsdaten über zwei QR-Codes aus: Einladung hin, Antwort zurück.
 (function (root) {
-  const PROTOCOL = 2; // erhöhen, sobald sich Nachrichten oder QR-Inhalt ändern
+  const PROTOCOL = 3; // erhöhen, sobald sich Nachrichten oder QR-Inhalt ändern
   const MAX_ADDRESSES = 5;
 
   // --- Verbindungsdaten: nur das Nötige aus dem SDP, damit der QR-Code grob und gut lesbar bleibt ---
