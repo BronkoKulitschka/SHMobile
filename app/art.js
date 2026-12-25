@@ -22,6 +22,15 @@
     return shades.get(id);
   }
 
+  const mixes = new Map();
+  function mix(a, b, k) {
+    if (k <= 0 || a === b) return a;
+    if (k >= 1) return b;
+    const id = a + b + k.toFixed(3);
+    if (!mixes.has(id)) { if (mixes.size > 3000) mixes.clear(); const q = rgb(b); mixes.set(id, '#' + rgb(a).map((v, i) => Math.round(v + (q[i] - v) * k).toString(16).padStart(2, '0')).join('')); }
+    return mixes.get(id);
+  }
+
   // Senkrechter Verlauf mit geordnetem Dithering
   function gradient(g, y0, h, colors) {
     const w = g.canvas.width, list = colors.map(rgb);
@@ -60,8 +69,9 @@
   }
   // Abendwolke: unten flach und kühl, oben bauschig und vom Licht gefärbt
   const clouds = new Map();
-  function cloud(g, x, y, w, seed) {
-    w = Math.round(w); const id = `${w}/${seed}`, h = Math.ceil(w * 0.24) + 3;
+  const EVENING = ['#f6cfae', '#e2ab9c', '#c48f98', '#a87c90'];
+  function cloud(g, x, y, w, seed, tones = EVENING) {
+    w = Math.round(w); const id = `${w}/${seed}/${tones[0]}`, h = Math.ceil(w * 0.24) + 3;
     if (!clouds.has(id)) {
       if (clouds.size > 60) clouds.clear();
       const c = layer(w, h), k = c.getContext('2d');
@@ -70,9 +80,9 @@
         const top = Math.round((h - 3) * Math.pow(1 - u * u, 0.8) * puff);
         for (let j = 0; j < top; j++) {
           const v = 1 - j / Math.max(1, top) + (BAYER[(j % 4) * 4 + (i % 4)] / 16 - 0.5) * 0.5;
-          rect(k, i, h - 3 - top + j, 1, 1, v > 0.72 ? '#f6cfae' : v > 0.42 ? '#e2ab9c' : v > 0.16 ? '#c48f98' : '#a87c90');
+          rect(k, i, h - 3 - top + j, 1, 1, tones[v > 0.72 ? 0 : v > 0.42 ? 1 : v > 0.16 ? 2 : 3]);
         }
-        if (Math.abs(u) < 0.8 && hash(Math.floor(i / 5) + seed * 17) > 0.45) rect(k, i, h - 2, 1, 1, '#a87c90');
+        if (Math.abs(u) < 0.8 && hash(Math.floor(i / 5) + seed * 17) > 0.45) rect(k, i, h - 2, 1, 1, tones[3]);
       }
       clouds.set(id, c);
     }
@@ -216,6 +226,24 @@
     }
   }
 
+  // Wassersäule nach einer Wasserbombe oder einem Fehlschuss. age: 0 bis 1
+  function splash(g, x, y, scale, age, high = 30) {
+    const h = Math.sin(Math.min(1, age * 1.15) * Math.PI) * high * scale;
+    if (h > 0) for (let i = -6; i <= 6; i++) { const top = h * (1 - Math.abs(i) * 0.11) * (0.75 + 0.3 * hash(i + 31)); rect(g, x + i * high * 0.05 * scale, y - top, high * 0.055 * scale, top, i % 2 ? C.foam : i % 3 ? '#a9cbbd' : C.bone); }
+    for (let i = 0; i < 16; i++) { const a = hash(i) * 6.3, d = age * high * (0.5 + hash(i + 9)); rect(g, x + Math.cos(a) * d * scale, y - Math.sin(age * 3.1) * high * hash(i + 4) * 1.2 * scale, scale, scale, C.bone); }
+    for (let i = 0; i < 14; i++) { const wide = (0.3 + age) * high; rect(g, x + (hash(i + 60) - 0.5) * 2 * wide * scale, y + hash(i + 70) * 4 * scale, (3 + hash(i) * 5) * scale, Math.max(1, 0.5 * scale), i % 3 ? C.foam : C.bone); }
+  }
+  // Einschlag einer Granate: Blitz, Funken und Rauch. age: 0 bis 1
+  function burst(g, x, y, scale, age) {
+    if (age < 0.25) { disc(g, x, y, (3 + age * 22) * scale, '#ff9a5c'); disc(g, x, y, (2 + age * 14) * scale, C.lamp); disc(g, x, y, (1 + age * 6) * scale, '#fff8e2'); }
+    for (let i = 0; i < 14; i++) { const a = hash(i) * 6.3, d = Math.sqrt(age) * (8 + 14 * hash(i + 5)); if (age < 0.7) rect(g, x + Math.cos(a) * d * scale, y - Math.abs(Math.sin(a)) * d * scale + age * age * 16 * scale, scale, scale, i % 2 ? C.lamp : '#ff9a5c'); }
+    smoke(g, x, y, scale, age * 9, 1 - age);
+  }
+  function smoke(g, x, y, scale, time, strength) {
+    for (let i = 0; i < 9; i++) { const k = (time * 0.12 + i / 9) % 1, r = (1.5 + k * 5) * scale; g.globalAlpha = 0.65 * (1 - k) * strength; disc(g, x - k * 16 * scale + Math.sin(i * 3) * 2 * scale, y - k * 32 * scale, r, '#38343f'); disc(g, x - k * 16 * scale - r * 0.2, y - k * 32 * scale - r * 0.3, r * 0.5, k < 0.2 ? '#e5793c' : '#625c6c'); }
+    g.globalAlpha = 1;
+  }
+
   // Treffer: erst Wassersäule, dann Schaum, Rauch und zwei Rettungsboote
   function sinking(g, x, y, scale, age) {
     if (age < 4) {
@@ -240,5 +268,5 @@
     }
   }
 
-  root.ART = { C, BAYER, SHIPS, submarine, layer, rgb, hash, shade, rect, gradient, line, disc, text, cloud, ship, sinking };
+  root.ART = { C, BAYER, SHIPS, submarine, layer, rgb, hash, shade, mix, rect, gradient, line, disc, text, cloud, ship, sinking, splash, burst, smoke };
 })(globalThis);
