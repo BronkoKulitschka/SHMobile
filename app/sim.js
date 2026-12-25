@@ -2,6 +2,7 @@
 // Alle Zahlen sind erfundene Spielwerte. Texte gibt es hier nicht, Ereignisse nennen nur ihren Schlüssel aus i18n.js.
 (function (root) {
   const WORLD = root.WORLD || require('./world.js');
+  const CRAFT = root.CRAFT || require('./craft.js');
   const { DRILLS, CENTRE, orbit } = root.DRILLS || require('./drills.js');
   const RAD = Math.PI / 180;
 
@@ -22,6 +23,7 @@
   const RANGE = { bridge: 4500, scope: 3000, listen: 6000, record: 1800 };
   // Reine Spielwerte, so gewählt, dass Vorhalten nötig ist und ein Schuss gut zu verfolgen bleibt
   const TORPEDO = { speed: 14, range: 2500, count: 6, reload: 12 };
+  const GUN = { speed: 90, range: 1700 };
   const SINK_SECONDS = 25;
   const RECORD_SECONDS = 4;
   const RECORD_ANGLE = 4;
@@ -84,13 +86,14 @@
     return { x: p.x + Math.sin(out) * d, y: p.y - Math.cos(out) * d };
   }
 
-  function newGame() {
+  // type: U-Boot-Typ aus craft.js
+  function newGame(type = 'standard') {
     const s = {
       version: 1, time: 0, status: 'playing',
       boat: { x: WORLD.start.x, y: WORLD.start.y, heading: WORLD.start.heading, targetHeading: WORLD.start.heading,
-        speed: 0, throttle: 1, depth: 0, depthOrder: 0, battery: 1, scopeUp: false },
+        speed: 0, throttle: 1, depth: 0, depthOrder: 0, battery: 1, scopeUp: false, type },
       waypoint: null, convoy: WORLD.convoyStart, ships: [], contacts: {}, recorded: {}, suspicion: 0,
-      lastKnown: null, aground: false, torpedoes: [], ammo: TORPEDO.count, reload: 0, fired: 0, sunk: 0,
+      lastKnown: null, aground: false, torpedoes: [], ammo: CRAFT.of(type).ammo, reload: 0, fired: 0, sunk: 0,
     };
     for (const d of WORLD.ships) {
       const p = routePoint(s.convoy + d.offset);
@@ -112,6 +115,7 @@
   }
   // Ergänzt Spielstände aus der Zeit vor den Torpedos
   function upgrade(s) { return { torpedoes: [], ammo: TORPEDO.count, reload: 0, fired: 0, sunk: 0, ...s }; }
+  const fullAmmo = (s) => CRAFT.of(s.boat.type).ammo;
   // Ein beschädigter Spielstand soll den Start nicht verhindern
   const usable = (s) => !!s && s.version === 1 && s.status === 'playing' && Number.isFinite(s.time) && Number.isFinite(s.boat?.x) && Number.isFinite(s.boat?.y)
     && Array.isArray(s.ships) && s.ships.length > 0 && s.ships.every((x) => defs[x?.id]) && !!s.contacts && !!s.recorded;
@@ -136,7 +140,7 @@
   const canLook = (s) => s.boat.depth <= 13;
 
   function stepBoat(s, dt, events) {
-    const b = s.boat;
+    const b = s.boat, c = CRAFT.of(b.type);
     if (s.waypoint) {
       if (dist(b, s.waypoint) < 80) {
         s.waypoint = null; b.throttle = 1; b.targetHeading = b.heading;
@@ -144,11 +148,11 @@
       } else b.targetHeading = bearing(b, s.waypoint);
     }
     const surfaced = isSurfaced(s);
-    let want = THROTTLE[b.throttle][surfaced ? 'surface' : 'submerged'];
+    let want = THROTTLE[b.throttle][surfaced ? 'surface' : 'submerged'] * (surfaced ? c.speed : c.dive);
     if (!surfaced && b.battery <= 0) want = clamp(want, -0.8, 0.8);
     b.speed += clamp(want - b.speed, -0.35 * dt, 0.35 * dt);
     const agility = Math.min(1, Math.abs(b.speed) / 1.5);
-    b.heading = turn(b.heading, b.targetHeading, 3 * agility * dt);
+    b.heading = turn(b.heading, b.targetHeading, 3 * c.turn * agility * dt);
 
     const nx = b.x + Math.sin(b.heading * RAD) * b.speed * dt;
     const ny = b.y - Math.cos(b.heading * RAD) * b.speed * dt;
@@ -165,7 +169,8 @@
     const target = Math.min(DEPTHS[b.depthOrder].depth, floor);
     b.depth += clamp(target - b.depth, -0.9 * dt, 0.9 * dt);
 
-    const drain = 0.00008 + 0.000035 * b.speed * b.speed;
+    if (c.surface) return;
+    const drain = (0.00008 + 0.000035 * b.speed * b.speed) / c.battery;
     const before = b.battery;
     b.battery = clamp(b.battery + (isSurfaced(s) ? 0.0015 : -drain) * dt, 0, 1);
     if (before >= 0.2 && b.battery < 0.2) events.push({ type: 'battery', key: 'evBattery' });
@@ -177,29 +182,32 @@
   // from und target brauchen x und y, target zusätzlich heading, v (Fahrt) und length.
   const launch = (from, heading) => ({ x: from.x, y: from.y, heading: norm(heading), run: 0 });
   // Bewegt den Torpedo, false = Reichweite zu Ende oder Land erreicht. Schritte bis 0,25 s verwenden.
-  function moveTorpedo(t, dt) {
-    const d = TORPEDO.speed * dt;
+  function moveTorpedo(t, dt, shot = TORPEDO) {
+    const d = shot.speed * dt;
     t.x += Math.sin(t.heading * RAD) * d; t.y -= Math.cos(t.heading * RAD) * d; t.run += d;
-    return t.run < TORPEDO.range && depthAt(t.x, t.y) > 3;
+    return t.run < (t.range || shot.range) && depthAt(t.x, t.y) > 3;
   }
   function torpedoHits(t, target) {
     const dx = t.x - target.x, dy = t.y - target.y, a = target.heading * RAD;
     return Math.abs(dx * Math.sin(a) - dy * Math.cos(a)) < target.length / 2 && Math.abs(dx * Math.cos(a) + dy * Math.sin(a)) < 12;
   }
   // Vorhalt: Richtung zum Treffpunkt, wenn das Ziel Kurs und Fahrt hält. null = nicht erreichbar.
-  function leadBearing(from, target) {
+  function leadBearing(from, target, shot = TORPEDO) {
     const dx = target.x - from.x, dy = target.y - from.y, v = target.v || 0;
     const vx = Math.sin(target.heading * RAD) * v, vy = -Math.cos(target.heading * RAD) * v;
-    const a = TORPEDO.speed ** 2 - v * v, b = dx * vx + dy * vy;
+    const a = shot.speed ** 2 - v * v, b = dx * vx + dy * vy;
     const t = (b + Math.sqrt(b * b + a * (dx * dx + dy * dy))) / a;
-    if (t * TORPEDO.speed > TORPEDO.range) return null;
+    if (t * shot.speed > shot.range) return null;
     return bearing(from, { x: target.x + vx * t, y: target.y + vy * t });
   }
+
+  // Vorhalt für die gezielte Waffe des eigenen Boots
+  const aimBearing = (s, target) => leadBearing(s.boat, target, CRAFT.of(s.boat.type).weapon === 'gun' ? GUN : TORPEDO);
 
   function fire(s, heading) {
     if (s.status !== 'playing' || !canShoot(s) || s.reload > 0 || s.ammo < 1) return false;
     s.torpedoes.push(launch(s.boat, heading));
-    s.ammo--; s.fired++; s.reload = TORPEDO.reload;
+    s.ammo--; s.fired++; s.reload = CRAFT.of(s.boat.type).reload;
     return true;
   }
   function stepTorpedoes(s, dt, events) {
@@ -223,7 +231,7 @@
       events.push({ type: 'miss', key: 'evMiss' });
       return false;
     });
-    if (s.drill && !s.ammo && !s.reload) s.ammo = TORPEDO.count;
+    if (s.drill && !s.ammo && !s.reload) s.ammo = fullAmmo(s);
     // Beim freien Üben tauchen versenkte Schiffe wieder auf
     if (s.drill && drillOf(s).respawn) for (const x of s.ships) if (s.time - x.sunkAt > SINK_SECONDS + 15) { delete x.sunkAt; delete s.recorded[x.id]; }
   }
@@ -254,8 +262,8 @@
 
   // Wie weit das Boot bemerkt werden kann
   function noticeRange(s, watcherKind) {
-    const b = s.boat, noise = Math.abs(b.speed);
-    if (isSurfaced(s)) return watcherKind === 'escort' ? 1600 : 1000;
+    const b = s.boat, c = CRAFT.of(b.type), noise = Math.abs(b.speed) * c.noise;
+    if (isSurfaced(s)) return (watcherKind === 'escort' ? 1600 : 1000) * c.profile;
     if (watcherKind !== 'escort') return 0;
     if (canLook(s)) return 300 + noise * 120 + (b.scopeUp ? 250 : 0);
     return 150 + noise * 70;
@@ -330,13 +338,13 @@
     if (s.drill) { if (s.status === 'playing') stepDrill(s, events); return events; }
     if (s.status === 'playing' && dist(s.boat, WORLD.harbour) < WORLD.harbour.r) {
       if (s.sunk) { s.status = 'won'; events.push({ type: 'end' }); }
-      else if (s.ammo < TORPEDO.count) { s.ammo = TORPEDO.count; events.push({ type: 'refill', key: 'evRefill' }); }
+      else if (s.ammo < fullAmmo(s)) { s.ammo = fullAmmo(s); events.push({ type: 'refill', key: 'evRefill' }); }
     }
     return events;
   }
 
-  const SIM = { THROTTLE, DEPTHS, RANGE, TORPEDO, SINK_SECONDS, defs, legs, routeLength, clamp, norm, angleDiff, dist, bearing, coastRadius, depthAt, pathClear, lineClear, usable,
-    routePoint, escortStation, newGame, newDrill, drillOf, nextStep, targetCount, upgrade, canShoot, fire, launch, moveTorpedo, torpedoHits, leadBearing, step, stepBoat, isSurfaced, canLook, noticeRange };
+  const SIM = { THROTTLE, DEPTHS, RANGE, TORPEDO, GUN, SINK_SECONDS, defs, legs, routeLength, clamp, norm, angleDiff, dist, bearing, coastRadius, depthAt, pathClear, lineClear, usable,
+    routePoint, escortStation, newGame, newDrill, drillOf, nextStep, targetCount, upgrade, canShoot, fire, launch, moveTorpedo, torpedoHits, leadBearing, aimBearing, step, stepBoat, isSurfaced, canLook, noticeRange };
   root.SIM = SIM;
   if (typeof module !== 'undefined') module.exports = SIM;
 })(globalThis);
