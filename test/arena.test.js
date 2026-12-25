@@ -6,7 +6,7 @@ const { RULES } = ARENA;
 
 // Zwei Boote mit festem Platz: Boot 1 steht aufgetaucht 800 m nördlich von Boot 0
 function duel(depth = 0) {
-  const a = ARENA.newArena([0, 1], () => 0), [p, o] = a.players;
+  const a = ARENA.newArena([0, 1], { goal: 3, random: () => 0 }), [p, o] = a.players;
   for (const [q, y] of [[p, 7000], [o, 6200]]) { Object.assign(q.boat, { x: 5000, y, heading: 90, targetHeading: 90 }); q.safeUntil = 0; }
   Object.assign(o.boat, { depth, depthOrder: depth > 13 ? 2 : depth ? 1 : 0 });
   return a;
@@ -91,9 +91,22 @@ test('Niemand verlässt das Revier', () => {
   assert.ok(ARENA.takeEvents(a, 0).some((e) => e.key === 'arcEdge'));
 });
 
-test('Die Runde endet nach der Zeit oder wenn nur noch einer übrig ist', () => {
-  const a = duel(45); run(a, RULES.seconds + 1);
+test('Der entscheidende Treffer beendet die Runde kurz danach, weitere zählen nicht', () => {
+  assert.equal(ARENA.newArena([0, 1]).goal, 1);
+  const a = duel(); a.goal = 1;
+  ARENA.fire(a, 0, 0);
+  while (!a.players[0].score) ARENA.step(a, 1 / 30);
+  assert.equal(a.over, false);
+  assert.equal(ARENA.viewFor(a, 1).arcade.won, true);
+  assert.equal(ARENA.fire(a, 0, 0), false);
+  run(a, RULES.finale / RULES.pace + 0.1);
   assert.equal(a.over, true);
+  assert.deepEqual(ARENA.scores(a), [{ slot: 0, score: 1 }, { slot: 1, score: 0 }]);
+});
+
+test('Ohne Treffer läuft die Runde weiter, mit nur einem Boot endet sie', () => {
+  const a = duel(45); run(a, 400);
+  assert.equal(a.over, false);
   const b = ARENA.newArena([0, 2, 3]);
   ARENA.leave(b, 2); assert.equal(b.over, false);
   ARENA.leave(b, 0); assert.equal(b.over, true);

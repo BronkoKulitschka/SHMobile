@@ -355,12 +355,15 @@
     for (const s of game.ships) if (s.v && s.sunkAt === undefined) { move(s, s.v, s.heading); const c = game.contacts[s.id]; if (c?.seen) { c.x = s.x; c.y = s.y; } }
     for (const t of game.torpedoes) { move(t, SIM.TORPEDO.speed, t.heading); t.run += SIM.TORPEDO.speed * dt; }
   }
+  // Nur der Gastgeber kann eine Runde vorzeitig beenden, beim nächsten Bild ist sie vorbei
+  const endNow = () => { if (room?.arena) room.arena.over = true; };
   function endRound() { game = null; ui.stop(); lobby(); }
 
   // Dauerhafter Hinweis unten im Bild
   function note() {
     if (!game) return '';
     if (game.arcade.quiet) return T('arcQuiet');
+    if (game.arcade.won && game.arcade.down) return T('arcSunk', { ship: I18N.pickText(SIM.defs[game.arcade.by].name) });
     return game.arcade.down ? T('arcDown', { ship: I18N.pickText(SIM.defs[game.arcade.by].name), n: game.arcade.down }) : '';
   }
   const fire = (bearing) => { if (game && !game.arcade.down) toHost({ t: 'fire', b: bearing }); };
@@ -379,5 +382,5 @@
     addEventListener('pagehide', closeRoom);
     fromLink();
   }
-  root.ARCADE = { init, open, quit, tick, fire, note, get room() { return room; } };
+  root.ARCADE = { init, open, quit, endNow, tick, fire, note, get room() { return room; } };
 })(globalThis);

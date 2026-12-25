@@ -1,7 +1,7 @@
 // Offline-Betrieb: Eine Fassung wird immer als Ganzes gespeichert und als Ganzes ausgeliefert.
 // So treffen nie Dateien aus zwei Versionen aufeinander. Eine neue Fassung gilt ab dem nächsten Start.
 const PREFIX = 'nebelsund-';
-const VERSION = 'f427055904'; // setzt tools/stamp.js
+const VERSION = 'a81d52ded0'; // setzt tools/stamp.js
 const CACHE = PREFIX + VERSION;
 const APP = ['style.css', 'arcade.css', 'i18n.js', 'world.js', 'drills.js', 'sim.js', 'art.js', 'views.js', 'net.js', 'meet.js', 'arena.js', 'arcade.js', 'main.js'].map((f) => `app/${f}?v=${VERSION}`);
 const VENDOR = ['jsqr.js', 'qrcode.js'].map((f) => `vendor/${f}?v=${VERSION}`);

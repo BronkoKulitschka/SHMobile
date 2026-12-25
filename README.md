@@ -16,7 +16,7 @@ zurückkehren. Dort gibt es auch neue Torpedos.
   Danach zeigt eine gelbe Marke den Vorhalt: Fadenkreuz darauf und „Feuer“.
 - **Tutorial:** Führt Schritt für Schritt durch alle Anzeigen und Befehle bis zum ersten Treffer.
 - **Übungsplatz:** Steuern, Tauchen, Periskop, Schießen und Ausweichen einzeln üben, ohne die laufende Fahrt zu gefährden.
-- **Arcade:** 2 bis 6 Spieler jagen sich in Runden zu 5 Minuten, jeder an seinem eigenen Handy im selben WLAN.
+- **Arcade:** 2 bis 6 Spieler jagen sich, jeder an seinem eigenen Handy im selben WLAN. Der erste Treffer gewinnt die Runde (`goal` in `app/arena.js`).
 - **Kompass, Fahrt, Tiefe:** in jeder Ansicht bedienbar. Getaucht leert sich die Batterie, oben lädt sie.
 
 Die Sprache (Deutsch oder Englisch) folgt der Gerätesprache und lässt sich im Hauptmenü umstellen.

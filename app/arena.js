@@ -7,7 +7,9 @@
   const RAD = Math.PI / 180;
 
   const RULES = {
-    players: 6, seconds: 300,
+    players: 6,
+    goal: 1, // so viele Treffer gewinnen die Runde
+    finale: 14, // Bordzeit nach dem entscheidenden Treffer, damit man ihn noch sieht
     pace: 4, // so viel schneller als im Einsatz vergeht die Zeit
     zone: { x: 5000, y: 4600, r: 2600 },
     ammo: 4, refill: 40, // Bordzeit, nach der ein Torpedo nachkommt
@@ -47,8 +49,8 @@
       contacts: {}, recorded: {}, aim: null, look: null, notice: 0 });
   }
 
-  function newArena(slots, random = Math.random) {
-    const arena = { time: 0, left: RULES.seconds, over: false, random, torpedoes: [], players: slots.map((slot) => ({ slot, id: boatId(slot), score: 0, order: 0, events: [] })) };
+  function newArena(slots, { goal = RULES.goal, random = Math.random } = {}) {
+    const arena = { time: 0, goal, endAt: null, over: false, random, torpedoes: [], players: slots.map((slot) => ({ slot, id: boatId(slot), score: 0, order: 0, events: [] })) };
     for (const p of arena.players) place(arena, p);
     return arena;
   }
@@ -76,7 +78,7 @@
   }
   function fire(arena, slot, heading) {
     const p = player(arena, slot);
-    if (!p || arena.over || !alive(p) || !Number.isFinite(heading) || !SIM.canLook(p) || p.reload > 0 || p.ammo < 1) return false;
+    if (!p || arena.over || arena.endAt !== null || !alive(p) || !Number.isFinite(heading) || !SIM.canLook(p) || p.reload > 0 || p.ammo < 1) return false;
     arena.torpedoes.push({ ...SIM.launch(p.boat, heading), owner: slot });
     p.ammo--; p.reload = SIM.TORPEDO.reload; p.safeUntil = 0;
     return true;
@@ -118,12 +120,13 @@
     arena.torpedoes = arena.torpedoes.filter((t) => {
       const running = SIM.moveTorpedo(t, dt);
       // Auf Tauchtiefe „Tief“ laufen Torpedos über das Boot hinweg
-      const hit = arena.players.find((p) => p.slot !== t.owner && alive(p) && arena.time >= p.safeUntil && SIM.canLook(p)
+      const hit = arena.endAt === null && arena.players.find((p) => p.slot !== t.owner && alive(p) && arena.time >= p.safeUntil && SIM.canLook(p)
         && SIM.torpedoHits(t, { x: p.boat.x, y: p.boat.y, heading: p.boat.heading, length: RULES.length }));
       if (hit) {
         const by = player(arena, t.owner);
         hit.sunkAt = arena.time; hit.sunkBy = by.id; hit.look = null; hit.boat.speed = 0; hit.waypoint = null;
         by.score++;
+        if (by.score >= arena.goal) arena.endAt = arena.time + RULES.finale;
         tell(by, 'evHit', hit.id);
         for (const o of arena.players) {
           delete o.recorded[hit.id];
@@ -190,16 +193,15 @@
 
   // Lässt echte Sekunden vergehen
   function step(arena, seconds) {
-    let left = Math.min(seconds, arena.left) * RULES.pace;
+    let left = seconds * RULES.pace;
     while (left > 1e-6 && !arena.over) {
       const dt = Math.min(0.25, left); left -= dt;
       arena.time += dt;
       for (const p of arena.players) stepPlayer(arena, p, dt);
       stepTorpedoes(arena, dt);
       stepSenses(arena, dt);
+      if (arena.endAt !== null && arena.time >= arena.endAt) arena.over = true;
     }
-    arena.left = Math.max(0, arena.left - seconds);
-    if (!arena.left) arena.over = true;
   }
 
   // --- Sicht eines Spielers, in derselben Form wie ein Spielstand aus sim.js ---
@@ -229,7 +231,7 @@
       waypoint: p.waypoint && { x: Math.round(p.waypoint.x), y: Math.round(p.waypoint.y) }, aground: p.aground,
       ships, contacts, torpedoes, recorded: Object.fromEntries(Object.entries(p.recorded).map(([k, v]) => [k, r3(v)])), aim: p.aim,
       suspicion: r3(p.notice), ammo: p.ammo, reload: r1(p.reload / RULES.pace), sunk: p.score,
-      arcade: { left: Math.ceil(arena.left), down: alive(p) ? 0 : Math.ceil((RULES.down - (arena.time - p.sunkAt)) / RULES.pace), by: p.sunkBy, rank: 1 + arena.players.filter((o) => o.score > p.score).length, of: arena.players.length },
+      arcade: { clock: Math.floor(arena.time / RULES.pace), goal: arena.goal, won: arena.endAt !== null, down: alive(p) ? 0 : Math.ceil((RULES.down - (arena.time - p.sunkAt)) / RULES.pace), by: p.sunkBy, rank: 1 + arena.players.filter((o) => o.score > p.score).length, of: arena.players.length },
     };
   }
   // Meldungen seit dem letzten Abruf

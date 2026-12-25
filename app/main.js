@@ -233,7 +233,7 @@
   }
   function pause() {
     // Die anderen spielen weiter, deshalb hält hier nichts an
-    if (game.arcade) return sheet(T('arcade'), [T('arcNoPause')], [[T('continue'), resume], [T('arcLeave'), ARCADE.quit]]);
+    if (game.arcade) return sheet(T('arcade'), [T('arcNoPause')], [[T('continue'), resume], ...(ARCADE.room?.host ? [[T('arcEnd'), ARCADE.endNow]] : []), [T('arcLeave'), ARCADE.quit]]);
     if (game.drill) {
       const id = game.drill.id;
       return sheet(T('pause'), [T('drillPause', { name: drillName(id) })], [[T('continue'), resume], [T('restartDrill'), () => startDrill(id)], [T('drills'), drillMenu], [T('mainMenu'), showMenu]]);
@@ -273,10 +273,10 @@
     press($('time'), rate); press($('tabs'), station); press($('throttle'), b.throttle); press($('depth'), b.depthOrder);
     $('tabs').children[2].textContent = T(SIM.isSurfaced(game) ? 'bridge' : 'periscope');
     $('game').classList.toggle('arcade', !!game.arcade);
-    if (game.arcade) { const n = game.arcade.left; set('leftTime', `${Math.floor(n / 60)}:${String(n % 60).padStart(2, '0')}`); set('rank', T('arcRank', { n: game.arcade.rank, of: game.arcade.of })); }
+    if (game.arcade) { const n = game.arcade.clock; set('leftTime', `${Math.floor(n / 60)}:${String(n % 60).padStart(2, '0')}`); set('rank', T('arcRank', { n: game.arcade.rank, of: game.arcade.of })); }
     const steps = game.drill && SIM.drillOf(game).steps.length;
     set('goalName', T(steps ? 'drill' : 'sunk'));
-    set('goal', steps ? `${Math.min(game.drill.step + 1, steps)}/${steps}` : game.drill || game.arcade ? String(game.sunk) : `${game.sunk}/${SIM.targetCount(game)}`);
+    set('goal', steps ? `${Math.min(game.drill.step + 1, steps)}/${steps}` : game.arcade ? `${game.sunk}/${game.arcade.goal}` : game.drill ? String(game.sunk) : `${game.sunk}/${SIM.targetCount(game)}`);
     const fire = $('tools').querySelector('[data-value=fire]');
     if (fire) {
       const text = game.reload > 0 ? T('reload', { n: Math.ceil(game.reload) }) : game.ammo ? `${T('fire')} ${game.ammo}` : T('noTorpedo');
