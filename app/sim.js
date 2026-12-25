@@ -23,7 +23,7 @@
   const RANGE = { bridge: 4500, scope: 3000, listen: 6000, record: 1800 };
   // Reine Spielwerte, so gewählt, dass Vorhalten nötig ist und ein Schuss gut zu verfolgen bleibt
   const TORPEDO = { speed: 14, range: 2500, count: 6, reload: 12 };
-  const GUN = { speed: 90, range: 1700 };
+  const GUN = { speed: 60, range: 1200 };
   const SINK_SECONDS = 25;
   const RECORD_SECONDS = 4;
   const RECORD_ANGLE = 4;
