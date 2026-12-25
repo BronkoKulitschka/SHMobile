@@ -240,7 +240,7 @@
   }
 
   // Schnittbild des eigenen Fahrzeugs. mast: wie weit das Periskop ausgefahren ist. alarm: 0 bis 1
-  function boat(g, ox, oy, time, spinning, mast, battery, type, color, alarm = 0) {
+  function boat(g, ox, oy, time, spinning, mast, battery, type, color, alarm = 0, damage = 0) {
     ox = Math.round(ox); oy = Math.round(oy);
     const p = planOf(type), cx = ox + p.cx, cy = oy + p.cy;
     if (!p.surface && mast) {
@@ -266,6 +266,14 @@
         if (on) { g.globalAlpha = 0.16; rect(g, l, y - 10, iw, 22, '#ff5a3c'); g.globalAlpha = 1; }
       }
     });
+    // Schäden: Wasser dringt ein, Funken sprühen, bei schweren Treffern brennt es
+    for (let n = 0; n < Math.ceil(damage * p.rooms.length); n++) {
+      const [, x, w, dy = 0] = p.rooms[(n * 2 + 1) % p.rooms.length], l = cx + x + 2, y = cy + dy, iw = w - 4, level = Math.round(2 + damage * 6 + Math.sin(time * 2 + n));
+      g.globalAlpha = 0.6; rect(g, l, y + 11 - level, iw, level, C.sea1); g.globalAlpha = 1; rect(g, l, y + 11 - level, iw, 1, C.foam);
+      for (let i = 0; i < 7; i++) { const k = (time * 1.6 + i / 7) % 1; rect(g, l + 2 + k * 9, y - 6 + k * k * (16 - level), 1, 2, i % 2 ? C.foam : '#8fc0b2'); }
+      if (damage > 0.4 && Math.sin(time * 5 + n * 3) > 0.4) for (let i = 0; i < 5; i++) rect(g, l + iw - 5 - hash(i + Math.floor(time * 9)) * 7, y - 7 + hash(i * 3 + Math.floor(time * 9)) * 8, 1, 1, i % 2 ? '#fff0bf' : C.lamp);
+      if (damage > 0.6 && n === 0) for (let i = 0; i < 6; i++) { const h = 3 + 5 * hash(i + Math.floor(time * 8)); rect(g, l + iw * 0.4 + i * 2, y + 11 - level - h, 2, h, i % 2 ? '#ff9a5c' : C.lamp); }
+    }
     if (p.surface) { // Wache an Deck
       const at = type === 'corvette' ? -70 : type === 'speedboat' ? -62 : 8, a = time * 0.4;
       sailor(g, cx + at + Math.sin(a) * 4, cy + p.deck - 14, '#e8b23c', '#f3e8cf', Math.cos(a) < 0, Math.floor(time * 4) % 2);

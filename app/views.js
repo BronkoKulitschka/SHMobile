@@ -1,12 +1,57 @@
 // Die drei Stationen: Zentrale, Karte, Periskop. Jede zeichnet auf eine niedrig aufgelöste Fläche.
 (function (root) {
-  const { C, BAYER, layer, rect, gradient, line, disc, text, cloud, shade, hash } = ART;
+  const { C, BAYER, layer, rect, gradient, line, disc, text, cloud, shade, mix, hash } = ART;
   const RAD = Math.PI / 180;
   const cache = {};
-  function cached(key, w, h, draw) {
-    const id = `${w}x${h}`;
+  function cached(key, w, h, draw, variant = '') {
+    const id = `${w}x${h}${variant}`;
     if (!cache[key] || cache[key].id !== id) { const c = layer(w, h); draw(c.getContext('2d'), w, h); cache[key] = { id, c }; }
     return cache[key].c;
+  }
+
+  // --- Tageszeit und Wetter: folgen nur der Bordzeit, deshalb sehen in der Arcade-Runde alle dasselbe
+  const DAY = 3600;
+  const HOURS = [ // [Anteil des Tages, Himmel, See, Wolken, Sterne, Abdunklung, Sonnenhöhe]
+    [0, C.sky, ['#c98f82', C.sea0, C.sea1, C.sea2, C.sea3], ['#f6cfae', '#e2ab9c', '#c48f98', '#a87c90'], 0, 0, 0],
+    [0.12, ['#2b3358', '#4a4a78', '#7a5f86', '#b07a86', '#d99a80'], ['#9a7480', '#3f6f75', '#28595f', '#1a444c', '#11323b'], ['#c99a9a', '#a87c90', '#7d6688', '#5f5579'], 0.4, 0.1, -0.2],
+    [0.25, ['#0e1630', '#16213f', '#22305a', '#31426e', '#4a5e86'], ['#4a6282', '#2a4d64', '#1d3d52', '#142e40', '#0d2030'], ['#7f8db0', '#5f6d95', '#465479', '#354263'], 1, 0.15, -1],
+    [0.58, ['#0e1630', '#16213f', '#22305a', '#31426e', '#4a5e86'], ['#4a6282', '#2a4d64', '#1d3d52', '#142e40', '#0d2030'], ['#7f8db0', '#5f6d95', '#465479', '#354263'], 1, 0.15, -1],
+    [0.68, ['#3a4a7c', '#6a6c9c', '#a58aac', '#e0a8a4', '#fbd3a4'], ['#d0aa9c', '#5a8f94', '#35747a', '#22555e', '#153f49'], ['#ffe0c4', '#eebbaa', '#c99aac', '#9a86a8'], 0.15, 0.04, 0],
+    [0.8, ['#4f86b4', '#6fa2c4', '#95bfd0', '#bcd8d8', '#e6ecd6'], ['#a6cfc8', '#4f9a9a', '#2f7d82', '#22626a', '#184a54'], ['#ffffff', '#e9f0ee', '#c4d6dc', '#a3bccb'], 0, 0, 0.75],
+    [0.92, ['#5a7aa6', '#8a97b4', '#c3a9a8', '#eebb92', '#fbd79c'], ['#d6b490', '#549490', '#31757a', '#205a62', '#164650'], ['#fff0d2', '#f3cfae', '#d0a8a4', '#ac94a6'], 0, 0, 0.3],
+  ];
+  HOURS.push([1, ...HOURS[0].slice(1)]);
+  let nowAt = -1, now = null;
+  function sky(time) {
+    const step = Math.floor(((time % DAY) + DAY) % DAY / 40), p = step * 40 / DAY; // alle 40 Sekunden ein kleiner Schritt
+    if (step === nowAt) return now;
+    const i = HOURS.findIndex((h, n) => p < HOURS[n + 1][0]), a = HOURS[i], b = HOURS[i + 1], k = (p - a[0]) / (b[0] - a[0]);
+    const list = (n) => a[n].map((c, j) => mix(c, b[n][j], k)), num = (n) => a[n] + (b[n] - a[n]) * k, bump = (from, to) => SIM.clamp(Math.min(p - from, to - p) / 0.03, 0, 1);
+    nowAt = step;
+    now = { step, sky: list(1), sea: list(2), clouds: list(3), stars: num(4), dim: num(5), sun: num(6), moon: p > 0.18 && p < 0.66 ? Math.sin((p - 0.18) / 0.48 * Math.PI) : 0, rain: Math.max(bump(0.4, 0.52), bump(0.84, 0.9) * 0.7) };
+    if (now.rain) now.clouds = now.clouds.map((c) => mix(c, '#4a5568', now.rain * 0.4));
+    return now;
+  }
+  function moon(g, x, y, r) {
+    disc(g, x, y, r + 3, '#3d4d78'); disc(g, x, y, r, '#f3ecd2'); disc(g, x + r * 0.3, y + r * 0.1, r * 0.75, '#fffbea');
+    for (const [dx, dy, q] of [[-0.45, -0.2, 0.2], [0.1, 0.45, 0.24], [-0.1, -0.55, 0.13], [0.5, -0.1, 0.14]]) disc(g, x + dx * r, y + dy * r, q * r, '#d3cbb0');
+  }
+  function stars(g, W, H, day, t, shift = 0) {
+    if (day.stars < 0.1) return;
+    for (let i = 0; i < 110 * day.stars; i++) {
+      const x = ((hash(i) * W * 1.3 + shift) % (W * 1.3) + W * 1.3) % (W * 1.3), y = hash(i + 300) * hash(i + 77) * H, twinkle = Math.sin(t * 1.5 + i * 2.4);
+      rect(g, x, y, 1, 1, twinkle > 0.3 ? '#fff0bf' : '#8f98b4');
+      if (i % 17 === 0 && twinkle > 0.4) { rect(g, x - 1, y, 3, 1, '#c3cbe0'); rect(g, x, y - 1, 1, 3, '#c3cbe0'); }
+    }
+  }
+  function rain(g, W, H, t, amount) {
+    if (!amount) return;
+    g.globalAlpha = 0.45;
+    for (let i = 0; i < 130 * amount; i++) {
+      const v = 220 + hash(i) * 120, y = (hash(i + 5) * H + t * v) % (H + 20) - 10, x = ((hash(i + 9) * W * 1.2 - t * v * 0.25) % (W * 1.2) + W * 1.2) % (W * 1.2);
+      rect(g, x, y, 1, 4, '#b6cbd8'); rect(g, x - 1, y + 4, 1, 4, '#b6cbd8');
+    }
+    g.globalAlpha = 1;
   }
 
   // Ferne Hügelkette mit hellem Kamm, unten im Dunst gerastert
@@ -30,20 +75,26 @@
 
   // --- Zentrale -------------------------------------------------------------
   function control(g, W, H, s, t) {
-    const water = Math.round(H * 0.36), b = s.boat, plan = ART.planOf(b.type), sunX = Math.round(W * 0.78);
+    const water = Math.round(H * 0.36), b = s.boat, plan = ART.planOf(b.type), sunX = Math.round(W * 0.78), day = sky(s.time), sunY = water - 18 - day.sun * water * 0.45;
+    const deep = (c) => mix(c, '#0b1a2c', day.dim * 2.6);
     g.drawImage(cached('control', W, H, (k) => {
-      gradient(k, 0, water, C.sky);
-      for (const [x, y, w, seed] of [[0.2, 0.5, 90, 1], [0.62, 0.36, 120, 2], [0.42, 0.7, 54, 3], [0.92, 0.62, 70, 4]]) cloud(k, W * x, water * y, w, seed);
-      disc(k, sunX, water - 18, 21, '#fbdca4'); disc(k, sunX, water - 18, 19, C.sun);
-      hills(k, W, water, 22, '#9c7088', 4); hills(k, W, water, 14, '#7a5a78', 1);
-      gradient(k, water, H - water, [C.sea1, C.sea2, C.sea3, C.sea4, C.sea4]);
+      gradient(k, 0, water, day.sky); stars(k, W, water * 0.9, day, 0);
+      if (day.moon) moon(k, W * 0.24, water * (0.75 - day.moon * 0.4), 11);
+      if (day.sun > -0.9) { disc(k, sunX, sunY, 21, mix(day.sky[4], C.sun, 0.4)); disc(k, sunX, sunY, 19, C.sun); }
+      for (const [x, y, w, seed] of [[0.2, 0.5, 90, 1], [0.62, 0.36, 120, 2], [0.42, 0.7, 54, 3], [0.92, 0.62, 70, 4]]) cloud(k, W * x, water * y, w, seed, day.clouds);
+      hills(k, W, water, 22, mix('#9c7088', day.sky[1], 0.45 + day.stars * 0.4), 4); hills(k, W, water, 14, mix('#7a5a78', day.sky[0], 0.4 + day.stars * 0.4), 1);
+      gradient(k, water, H - water, [C.sea1, C.sea2, C.sea3, C.sea4, C.sea4].map(deep));
       // Lichtbahnen
       for (let i = 0; i < 6; i++) for (let y = 0; y < H * 0.38; y++) {
         const wide = 13 - y / 18, left = Math.round(W * (0.08 + i * 0.17) - y * 0.5), fade = y / (H * 0.38);
-        for (let x = 0; x < wide; x++) if (BAYER[(y % 4) * 4 + ((left + x + 400) % 4)] / 16 > 0.35 + fade * 0.65) rect(k, left + x, water + y, 1, 1, i % 2 ? '#2f6a6c' : '#3b7675');
+        for (let x = 0; x < wide; x++) if (BAYER[(y % 4) * 4 + ((left + x + 400) % 4)] / 16 > 0.35 + fade * 0.65) rect(k, left + x, water + y, 1, 1, deep(i % 2 ? '#2f6a6c' : '#3b7675'));
       }
-    }), 0, 0);
+    }, day.step), 0, 0);
     const drift = s.time * Math.abs(b.speed) * 1.4;
+    for (let i = 0; i < 4 && day.stars < 0.5; i++) { // Möwen
+      const x = W + 30 - ((t * (12 + i * 2) + i * 97) % (W + 60)), y = water * (0.42 + i * 0.08) + Math.sin(t * 0.8 + i) * 6, up = Math.floor(t * 4 + i * 1.3) % 3;
+      rect(g, x - 5, y - up, 3, 1, C.bone); rect(g, x - 2, y + (up ? 0 : 1), 4, 1, C.bone); rect(g, x + 2, y - up, 3, 1, C.bone); rect(g, x - 2, y + 1, 1, 1, C.lamp);
+    }
     const bed = SIM.clamp(SIM.depthAt(b.x, b.y), 4, 90);
     const deepest = H - water - 44, toY = (d) => water + (Math.min(d, 60) / 60) * deepest;
     const floorY = bed < 60 ? toY(bed) + Math.max(48, plan.draft + 18) : H + 60;
@@ -54,6 +105,12 @@
         const at = x + from, y = Math.round(ground(at)), r = hash(at);
         if (y < H) {
           rect(g, x, y, 1, H - y, '#0a1d22'); rect(g, x, y, 1, 1, '#4a6d5c'); rect(g, x, y + 1, 1, 1 + (at % 3 ? 1 : 2), '#274840'); rect(g, x, y + 5 + r * 14, 1, 1, '#1a363a');
+        }
+        if (at % 620 === 300) wreck(g, x, y);
+        if (at % 41 === 7 && r < 0.6) { // Korallen und Seesterne
+          const c = ['#a85a5c', '#b9855a', '#7d5f8c'][Math.floor(r * 10) % 3];
+          if (r < 0.3) for (let j = 0; j < 5; j++) { const h = 4 + hash(at + j) * 7; rect(g, x + j * 2, y - h, 1, h, c); rect(g, x + j * 2 - 1, y - h, 3, 1, shade(c, 0.25)); }
+          else { rect(g, x - 2, y - 1, 5, 1, c); rect(g, x, y - 3, 1, 4, c); rect(g, x - 1, y, 1, 1, c); rect(g, x + 1, y, 1, 1, c); }
         }
         if (r > 0.955) { const size = 3 + hash(at + 9) * 5; disc(g, x, y + 1, size, '#16302f'); disc(g, x - 1, y - 1, size * 0.55, '#31534b'); }
         else if (r < 0.06) {
@@ -66,17 +123,29 @@
       const x = ((i * 53 - drift * (0.6 + (i % 3) * 0.3)) % W + W) % W, y = water + 14 + ((i * 37) % Math.max(1, H - water - 18));
       if (y < floorY - 16) rect(g, x, y + Math.sin(t * 0.6 + i) * 2, 1 + (i % 9 === 0), 1, i % 4 ? '#3f7674' : '#7fae9f');
     }
+    // Quallen und ein ferner Wal
+    for (let i = 0; i < 4; i++) {
+      const x = ((i * 137 + 60 - t * 2 - drift * 0.5) % (W + 40) + W + 40) % (W + 40) - 20, pulse = Math.sin(t * 1.6 + i * 2), y = water + (H - water) * (0.3 + 0.16 * i) - ((t * 1.5 + i * 11) % 30) + pulse * 2, w = 5 + Math.round(pulse), c = i % 2 ? '#c48f98' : '#8fd0c4';
+      if (y > floorY - 24) continue;
+      g.globalAlpha = 0.7; rect(g, x - w + 2, y - 2, w * 2 - 3, 1, c); rect(g, x - w, y - 1, w * 2 + 1, 3, c); rect(g, x - w + 1, y - 1, 2, 1, C.bone); g.globalAlpha = 0.45;
+      for (let j = 0; j < 9; j++) for (const q of [-3, 0, 3]) rect(g, x + q + Math.sin(j * 0.8 + t * 2 + q) * 1.3, y + 2 + j, 1, 1, c);
+      g.globalAlpha = 1;
+    }
+    { const x = ((t * 3.5 - drift * 0.2 + 40) % (W + 420) + W + 420) % (W + 420) - 90, y = water + (H - water) * 0.68 + Math.sin(t * 0.3) * 8; if (bed > 40 && x < W + 80) whale(g, x, y, t, deep('#1c474e'), deep('#25565c')); }
     // Fischschwarm
     for (let i = 0; i < 9; i++) {
       const x = W + 40 - ((t * 9 + drift * 0.8 + (i % 3) * 13 + i * 9) % (W + 90)), y = water + (H - water) * 0.52 + ((i * 29) % 34) + Math.sin(t + i) * 2, tail = Math.floor(t * 5 + i) % 2;
       if (y > floorY - 14) continue;
       rect(g, x, y, 6, 2, '#6fa596'); rect(g, x + 1, y - 1, 3, 1, '#8fc0aa'); rect(g, x + 1, y + 2, 3, 1, '#467f7a'); rect(g, x + 6, y - tail, 2, 3, '#467f7a'); rect(g, x + 1, y, 1, 1, C.ink);
     }
-    glitter(g, sunX, water + 5, water + 40, t, C.sun, 26);
+    if (day.sun > -0.3) glitter(g, sunX, water + 5, water + 40, t, C.sun, 26); else if (day.moon) glitter(g, W * 0.24, water + 5, water + 40, t, '#dfe6f0', 18);
+    // Wasserbomben und Explosionen in der Nähe
+    for (const q of s.charges || []) { const d = SIM.dist(q, b), age = s.time - q.t; if (d > 700) continue; const x = W / 2 + SIM.clamp(Math.sin(SIM.angleDiff(SIM.bearing(b, q), b.heading) * RAD + Math.PI / 2) * d * 0.5, -W / 2, W / 2), y = water + Math.min(1, age / 8) * deepest; rect(g, x - 3, y - 4, 6, 8, '#6f8180'); rect(g, x - 3, y - 4, 2, 8, '#a9b8b2'); rect(g, x - 3, y - 2, 6, 1, C.ink); rect(g, x - 3, y + 2, 6, 1, C.ink); for (let i = 1; i < 5; i++) rect(g, x + Math.sin(t * 5 + i) * 2, y - 4 - i * 5, 1, 1, C.foam); }
+    for (const q of s.blasts || []) { const d = SIM.dist(q, b), age = (s.time - q.t) / 8; if (d > 900 || age < 0 || age > 1) continue; const x = W / 2 + SIM.clamp(Math.sin(SIM.angleDiff(SIM.bearing(b, q), b.heading) * RAD + Math.PI / 2) * d * 0.5, -W / 2, W / 2), y = q.kind === 'shell' ? water : water + deepest * 0.75; g.globalAlpha = 1 - age; if (age < 0.3) { disc(g, x, y, 8 + age * 60, '#8fc0b2'); disc(g, x, y, 4 + age * 40, C.bone); } for (let i = 0; i < 40; i++) { const a = hash(i) * 6.3, v = Math.sqrt(age) * (18 + 26 * hash(i + 3)); disc(g, x + Math.cos(a) * v, y + Math.sin(a) * v - age * 40, 1 + hash(i + 8) * 2.5, i % 3 ? '#8fc0b2' : C.bone); } g.globalAlpha = 1; }
     const top = b.depth < 4, bob = Math.sin(t * 1.3) * (top ? 3 : 1.2);
     const x0 = Math.round((W - plan.w) / 2), y0 = Math.round(toY(b.depth) - plan.water + bob);
     const moving = Math.abs(b.speed) > 0.2;
-    ART.boat(g, x0, y0, t, moving, b.depth <= 13 ? 22 : 0, b.battery, b.type, b.color, s.suspicion || 0);
+    ART.boat(g, x0, y0, t, moving, b.depth <= 13 ? 22 : 0, b.battery, b.type, b.color, s.suspicion || 0, b.maxHull ? 1 - b.hull / b.maxHull : 0);
     if (!top && moving) for (let i = 0; i < 18; i++) {
       const k = (t * 0.6 + i / 18) % 1, r = 1 + (i % 3) * 0.7, x = x0 + 8 - k * 56, y = y0 + plan.cy - k * 18 + Math.sin(i * 5) * 9;
       g.globalAlpha = 1 - k; disc(g, x, y, r, '#8fc0b2'); rect(g, x, y - r / 2, 1, 1, C.bone);
@@ -90,6 +159,21 @@
         if (n < 7) rect(g, x, y - 1, 1, 1, C.foam); if (n < 3) rect(g, x, y - 2, 1, 1, C.bone);
       }
     }
+    rain(g, W, water, t, day.rain);
+    if (day.rain) for (let i = 0; i < 30 * day.rain; i++) { const n = Math.floor(t * 6 + i * 0.37), x = hash(n * 13 + i) * W; rect(g, x - 1, water - 1, 3, 1, C.bone); }
+  }
+  function wreck(g, x, y) {
+    const c = '#1c3a3a', l = '#3a5f58';
+    for (let i = 0; i < 74; i++) { const h = Math.round(20 - Math.abs(i - 30) * 0.24 + Math.sin(i / 3) * 1.5 + i * 0.1); if (hash(i + 5) > 0.1) { rect(g, x - 37 + i, y - h + 4, 1, h, c); rect(g, x - 37 + i, y - h + 4, 1, 1, l); } }
+    for (let i = 0; i < 5; i++) rect(g, x - 26 + i * 11, y - 9, 4, 4, '#0a1d22');
+    line(g, x - 6, y - 14, x + 4, y - 46, l, 0, 2); line(g, x + 3, y - 42, x + 32, y - 15, c); line(g, x - 6, y - 34, x + 10, y - 31, l); rect(g, x + 14, y - 26, 12, 12, c); rect(g, x + 14, y - 26, 12, 1, l); rect(g, x + 17, y - 22, 3, 3, '#0a1d22');
+  }
+  function whale(g, x, y, t, c, light) {
+    for (let i = 0; i < 74; i++) {
+      const u = i / 74, h = u < 0.72 ? 13 * Math.pow(Math.sin(Math.min(1, (u + 0.06) / 0.62) * 1.57), 0.8) * (u > 0.5 ? 1 - (u - 0.5) * 0.8 : 1) : 2 + (1 - u) * 14, wave = Math.sin(t * 1.1 - u * 3) * u * 5;
+      rect(g, x + 74 - i, y - h / 2 + wave, 1, h, c); if (u < 0.6) rect(g, x + 74 - i, y - h / 2 + wave, 1, 1, light);
+    }
+    const w = Math.sin(t * 1.1 - 3) * 5; rect(g, x - 7, y - 3 + w, 10, 2, c); rect(g, x - 9, y - 5 + w, 6, 2, c); line(g, x + 48, y + 5, x + 38, y + 13, c, 0, 3); rect(g, x + 62, y, 1, 1, C.ink);
   }
 
   // --- Hauptmenü: Abend vor dem Leuchtturm ----------------------------------
@@ -112,6 +196,7 @@
     for (const [alpha, size] of [[0.1, 1], [0.1, 0.5]]) {
       g.globalAlpha = alpha;
       for (let i = 10; i < reach; i++) {
+        g.globalAlpha = alpha * (1 - 0.95 * (i / reach) ** 2);
         const far = i / Math.max(0.2, Math.abs(sweep)), w = (4 + far * 0.16) * size;
         rect(g, towerX - Math.sign(sweep) * i, lampY - w / 2 + far * 0.12, 1, w, C.sun);
       }
@@ -227,6 +312,15 @@
       const n = i * 41 + j * 97, x = (i + 0.2 + 0.6 * hash(n)) * step, y = (j + 0.2 + 0.6 * hash(n + 0.5)) * step, d = shoal(x, y);
       if (d > 5 && d < 44 && x > 0 && y > 0 && x < WORLD.size && y < WORLD.size) text(g, String(Math.round(d)), x * k - tx * TILE, y * k - ty * TILE, '#8c7f58');
     }
+    // Wälder, Hütten und Wracks als Kartenzeichen
+    const wood = k > 0.12 ? 90 : k > 0.06 ? 170 : 330, X0 = tx * TILE, Y0 = ty * TILE;
+    for (let j = Math.floor((Y0 / k - 90) / wood); j * wood < (Y0 + TILE) / k + 90; j++) for (let i = Math.floor((X0 / k - 90) / wood); i * wood < (X0 + TILE) / k + 90; i++) {
+      const n = i * 61 + j * 83, x = (i + 0.2 + 0.6 * hash(n + 7)) * wood, y = (j + 0.2 + 0.6 * hash(n + 8)) * wood; if (shoal(x, y) > -14 || hash(n) < 0.35) continue;
+      const px = Math.round(x * k - X0), py = Math.round(y * k - Y0);
+      rect(g, px, py - 4, 1, 1, '#4f5a2c'); rect(g, px - 1, py - 3, 3, 1, '#4f5a2c'); rect(g, px - 1, py - 2, 3, 1, '#5f6a34'); rect(g, px - 2, py - 1, 5, 1, '#4f5a2c'); rect(g, px, py, 1, 1, C.coast);
+    }
+    for (const q of TOWN) { const px = Math.round(q.x * k - X0), py = Math.round(q.y * k - Y0); if (px < -9 || py < -14 || px > TILE + 9 || py > TILE + 9 || k < 0.06) continue; if (q.tower) { rect(g, px - 1, py - 8, 3, 8, C.bone); rect(g, px - 1, py - 6, 3, 2, C.red); rect(g, px - 2, py - 10, 5, 2, C.red); rect(g, px, py - 11, 1, 1, C.lamp); } else { rect(g, px - 2, py - 3, 5, 4, C.redDark); rect(g, px - 3, py - 4, 7, 1, C.coast); rect(g, px - 2, py - 5, 5, 1, C.coast); rect(g, px, py - 1, 1, 2, C.lamp); } }
+    for (const [wx, wy] of [[3500, 7100], [6600, 2700], [8600, 3900], [4100, 1300]]) { const px = Math.round(wx * k - X0), py = Math.round(wy * k - Y0); if (px < -12 || py < -12 || px > TILE + 12 || py > TILE + 12) continue; rect(g, px - 6, py, 13, 1, '#8c7f58'); for (const q of [-3, 0, 3]) rect(g, px + q, py - 2, 1, 5, '#8c7f58'); }
     tiles.set(id, c);
     return c;
   }
@@ -256,6 +350,7 @@
       }
     }
   }
+  const track = { game: null, points: [], last: -99 };
   const map = { x: 5000, y: 5000, zoom: 1, follow: true };
   const mapScale = (W, H) => (Math.min(W, H) / WORLD.size) * [1, 2.2, 5][map.zoom];
   const project = (p, W, H) => { const k = mapScale(W, H); return { x: W / 2 + (p.x - map.x) * k, y: H / 2 + (p.y - map.y) * k }; };
@@ -348,6 +443,13 @@
       ring(g, o.x, o.y, r, C.sea2, 2, 2); ring(g, o.x, o.y, r * 0.86, C.sea2, 4);
       g.globalAlpha = 1;
     }
+    // Eigene Fahrtspur, Wasserbomben, Granaten und Einschläge
+    if (track.game !== s.boat || s.time < track.last) { track.game = s.boat; track.points = []; track.last = -99; }
+    if (s.time - track.last > 12) { track.last = s.time; track.points.push([s.boat.x, s.boat.y]); if (track.points.length > 240) track.points.shift(); }
+    for (const [x, y] of track.points) { const p = project({ x, y }, W, H); if (Math.hypot(p.x - b.x, p.y - b.y) > 9) rect(g, p.x, p.y, 1, 1, '#5b6a62'); }
+    for (const q of s.charges || []) { const p = project(q, W, H); disc(g, p.x, p.y, 3, C.ink); rect(g, p.x - 1, p.y - 1, 2, 2, Math.floor(t * 5) % 2 ? C.redLight : C.lamp); }
+    for (const q of s.shells || []) { const p = project(q, W, H); disc(g, p.x, p.y, 2, C.redDark); rect(g, p.x, p.y, 1, 1, C.lamp); }
+    for (const q of s.blasts || []) { const p = project(q, W, H), age = (s.time - q.t) / 9; if (age >= 0 && age < 1) { ring(g, p.x, p.y, 3 + age * 12, C.red, 24, 2); ring(g, p.x, p.y, 2 + age * 6, C.redLight, 40, 2); } }
     const a = s.boat.heading * RAD;
     line(g, b.x, b.y, b.x + Math.sin(a) * 34, b.y - Math.cos(a) * 34, C.ink, 2, 2);
     marker(g, b.x, b.y, s.boat.heading, C.paper, 12); marker(g, b.x, b.y, s.boat.heading, C.ink, 10, C.lamp);
@@ -400,6 +502,32 @@
     }
   }
 
+  // Sinkendes Schiff: Das Heck sackt weg, der Bug hebt sich. Dafür wird das Bild spaltenweise versetzt.
+  let tilt = null;
+  function sinkingShip(g, W, H, d, x, base, k, aspect, t, age) {
+    if (!tilt || tilt.width !== W || tilt.height !== H) tilt = layer(W, H);
+    const q = tilt.getContext('2d'), dir = Math.sin(aspect * RAD), half = Math.max(Math.abs(dir), 0.15) * d.length * k / 2, slope = Math.min(1, age * 2) * 0.34 * dir;
+    q.clearRect(0, 0, W, H); ART.ship(q, d.kind, d.length, x, base, k, aspect, t + d.length);
+    const drop = age * 34 * k, from = Math.max(0, Math.floor(x - half - 40 * k)), to = Math.min(W, Math.ceil(x + half + 40 * k));
+    const wide = Math.min(8, Math.max(1, Math.floor(1 / Math.max(0.01, Math.abs(slope))))), top = Math.max(0, Math.floor(base - 75 * k)), high = Math.min(H, Math.ceil(base) + 2) - top;
+    for (let i = from; i < to; i += wide) g.drawImage(tilt, i, top, wide, high, i, top + Math.round(drop - (i - x) * slope), wide, high);
+  }
+  // Blick über das eigene Vorschiff, sobald man Richtung Bug schaut
+  function foredeck(g, W, H, toX, inFront, b, t) {
+    if (!inFront(b.heading)) return;
+    const p = ART.planOf(b.type), x = toX(b.heading), high = Math.min(100, Math.round(H * 0.2)), top = H - high + Math.round(Math.sin(t * 0.9) * 3), wide = p.surface ? 96 : 66, c = p.surface ? '#a08a5b' : C.hull, dark = shade(c, -0.25);
+    for (let y = 0; y < high + 4; y++) {
+      const v = y / high, w = Math.round(wide * Math.pow(v, 0.62));
+      rect(g, x - w, top + y, w * 2, 1, c); rect(g, x - w, top + y, 2, 1, p.surface ? C.bone : C.hullLight); rect(g, x + w - 2, top + y, 2, 1, dark);
+      for (let i = -5; i <= 5; i++) if (Math.abs(i) * 14 * v < w - 3) rect(g, x + i * 14 * v, top + y, 1, 1, dark);
+    }
+    const spray = Math.abs(b.speed) / 8;
+    for (let i = 0; i < 26; i++) { const side = i % 2 ? 1 : -1, q = (t * 1.3 + i / 26) % 1; g.globalAlpha = 1 - q; rect(g, x + side * (3 + q * wide * 0.8), top + q * high * 0.55 - Math.sin(q * 3.1) * 12 * spray, 2, 2, i % 3 ? C.foam : C.bone); } g.globalAlpha = 1;
+    rect(g, x - 1, top - 12, 2, 14, C.boneDark); rect(g, x, top - 12, 8, 5, b.color || C.red);
+    if (b.type !== 'small' && b.type !== 'speedboat') { const y = top + high * 0.5; rect(g, x - 2, y - 26, 4, 24, C.ink); rect(g, x - 1, y - 26, 1, 24, C.hullDark); rect(g, x - 13, y - 6, 26, 14, C.hullDark); rect(g, x - 13, y - 6, 26, 2, C.hullLight); rect(g, x + 9, y - 4, 4, 12, shade(C.hullDark, -0.3)); rect(g, x - 9, y + 8, 18, 3, C.ink); }
+    if (b.type === 'speedboat') for (const side of [-1, 1]) { rect(g, x + side * 40 - 6, top + high * 0.45, 12, high * 0.6, '#4d6863'); rect(g, x + side * 40 - 6, top + high * 0.45, 3, high * 0.6, C.hullLight); disc(g, x + side * 40, top + high * 0.45, 5, C.ink); disc(g, x + side * 40, top + high * 0.45, 3, C.red); }
+  }
+
   // --- Periskop und Brücke ---------------------------------------------------
   const scope = { bearing: 0, zoom: 1 };
   const focal = (W) => (W / 2 / Math.tan(21 * RAD)) * scope.zoom;
@@ -411,40 +539,59 @@
       label(W / 2, H / 2, I18N.T('tooDeep'), '');
       return;
     }
-    const f = focal(W), horizon = Math.round(H / 2 + Math.sin(t * 0.9) * (surfaced ? 5 : 2));
+    const day = sky(s.time), f = focal(W), horizon = Math.round(H / 2 + Math.sin(t * 0.9) * (surfaced ? 5 : 2));
     const toX = (brg) => W / 2 + Math.tan(SIM.clamp(SIM.angleDiff(brg, scope.bearing), -80, 80) * RAD) * f;
     const inFront = (brg, margin = 0) => Math.abs(SIM.angleDiff(brg, scope.bearing)) < 40 + margin;
-    rect(g, 0, 0, W, 8, C.sky[0]); // Beim Wiegen rutscht der Himmel etwas nach unten
-    g.drawImage(cached('sky', W, H, (k) => { rect(k, 0, 0, W, H, C.sky[0]); gradient(k, 0, Math.round(H / 2) + 8, C.sky); }), 0, horizon - Math.round(H / 2));
-    if (inFront(70)) {
-      const x = toX(70), r = 16 * scope.zoom;
+    rect(g, 0, 0, W, 8, day.sky[0]); // Beim Wiegen rutscht der Himmel etwas nach unten
+    g.drawImage(cached('sky', W, H, (k) => { rect(k, 0, 0, W, H, day.sky[0]); gradient(k, 0, Math.round(H / 2) + 8, day.sky); }, day.step), 0, horizon - Math.round(H / 2));
+    stars(g, W, H / 2, day, t, -scope.bearing * RAD * f);
+    if (day.moon && inFront(110)) moon(g, toX(110), horizon - day.moon * H * 0.3, 13 * Math.sqrt(scope.zoom));
+    if (day.sun > -0.9 && inFront(70)) {
+      const x = toX(70), r = 16 * scope.zoom, y = horizon - 5 - day.sun * H * 0.34;
       g.save(); g.beginPath(); g.rect(0, 0, W, horizon); g.clip();
-      disc(g, x, horizon - 5, r * 1.12, '#fbdca4'); disc(g, x, horizon - 5, r, C.sun);
+      disc(g, x, y, r * 1.12, mix(day.sky[4], C.sun, 0.4)); disc(g, x, y, r, C.sun);
       g.restore();
     }
     for (let i = 0; i < 18; i++) {
-      const brg = i * 20 + Math.sin(i * 9) * 8;
+      const brg = i * 20 + Math.sin(i * 9) * 8 + s.time * 0.004;
       if (!inFront(brg)) continue;
-      const x = toX(brg), y = horizon - H * (0.14 + 0.2 * Math.abs(Math.sin(i * 4))), w = (44 + (i % 4) * 22) * Math.sqrt(scope.zoom);
-      cloud(g, x, y, w, i);
+      cloud(g, toX(brg), horizon - H * (0.14 + 0.2 * Math.abs(Math.sin(i * 4))), (44 + (i % 4) * 22) * Math.sqrt(scope.zoom), i, day.clouds);
     }
-    g.drawImage(cached('sea', W, H, (k) => gradient(k, 0, Math.ceil(H / 2) + 8, ['#c98f82', C.sea0, C.sea1, C.sea2, C.sea3])), 0, horizon);
+    if (day.rain > 0.5 && Math.sin(t * 0.7) > 0.995) { // Blitz
+      const x = W * hash(Math.floor(t / 9)); g.globalAlpha = 0.25; rect(g, 0, 0, W, horizon, '#dfe6f0'); g.globalAlpha = 1;
+      for (let y = 0, at = x; y < horizon; y += 6) { const next = at + (hash(y + Math.floor(t / 9)) - 0.5) * 16; line(g, at, y, next, y + 6, '#fffbea', 0, 2); at = next; }
+    }
+    if (day.stars < 0.5) for (let i = 0; i < 5; i++) { // Möwen
+      const brg = i * 71 + t * (1.5 + i * 0.3), x = toX(brg), y = horizon - H * (0.07 + 0.03 * i) + Math.sin(t + i) * 5, z = scope.zoom > 1 ? 2 : 1, up = Math.floor(t * 4 + i) % 3;
+      if (inFront(brg)) { rect(g, x - 5 * z, y - up * z, 3 * z, z, C.bone); rect(g, x - 2 * z, y + (up ? 0 : z), 4 * z, z, C.bone); rect(g, x + 2 * z, y - up * z, 3 * z, z, C.bone); }
+    }
+    g.drawImage(cached('sea', W, H, (k) => gradient(k, 0, Math.ceil(H / 2) + 8, day.sea), day.step), 0, horizon);
+    const crest = [mix(day.sea[1], C.foam, 0.12), mix(day.sea[1], C.foam, 0.5), mix(day.sea[1], C.foam, 0.32), mix(day.sea[0], C.foam, 0.8)];
     for (let row = 1; row < 40; row++) {
       const y = horizon + Math.round((row * row * H) / 2600) + 1;
       if (y >= H) break;
       const gap = 16 + row * 3.6, shift = -scope.bearing * RAD * f + Math.sin(t * 0.7 + row) * row * 0.6 + row * 31, first = Math.floor(-shift / gap);
       for (let n = first; n * gap + shift < W; n++) {
         const v = hash(n * 7 + row * 131), x = n * gap + shift + v * gap * 0.6, w = (1 + row * 0.42) * (0.5 + v);
-        rect(g, x, y, w, 1, v > 0.7 ? '#9cc2ae' : '#5d9790');
-        if (row > 9) { rect(g, x + w * 0.25, y - 1, w * 0.5, 1, v > 0.7 ? C.foam : '#7fb0a4'); rect(g, x + 1, y + 1, w, 1, row < 22 ? C.sea1 : C.sea2); }
+        rect(g, x, y, w, 1, v > 0.7 ? crest[1] : crest[0]);
+        if (row > 9) { rect(g, x + w * 0.25, y - 1, w * 0.5, 1, v > 0.7 ? crest[3] : crest[2]); rect(g, x + 1, y + 1, w, 1, row < 22 ? day.sea[2] : day.sea[3]); }
       }
     }
-    if (inFront(70)) glitter(g, toX(70), horizon + 2, horizon + H * 0.24, t, C.sun, 46);
+    if (day.sun > -0.3 && inFront(70)) glitter(g, toX(70), horizon + 2, horizon + H * 0.24, t, C.sun, 46);
+    if (day.moon && inFront(110)) glitter(g, toX(110), horizon + 2, horizon + H * 0.24, t, '#dfe6f0', 34);
+    // Delfine springen ab und zu vorbei
+    { const n = Math.floor(t / 26), u = (t % 26) / 7, home = hash(n) * 360;
+      if (u < 1 && inFront(home)) for (let i = 0; i < 3; i++) {
+        const v = u * 3 - i * 0.35, leap = v % 1; if (v < 0 || v > 2.6) continue;
+        const z = Math.sqrt(scope.zoom), x = toX(home) + (v * 30 - 40) * z, y = horizon + H * 0.09, dy = (q) => -Math.sin(q * Math.PI) * 15 * z;
+        for (let j = -7; j <= 7; j++) { const q = leap + j * 0.028; if (q > 0 && q < 1) { const h = Math.max(1, (4 - Math.abs(j) * 0.45) * z); rect(g, x + j * z, y + dy(q) - h / 2, z + 0.5, h, '#3f5f74'); rect(g, x + j * z, y + dy(q) + h * 0.2, z + 0.5, Math.max(1, h * 0.3), '#a9bcc4'); if (!j) rect(g, x - z, y + dy(q) - h, 2 * z, h * 0.6, '#3f5f74'); } }
+        if (leap < 0.15 || leap > 0.85) for (let j = -3; j <= 3; j++) rect(g, x + j * 2 * z, y - Math.abs(3 - Math.abs(j)) * z, z, 2 * z, C.foam);
+      } }
 
     const things = WORLD.islands.map((i) => ({ isle: i, d: Math.hypot(i.x - b.x, i.y - b.y) - i.r }))
       .concat(s.ships.map((x) => ({ ship: x, d: SIM.dist(x, b) })))
       .concat(((s.drill && SIM.drillOf(s).buoys) || []).map((x) => ({ buoy: x, d: SIM.dist(x, b) }))).sort((p, q) => q.d - p.d);
-    const range = surfaced ? SIM.RANGE.bridge : SIM.RANGE.scope;
+    const range = surfaced ? SIM.RANGE.bridge : SIM.RANGE.scope, lights = [];
     for (const th of things) {
       if (th.isle) {
         const i = th.isle, full = Math.hypot(i.x - b.x, i.y - b.y), brg = SIM.bearing(b, i);
@@ -484,8 +631,12 @@
         const k = f / Math.max(60, th.d), base = horizon + 1 + (5 / th.d) * f, age = x.sunkAt === undefined ? 0 : s.time - x.sunkAt;
         if (age > SIM.SINK_SECONDS) continue;
         g.save(); g.beginPath(); g.rect(0, 0, W, Math.round(base)); g.clip();
-        ART.ship(g, x.low && x.sunkAt === undefined ? 'mast' : d.kind, x.low && x.sunkAt === undefined ? 7 : d.length, toX(brg), base + (age / SIM.SINK_SECONDS) * 42 * k, k, SIM.angleDiff(x.heading, brg), t + d.length);
+        const aspect = SIM.angleDiff(x.heading, brg), sx = toX(brg);
+        if (age) sinkingShip(g, W, H, d, sx, base, k, aspect, t, age / SIM.SINK_SECONDS);
+        else ART.ship(g, x.low ? 'mast' : d.kind, x.low ? 7 : d.length, sx, base, k, aspect, t + d.length);
         g.restore();
+        if (!age && !x.low && x.hurt > 0.15) ART.smoke(g, sx - Math.sin(aspect * RAD) * d.length * 0.15 * k, base - 9 * k, k, t * 2 + d.length, Math.min(1, x.hurt + 0.3));
+        if (!age && !x.low && !s.arcade && day.dim > 0.08) lights.push([sx + Math.sin(aspect * RAD) * d.length * 0.08 * k, base - 24 * k, k, C.lamp], [sx - Math.sin(aspect * RAD) * d.length * 0.46 * k, base - 11 * k, k, '#ff7a5c'], [sx + Math.sin(aspect * RAD) * d.length * 0.44 * k, base - 12 * k, k, '#8fe0a4']);
         if (!age && !x.low && k > 0.3) { // Spiegelbild
           const wide = Math.max(Math.abs(Math.sin(SIM.angleDiff(x.heading, brg) * RAD)), 0.15) * d.length * k, tone = (ART.SHIPS[d.kind] || {}).side || C.ink;
           g.globalAlpha = 0.45;
@@ -505,6 +656,27 @@
         if (inFront(brg)) { const w = SIM.clamp(220 / d, 1, 8), x = toX(brg) + Math.sin(i * 4) * (200 / d), y = horizon + 1 + (5 / d) * f; rect(g, x, y, w, 1, i < 5 ? C.bone : C.foam); if (w > 3) rect(g, x + 1, y + 1, w - 2, 1, '#7fb0a4'); }
       }
     }
+    for (const q of s.charges || []) {
+      const d = Math.max(25, SIM.dist(q, b)), brg = SIM.bearing(b, q), k = f / d, y = horizon + 1 + (5 / d) * f, age = s.time - q.t;
+      if (!inFront(brg) || d > range) continue;
+      if (age < 3) ART.splash(g, toX(brg), y, k, age / 3, 7);
+      else for (let i = 0; i < 10; i++) rect(g, toX(brg) + Math.sin(i * 7 + t * 3) * 6 * k, y + hash(i) * 2 * k, 2 * k, 1, C.foam);
+    }
+    for (const q of s.blasts || []) {
+      const d = Math.max(25, SIM.dist(q, b)), brg = SIM.bearing(b, q), k = f / d, y = horizon + 1 + (5 / d) * f, age = (s.time - q.t) / (q.kind === 'shell' ? 7 : 11);
+      if (!inFront(brg) || d > range || age < 0 || age > 1) continue;
+      if (q.kind === 'shell') { ART.splash(g, toX(brg), y, k, age, 12); ART.burst(g, toX(brg), y - 6 * k, k * 0.7, age); } else ART.splash(g, toX(brg), y, k, age, 34);
+    }
+    for (const q of s.shells || []) {
+      const d = Math.max(15, SIM.dist(q, b)), brg = SIM.bearing(b, q), k = f / d, up = Math.sin(SIM.clamp(q.run / (q.range || 1800), 0, 1) * Math.PI) * 26 + 6;
+      if (!inFront(brg)) continue;
+      const x = toX(brg), y = horizon - up * k * 0.5, r = SIM.clamp(k, 1, 4);
+      disc(g, x, y, r + 1, '#ff9a5c'); disc(g, x, y, r, '#fff0bf');
+      if (q.run < 60 && d < 90) { disc(g, x, y, 12 - q.run * 0.15, C.lamp); disc(g, x, y, 7 - q.run * 0.1, '#fffbea'); }
+    }
+    if (day.dim > 0.02) { g.globalAlpha = day.dim; rect(g, 0, 0, W, H, '#0b1430'); g.globalAlpha = 1; }
+    for (const [x, y, k, c] of lights) { const r = SIM.clamp(k * 0.7, 1, 4); g.globalAlpha = 0.3; disc(g, x, y, r * 2.4 + 1, c); g.globalAlpha = 1; disc(g, x, y, r - 0.5, c); }
+    rain(g, W, H, t, day.rain);
     // Vorhaltemarke für erfasste Schiffe
     if (SIM.canShoot(s)) for (const x of s.ships) {
       if (x.sunkAt !== undefined || !(s.recorded[x.id] >= 1) || SIM.dist(x, b) > range) continue;
@@ -517,6 +689,7 @@
     }
 
     if (surfaced) {
+      if (scope.zoom === 1) foredeck(g, W, H, toX, inFront, b, t);
       // Reling, Rettungsring und Deck
       const y = H - 40 + Math.round(Math.sin(t * 0.9) * 4);
       for (let x = 16; x < W; x += 52) { rect(g, x, y - 2, 4, 40, C.boneDark); rect(g, x, y - 2, 1, 40, C.bone); rect(g, x + 3, y - 2, 1, 40, '#8f8569'); rect(g, x - 1, y - 3, 6, 3, C.bone); }
@@ -539,7 +712,7 @@
       }), 0, 0);
     }
     const mx = Math.round(W / 2), my = Math.round(H / 2), aim = s.aim, ok = aim && aim.close;
-    const ink = ok ? C.lamp : C.ink;
+    const ink = ok ? C.lamp : day.stars > 0.3 ? C.bone : C.ink;
     // Fadenkreuz mit Strichteilung
     rect(g, mx - 90, my - 1, 54, 2, ink); rect(g, mx + 36, my - 1, 54, 2, ink); rect(g, mx - 1, my - 62, 2, 44, ink); rect(g, mx - 1, my + 18, 2, 44, ink);
     for (let i = 1; i < 10; i++) { const d = 36 + i * 6 - 2, h = i % 2 ? 3 : 6; for (const x of [mx - d, mx + d - 1]) rect(g, x, my - h, 1, h * 2, ink); }
@@ -569,5 +742,5 @@
     disc(g, x(o, 46), y(o, 46), 5, C.redDark); disc(g, x(o, 46), y(o, 46), 4, C.red); rect(g, x(o, 46) - 2, y(o, 46) - 2, 2, 2, '#e88a6c');
     marker(g, c, c, b.heading, C.ink, 27); marker(g, c, c, b.heading, C.sea2, 23); disc(g, c, c, 4, C.ink); disc(g, c, c, 3, C.lamp); rect(g, c - 1, c - 2, 2, 1, '#fff0bf');
   }
-  root.VIEWS = { menu, control, sea, look, dial, map, scope, unproject, mapScale, focal };
+  root.VIEWS = { sky, menu, control, sea, look, dial, map, scope, unproject, mapScale, focal };
 })(globalThis);
