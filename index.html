@@ -1,16 +1,17 @@
 <!DOCTYPE html>
-<html lang="de">
+<html lang="de" data-version="f84c46afb1">
 <head>
 <meta charset="utf-8">
 <title>Nebelsund</title>
 <meta name="claude:search" content="Pixelart-U-Boot-Spiel fürs Handy auf Deutsch und Englisch. Man steuert ein rotes U-Boot durch ein erfundenes Inselmeer, setzt Wegpunkte auf der Seekarte und erfasst drei Schiffe eines Geleitzugs durch das Periskop, ohne vom Wachboot entdeckt zu werden. Ruhiges Schleichspiel, U-Boot-Simulation, submarine stealth game.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#7f2b22">
+<script>addEventListener('error', (e) => { if (e.message) window.bootError = window.bootError || e.message; });</script>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
 <meta name="apple-mobile-web-app-title" content="Nebelsund">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
-<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="app/style.css?v=f84c46afb1">
 </head>
 <body>
 <main id="game">
@@ -57,11 +58,38 @@
     </div>
   </div>
 </main>
-<script src="js/i18n.js"></script>
-<script src="js/world.js"></script>
-<script src="js/sim.js"></script>
-<script src="js/art.js"></script>
-<script src="js/views.js"></script>
-<script src="js/main.js"></script>
+<script src="app/i18n.js?v=f84c46afb1"></script>
+<script src="app/world.js?v=f84c46afb1"></script>
+<script src="app/sim.js?v=f84c46afb1"></script>
+<script src="app/art.js?v=f84c46afb1"></script>
+<script src="app/views.js?v=f84c46afb1"></script>
+<script src="app/main.js?v=f84c46afb1"></script>
+<script>
+// Startet das Spiel nicht, einmal ohne gespeicherte Fassung neu laden. Hilft das nicht, den Fehler zeigen statt einer leeren Seite.
+(function () {
+  addEventListener('load', async () => {
+    const flag = 'nebelsund-repair';
+    if (window.NEBELSUND) { try { sessionStorage.removeItem(flag); } catch { /* kein Speicher */ } return; }
+    let tried = true;
+    try { tried = !!sessionStorage.getItem(flag); sessionStorage.setItem(flag, '1'); } catch { /* kein Speicher */ }
+    if (!tried && navigator.onLine && window.top === window) {
+      try {
+        const own = await navigator.serviceWorker.getRegistration('./');
+        if (own) await own.unregister();
+        for (const k of await caches.keys()) if (k.startsWith('nebelsund-')) await caches.delete(k);
+      } catch { /* Neu laden hilft auch ohne Aufräumen */ }
+      location.replace('./?r=' + Date.now());
+      return;
+    }
+    const p = document.createElement('p'), b = document.createElement('button');
+    p.style.cssText = 'position:relative;text-align:center';
+    p.textContent = 'Das Spiel konnte nicht starten. / The game could not start. ' + (window.bootError || '');
+    b.textContent = 'Neu laden / Reload';
+    b.addEventListener('click', () => { try { sessionStorage.removeItem(flag); } catch { /* kein Speicher */ } location.reload(); });
+    document.getElementById('menuButtons').replaceChildren(b);
+    document.getElementById('menuTitle').after(p);
+  });
+})();
+</script>
 </body>
 </html>

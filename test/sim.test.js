@@ -1,7 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert');
-const WORLD = require('../js/world.js');
-const SIM = require('../js/sim.js');
+const WORLD = require('../app/world.js');
+const SIM = require('../app/sim.js');
 
 function run(s, seconds, view, each) {
   const events = [];

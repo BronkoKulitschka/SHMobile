@@ -27,16 +27,19 @@ Auf iPhone und iPad zeigt derselbe Knopf eine Anleitung, weil iOS Webseiten kein
 
 | Datei | Inhalt |
 | --- | --- |
-| `js/i18n.js` | Alle Texte auf Deutsch und Englisch |
-| `js/world.js` | Alle Namen, Orte, Schiffe und die Route |
-| `js/sim.js` | Spielregeln ohne Darstellung |
-| `js/art.js` | Palette und im Code gezeichnete Pixelgrafik |
-| `js/views.js` | Zentrale, Karte, Periskop |
-| `js/main.js` | Eingabe, Anzeige, Spielstand, Spielschleife |
+| `app/i18n.js` | Alle Texte auf Deutsch und Englisch |
+| `app/world.js` | Alle Namen, Orte, Schiffe und die Route |
+| `app/sim.js` | Spielregeln ohne Darstellung |
+| `app/art.js` | Palette und im Code gezeichnete Pixelgrafik |
+| `app/views.js` | Zentrale, Karte, Periskop |
+| `app/main.js` | Eingabe, Anzeige, Spielstand, Spielschleife |
 | `sw.js`, `manifest.webmanifest` | Installation und Offline-Betrieb |
+| `tools/stamp.js` | Vergibt die Versionskennung |
 | `tools/make-icons.js` | Erzeugt das App-Symbol |
 
-Neue Dateien müssen auch in die Liste in `sw.js`, sonst fehlen sie offline. Die Schriften VT323 und
+Nach jeder Änderung `npm run stamp` aufrufen. Das vergibt die Versionskennung, damit installierte Apps
+die neue Fassung als Ganzes laden. Neue Dateien gehören zusätzlich in die Liste in `sw.js`.
+`js/main.js` repariert nur noch sehr alte Installationen. Die Schriften VT323 und
 Pixelify Sans stehen unter der SIL Open Font License (`fonts/`).
 
 Alle Zahlen sind erfundene Spielwerte.
