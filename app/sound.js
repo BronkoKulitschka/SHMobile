@@ -57,6 +57,7 @@
     cargo: (r) => blades(r, 2, 8, 90, 900, 2, 0.65),
     escort: (r) => blades(r, 1, 12, 250, 2200, 1.5, 0.75),
     sub: (r) => blades(r, 1, 4, 180, 1100, 1.2, 0.8),
+    plane: (r) => strokes(r, 1, evenly(Array.from({ length: 36 }, (_, i) => [1, 0.8, 0.92][i % 3])), [[108, 0.5], [216, 0.6], [432, 0.45], [756, 0.2]], 0.012, 0.9),
     torpedo: (r) => hum(r, [[620, 0.14], [930, 0.11], [937, 0.09], [1550, 0.06], [2180, 0.03]], 34, 0.4, 2),
   };
   // Gleiche mittlere Lautstärke für alle Schleifen, Spitzen bleiben unter 1
@@ -174,6 +175,10 @@
       warn: ['in', 3.5, (o) => { for (const d of [0, 0.3, 0.6]) { tone(o, 'sawtooth', 392, 294, 0.12, 0.26, d); tone(o, 'square', 196, 147, 0.06, 0.26, d); } }],
       contact: ['in', 2.1, (o) => { metal(o, 880, 0.11, 0.35); metal(o, 1175, 0.12, 0.6, 0.14); }],
       hear: ['out', 3.7, (o) => { for (let i = 0; i < 4; i++) { hiss(o, 520, 320, 0.34 - i * 0.05, 0.17, i * 0.21, 0.05, 'bandpass', 1.5); tone(o, 'sine', 150, 105, 0.12, 0.13, i * 0.21, 0.03); } }],
+      // Suchflugzeug: Katapultstart, Funkmeldung, Landung auf dem Wasser
+      takeoff: ['out', 1.7, (o) => { hiss(o, 5200, 900, 0.3, 0.5, 0, 0.01, 'bandpass'); clank(o, 280, 0.16); for (const f of [108, 216, 432]) tone(o, 'sawtooth', f * 0.6, f * 1.1, 0.07, 1.8, 0.1, 0.4); hiss(o, 900, 1700, 0.14, 1.8, 0.15, 0.5, 'bandpass'); }],
+      radio: ['in', 2.1, (o) => { let d = 0.06; hiss(o, 2600, 2200, 0.05, 1.5, 0, 0.03, 'bandpass', 2); for (const l of [0.06, 0.06, 0.06, 0.18, 0.06, 0.18]) { tone(o, 'triangle', 820, 820, 0.22, l + 0.03, d, 0.004); d += l + 0.09; } }],
+      landing: ['out', 1.8, (o) => { for (const f of [108, 216, 432]) tone(o, 'sawtooth', f, f * 0.4, 0.06, 1.3, 0, 0.1); hiss(o, 3200, 700, 0.28, 1.2, 0.5, 0.15, 'bandpass'); bubbles(o, 6, 0.8, 0.06, 0.8); }],
       // Bedienung und Musik
       tick: ['ui', 9.9, (o) => { hiss(o, 2800, 1700, 0.09, 0.035, 0, 0.002, 'bandpass', 2); tone(o, 'triangle', 620, 420, 0.05, 0.04, 0, 0.002); }],
       aim: ['ui', 10, (o, { step = 1 }) => { tone(o, 'triangle', 560 + step * 110, 560 + step * 110, 0.11, 0.07, 0, 0.003); }],
@@ -245,7 +250,7 @@
       return { waves: layer(white, 'lowpass', 700, 0.3), wind: layer(white, 'bandpass', 480, 2.2), deep: layer(brown, 'lowpass', 420, 0.5), wash: layer(white, 'bandpass', 1100, 0.6), vent: layer(white, 'bandpass', 340, 1.2), hum: looper(bed) };
     }
     const outBed = gain(1, bed); outBed.connect(wet);
-    const engine = looper(bed), torpedo = looper(outBed), screws = [0, 1, 2].map(() => ({ id: null, set: looper(outBed) })), due = new Map();
+    const engine = looper(bed), torpedo = looper(outBed), plane = looper(outBed), screws = [0, 1, 2].map(() => ({ id: null, set: looper(outBed) })), due = new Map();
     function update(m) {
       sea ||= water();
       const t = ctx.currentTime, swell = 0.62 + 0.28 * Math.sin(t * 0.7) + 0.16 * Math.sin(t * 1.13 + 1), gust = 0.6 + 0.3 * Math.sin(t * 0.31) + 0.2 * Math.sin(t * 0.83 + 2);
@@ -256,6 +261,7 @@
       set(buses.out.frequency, m.cut); set(wet.gain, m.wet);
       engine(m.engine && { ...m.engine, gain: m.engine.gain * 0.36 });
       torpedo(m.torpedo && { loop: 'torpedo', ...m.torpedo, gain: m.torpedo.gain * 0.22, cut: 4200 });
+      plane(m.plane && { loop: 'plane', ...m.plane, gain: m.plane.gain * 0.5 });
       // Jedes Schiff behält seine Schleife, solange es zu hören ist
       for (const s of screws) if (!m.screws.some((w) => w.id === s.id)) s.id = null;
       for (const w of m.screws) if (!screws.some((s) => s.id === w.id)) { const free = screws.find((s) => s.id === null); if (free) free.id = w.id; }
