@@ -22,6 +22,15 @@
     return shades.get(id);
   }
 
+  const mixes = new Map();
+  function mix(a, b, k) {
+    if (k <= 0 || a === b) return a;
+    if (k >= 1) return b;
+    const id = a + b + k.toFixed(3);
+    if (!mixes.has(id)) { if (mixes.size > 3000) mixes.clear(); const q = rgb(b); mixes.set(id, '#' + rgb(a).map((v, i) => Math.round(v + (q[i] - v) * k).toString(16).padStart(2, '0')).join('')); }
+    return mixes.get(id);
+  }
+
   // Senkrechter Verlauf mit geordnetem Dithering
   function gradient(g, y0, h, colors) {
     const w = g.canvas.width, list = colors.map(rgb);
@@ -48,7 +57,7 @@
     for (let j = -Math.floor(r); j <= r; j++) { const h = Math.round(Math.sqrt(r * r - j * j)); g.fillRect(x - h, y + j, h * 2 + 1, 1); }
   }
   // Winzige Schrift für Skalen und Seekarte, 5 Pixel hoch. Je Zeile ein Zeichen im 32er-System, N und W sind breiter
-  const GLYPHS = { 0: '75557', 1: '26227', 2: '71747', 3: '71717', 4: '55711', 5: '74717', 6: '74757', 7: '71122', 8: '75757', 9: '75717', N: '9db99', O: '75557', E: '74647', S: '74717', W: 'hhlla', U: '55557' };
+  const GLYPHS = { 0: '75557', 1: '26227', 2: '71747', 3: '71717', 4: '55711', 5: '74717', 6: '74757', 7: '71122', 8: '75757', 9: '75717', N: '9db99', O: '75557', E: '74647', S: '74717', W: 'hhlla', U: '55557', K: '55655', F: '74644' };
   const GLYPH_WIDTH = { N: 4, W: 5 };
   function text(g, str, x, y, color, size = 1) {
     const wide = [...str].map((ch) => GLYPH_WIDTH[ch] || 3);
@@ -60,8 +69,9 @@
   }
   // Abendwolke: unten flach und kühl, oben bauschig und vom Licht gefärbt
   const clouds = new Map();
-  function cloud(g, x, y, w, seed) {
-    w = Math.round(w); const id = `${w}/${seed}`, h = Math.ceil(w * 0.24) + 3;
+  const EVENING = ['#f6cfae', '#e2ab9c', '#c48f98', '#a87c90'];
+  function cloud(g, x, y, w, seed, tones = EVENING) {
+    w = Math.round(w); const id = `${w}/${seed}/${tones[0]}`, h = Math.ceil(w * 0.24) + 3;
     if (!clouds.has(id)) {
       if (clouds.size > 60) clouds.clear();
       const c = layer(w, h), k = c.getContext('2d');
@@ -70,9 +80,9 @@
         const top = Math.round((h - 3) * Math.pow(1 - u * u, 0.8) * puff);
         for (let j = 0; j < top; j++) {
           const v = 1 - j / Math.max(1, top) + (BAYER[(j % 4) * 4 + (i % 4)] / 16 - 0.5) * 0.5;
-          rect(k, i, h - 3 - top + j, 1, 1, v > 0.72 ? '#f6cfae' : v > 0.42 ? '#e2ab9c' : v > 0.16 ? '#c48f98' : '#a87c90');
+          rect(k, i, h - 3 - top + j, 1, 1, tones[v > 0.72 ? 0 : v > 0.42 ? 1 : v > 0.16 ? 2 : 3]);
         }
-        if (Math.abs(u) < 0.8 && hash(Math.floor(i / 5) + seed * 17) > 0.45) rect(k, i, h - 2, 1, 1, '#a87c90');
+        if (Math.abs(u) < 0.8 && hash(Math.floor(i / 5) + seed * 17) > 0.45) rect(k, i, h - 2, 1, 1, tones[3]);
       }
       clouds.set(id, c);
     }
@@ -175,7 +185,7 @@
       part(g, x + Math.round((side ? dir * px : 0) * w - cw / 2), y - Math.round(py * scale) - ch, cw, ch, c, side || style !== 'g' ? style : '', scale, dir);
     }
     // Vor- und Achterschiff liegen etwas höher als das Deck
-    if (side && !m.sub && m.deck > 2) for (const [at, wide, high] of [[1, 0.14, 2.6], [-1, 0.1, 1.6]]) {
+    if (side && !m.sub && !m.fast && m.deck > 2) for (const [at, wide, high] of [[1, 0.14, 2.6], [-1, 0.1, 1.6]]) {
       const cw = Math.round(w * wide), h = Math.max(1, Math.round(high * scale)), left = dir * at > 0 ? x + Math.round(w / 2) - cw : x - Math.round(w / 2);
       rect(g, left, y - deck - h, cw, h + 1, m.side); rect(g, left, y - deck - h, cw, 1, shade(m.side, 0.35));
     }
@@ -216,6 +226,24 @@
     }
   }
 
+  // Wassersäule nach einer Wasserbombe oder einem Fehlschuss. age: 0 bis 1
+  function splash(g, x, y, scale, age, high = 30) {
+    const h = Math.sin(Math.min(1, age * 1.15) * Math.PI) * high * scale;
+    if (h > 0) for (let i = -6; i <= 6; i++) { const top = h * (1 - Math.abs(i) * 0.11) * (0.75 + 0.3 * hash(i + 31)); rect(g, x + i * high * 0.05 * scale, y - top, high * 0.055 * scale, top, i % 2 ? C.foam : i % 3 ? '#a9cbbd' : C.bone); }
+    for (let i = 0; i < 16; i++) { const a = hash(i) * 6.3, d = age * high * (0.5 + hash(i + 9)); rect(g, x + Math.cos(a) * d * scale, y - Math.sin(age * 3.1) * high * hash(i + 4) * 1.2 * scale, scale, scale, C.bone); }
+    for (let i = 0; i < 14; i++) { const wide = (0.3 + age) * high; rect(g, x + (hash(i + 60) - 0.5) * 2 * wide * scale, y + hash(i + 70) * 4 * scale, (3 + hash(i) * 5) * scale, Math.max(1, 0.5 * scale), i % 3 ? C.foam : C.bone); }
+  }
+  // Einschlag einer Granate: Blitz, Funken und Rauch. age: 0 bis 1
+  function burst(g, x, y, scale, age) {
+    if (age < 0.25) { disc(g, x, y, (3 + age * 22) * scale, '#ff9a5c'); disc(g, x, y, (2 + age * 14) * scale, C.lamp); disc(g, x, y, (1 + age * 6) * scale, '#fff8e2'); }
+    for (let i = 0; i < 14; i++) { const a = hash(i) * 6.3, d = Math.sqrt(age) * (8 + 14 * hash(i + 5)); if (age < 0.7) rect(g, x + Math.cos(a) * d * scale, y - Math.abs(Math.sin(a)) * d * scale + age * age * 16 * scale, scale, scale, i % 2 ? C.lamp : '#ff9a5c'); }
+    smoke(g, x, y, scale, age * 9, 1 - age);
+  }
+  function smoke(g, x, y, scale, time, strength) {
+    for (let i = 0; i < 9; i++) { const k = (time * 0.12 + i / 9) % 1, r = (1.5 + k * 5) * scale; g.globalAlpha = 0.65 * (1 - k) * strength; disc(g, x - k * 16 * scale + Math.sin(i * 3) * 2 * scale, y - k * 32 * scale, r, '#38343f'); disc(g, x - k * 16 * scale - r * 0.2, y - k * 32 * scale - r * 0.3, r * 0.5, k < 0.2 ? '#e5793c' : '#625c6c'); }
+    g.globalAlpha = 1;
+  }
+
   // Treffer: erst Wassersäule, dann Schaum, Rauch und zwei Rettungsboote
   function sinking(g, x, y, scale, age) {
     if (age < 4) {
@@ -240,117 +268,5 @@
     }
   }
 
-  // Schnittbild des eigenen Boots, 264 × 92 Pixel, Wasserlinie aufgetaucht bei y = 54
-  const BOAT = { w: 264, h: 92, water: 54 };
-  const CX = 136, CY = 62;
-  const ROOMS = [[-92, 40, '#6b3a2c'], [-50, 38, '#7a5230'], [-10, 48, '#3d5a52'], [40, 34, '#6d5a33'], [76, 26, '#57443a']];
-  // Alles Unbewegte wird nur einmal gezeichnet
-  let hullLayer = null;
-  function drawHull() {
-    const c = layer(BOAT.w, BOAT.h), g = c.getContext('2d'), steel = '#a9a08a', shadow = shade(C.hull, -0.25);
-    const row = (y) => { const v = 1 - Math.pow(Math.abs(y) / 24, 2.4); return [116 * Math.pow(v, 0.6), 120 * Math.pow(v, 0.35)]; };
-    line(g, CX - 26, 30, 22, 50, C.hullDark); line(g, CX + 24, 30, CX + 108, 47, C.hullDark); // Drahtseile
-    // Turm
-    for (let i = 0; i < 20; i++) {
-      const cut = i < 3 ? 3 - i : 0, left = CX - 28 + cut, wide = 54 - cut * 2 + Math.round(i * 0.3);
-      rect(g, left, 26 + i, wide, 1, i ? C.hull : C.hullLight); rect(g, left, 26 + i, 2, 1, C.hullLight); rect(g, left + wide - 9, 26 + i, 9, 1, shadow);
-      for (let x = 0; x < 6; x++) if (BAYER[(i % 4) * 4 + x % 4] / 16 < x / 6) rect(g, left + wide - 15 + x, 26 + i, 1, 1, shadow);
-    }
-    rect(g, CX - 28, 35, 57, 4, C.red); rect(g, CX - 28, 38, 57, 1, C.redDark); rect(g, CX + 20, 35, 9, 4, C.redDark);
-    text(g, 'U7', CX - 12, 28, C.bone); for (let x = -26; x < 26; x += 5) rect(g, CX + x, 41, 1, 1, C.hullDark);
-    for (const x of [4, 12, 20]) { rect(g, CX + x, 29, 5, 4, C.ink); rect(g, CX + x + 1, 30, 3, 2, C.lamp); rect(g, CX + x + 1, 30, 1, 1, '#fff0bf'); }
-    rect(g, CX - 25, 20, 1, 6, C.boneDark); rect(g, CX - 18, 20, 1, 6, C.boneDark); rect(g, CX + 14, 20, 1, 6, C.boneDark); rect(g, CX - 25, 20, 8, 1, C.bone); rect(g, CX - 25, 23, 8, 1, C.boneDark); rect(g, CX + 2, 20, 13, 1, C.bone); rect(g, CX + 2, 23, 13, 1, C.boneDark); rect(g, CX + 2, 20, 1, 6, C.boneDark);
-    rect(g, CX + 24, 18, 1, 24, C.bone); rect(g, CX + 22, 18, 5, 1, C.boneDark);
-    // Ruder und Schraubenwelle
-    for (const y of [47, 68]) { rect(g, 12, y, 24, 8, C.redDark); rect(g, 12, y, 24, 1, C.red); rect(g, 12, y + 7, 24, 1, shade(C.redDark, -0.3)); rect(g, 19, y, 1, 8, shade(C.redDark, -0.3)); }
-    rect(g, 14, CY - 2, 8, 4, C.boneDark); rect(g, 14, CY - 2, 8, 1, C.bone);
-    // Rumpf mit Plattenstößen, Nieten und Wasserpass
-    for (let y = -21; y <= 22; y++) {
-      const [half, nose] = row(y), left = Math.round(CX - half), wide = Math.round(half + nose);
-      rect(g, left, CY + y, wide, 1, y < -17 ? C.hullLight : y < 4 ? C.hull : y < 8 ? C.bone : y < 18 ? C.red : C.redDark);
-      for (let x = 0; x < wide; x++) {
-        const b = BAYER[((y + 24) % 4) * 4 + (x % 4)] / 16;
-        if (y >= -17 && y < -11 && b > (y + 17) / 6) rect(g, left + x, CY + y, 1, 1, C.hullLight);
-        else if (y >= -2 && y < 4 && b < (y + 2) / 8) rect(g, left + x, CY + y, 1, 1, shadow);
-        else if (y >= 13 && y < 18 && b < (y - 12) / 6) rect(g, left + x, CY + y, 1, 1, C.redDark);
-        else if (y === 8 && b > 0.5) rect(g, left + x, CY + y, 1, 1, C.redLight);
-      }
-      for (const x of [-104, 106]) if (x > -half && x < nose - 2 && y > -16 && y < 18) rect(g, CX + x, CY + y, 1, 1, y < 4 ? C.hullDark : C.redDark);
-    }
-    for (let x = -72; x < 90; x += 2) if (Math.abs(x) < 72 || x > 0) rect(g, CX + x, CY - 21, 1, 1, C.hullDark); // Deckplanken
-    for (let x = -78; x <= 78; x += 7) rect(g, CX + x, CY - 16, 3, 1, C.hullDark); // Flutschlitze
-    for (let x = -88; x <= 92; x += 6) rect(g, CX + x, CY + 16, 1, 1, C.redLight);
-    rect(g, CX + 109, CY - 6, 7, 2, C.hullDark); rect(g, CX + 109, CY, 7, 2, C.hullDark); rect(g, CX + 105, CY - 13, 2, 3, C.ink); rect(g, CX + 103, CY - 11, 6, 1, C.ink);
-    // Innenräume
-    for (const [x, w, color] of ROOMS) {
-      const l = CX + x + 2, t = CY - 10, iw = w - 4;
-      rect(g, CX + x, CY - 12, w, 26, C.ink); rect(g, l, t, iw, 22, color); rect(g, CX + x + 1, CY - 12, w - 2, 1, C.hullDark);
-      const warm = shade(color, 0.22), deep = shade(color, -0.3);
-      for (let j = 0; j < 20; j++) for (let i = 0; i < iw; i++) {
-        const lit = 1.15 - Math.hypot((i - iw / 2) / (iw * 0.55), j / 17), b = BAYER[(j % 4) * 4 + (i % 4)] / 16;
-        if (lit > 0.25 + b * 0.7) rect(g, l + i, t + j, 1, 1, warm); else if (lit < -b * 0.7) rect(g, l + i, t + j, 1, 1, deep);
-      }
-      rect(g, l, t + 1, iw, 1, '#8d8468'); rect(g, l, t + 3, iw, 1, deep); // Rohre
-      for (let i = 4; i < iw; i += 9) rect(g, l + i, t, 1, 4, C.ink);
-      rect(g, l + iw / 2 - 2, t, 4, 1, C.ink); rect(g, l + iw / 2 - 2, t + 1, 4, 2, C.lamp); rect(g, l + iw / 2 - 1, t + 1, 2, 1, '#fff0bf');
-      rect(g, l, CY + 11, iw, 1, '#5b4c3e'); for (let i = 0; i < iw; i += 3) rect(g, l + i, CY + 12, 1, 1, '#2b2320');
-    }
-    const gauge = (x, y, color) => { rect(g, CX + x, CY + y, 4, 4, C.ink); rect(g, CX + x + 1, CY + y, 2, 4, C.bone); rect(g, CX + x, CY + y + 1, 4, 2, C.bone); rect(g, CX + x + 1, CY + y + 1, 1, 1, color); };
-    // Maschinenraum
-    for (let i = 0; i < 3; i++) {
-      const x = CX - 87 + i * 11;
-      rect(g, x, CY + 1, 9, 10, steel); rect(g, x, CY + 1, 9, 1, C.bone); rect(g, x + 7, CY + 2, 2, 9, '#7a725f'); rect(g, x + 1, CY + 4, 5, 3, '#4d473b'); rect(g, x + 2, CY + 5, 1, 1, C.lamp); rect(g, x + 1, CY + 9, 6, 1, '#7a725f');
-    }
-    gauge(-86, -4, C.red); gauge(-80, -4, C.red); rect(g, CX - 58, CY - 4, 3, 15, '#7a725f'); rect(g, CX - 58, CY - 4, 1, 15, steel);
-    // Messe mit Batterie, Herd und Töpfen
-    rect(g, CX - 47, CY + 2, 14, 9, '#3b3226'); rect(g, CX - 47, CY + 2, 14, 1, steel); rect(g, CX - 45, CY, 2, 2, C.red); rect(g, CX - 38, CY, 2, 2, C.sea1);
-    gauge(-46, -5, C.red); rect(g, CX - 20, CY + 3, 6, 8, '#2f3b3c'); rect(g, CX - 20, CY + 3, 6, 1, steel); rect(g, CX - 18, CY + 6, 2, 2, '#ff9a5c'); rect(g, CX - 19, CY, 4, 3, '#8d9a94'); rect(g, CX - 20, CY + 1, 1, 1, '#8d9a94');
-    for (let i = 0; i < 3; i++) { rect(g, CX - 33 + i * 5, CY - 6, 1, 2, C.ink); rect(g, CX - 34 + i * 5, CY - 4, 3, 2, i % 2 ? C.redLight : steel); }
-    // Zentrale: Sehrohrschacht, Leiter, Kartentisch, Ventile
-    rect(g, CX - 2, CY - 10, 4, 14, C.hullLight); rect(g, CX - 2, CY - 10, 1, 14, C.bone); rect(g, CX + 1, CY - 10, 1, 14, C.hullDark); rect(g, CX - 5, CY + 2, 10, 2, C.ink); rect(g, CX - 5, CY + 1, 2, 1, C.lamp); rect(g, CX + 3, CY + 1, 2, 1, C.lamp);
-    rect(g, CX + 14, CY - 10, 1, 21, C.boneDark); rect(g, CX + 18, CY - 10, 1, 21, C.boneDark); for (let y = -8; y < 11; y += 3) rect(g, CX + 14, CY + y, 5, 1, C.boneDark);
-    rect(g, CX + 27, CY + 2, 9, 2, '#8a5a3c'); rect(g, CX + 28, CY + 1, 7, 1, C.paper); rect(g, CX + 28, CY + 4, 1, 7, '#5b3a26'); rect(g, CX + 34, CY + 4, 1, 7, '#5b3a26'); gauge(28, -6, C.red); gauge(33, -6, C.sea1);
-    rect(g, CX - 7, CY - 5, 1, 4, C.red); rect(g, CX - 8, CY - 4, 3, 1, C.red); rect(g, CX - 8, CY + 5, 4, 6, '#23393a');
-    // Schlafraum mit Kojen und Spind
-    for (const y of [-3, 5]) { rect(g, CX + 43, CY + y + 3, 20, 1, '#3b2a1c'); rect(g, CX + 43, CY + y + 1, 20, 2, y < 0 ? C.redLight : C.sea1); rect(g, CX + 43, CY + y, 4, 2, C.bone); }
-    rect(g, CX + 46, CY - 5, 3, 3, '#e8b48c'); rect(g, CX + 49, CY - 4, 11, 2, shade(C.redLight, 0.2)); // Freiwache
-    rect(g, CX + 43, CY - 4, 1, 15, '#3b2a1c'); rect(g, CX + 62, CY - 4, 1, 15, '#3b2a1c'); rect(g, CX + 66, CY - 6, 5, 4, C.ink); rect(g, CX + 67, CY - 5, 3, 2, '#e59d86');
-    // Bugraum mit Torpedos
-    for (const y of [-4, 2, 7]) { rect(g, CX + 80, CY + y, 17, 3, steel); rect(g, CX + 80, CY + y, 17, 1, C.bone); rect(g, CX + 95, CY + y, 3, 3, C.red); rect(g, CX + 78, CY + y - 1, 2, 5, C.hullDark); rect(g, CX + 86, CY + y, 1, 3, '#7a725f'); }
-    return c;
-  }
-  // Ein Matrose, 6 × 14 Pixel
-  function sailor(g, x, y, shirt, hat, left, step) {
-    x = Math.round(x);
-    const skin = '#e8b48c', leg = step ? 1 : 0;
-    rect(g, x + 1, y, 4, 2, hat); rect(g, left ? x : x + 1, y + 1, 5, 1, shade(hat, -0.3));
-    rect(g, x + 1, y + 2, 4, 3, skin); rect(g, left ? x + 1 : x + 4, y + 3, 1, 1, C.ink); rect(g, left ? x + 4 : x + 1, y + 2, 1, 3, shade(skin, -0.25));
-    rect(g, x, y + 5, 6, 5, shirt); rect(g, x, y + 5, 6, 1, shade(shirt, 0.3)); rect(g, left ? x + 5 : x, y + 6, 1, 4, shade(shirt, -0.3)); rect(g, left ? x : x + 5, y + 9, 1, 1, skin);
-    rect(g, x + 1 - leg, y + 10, 2, 4, '#22303a'); rect(g, x + 3 + leg, y + 10, 2, 4, C.ink);
-  }
-  function boat(g, ox, oy, time, spinning, mast, battery) {
-    ox = Math.round(ox); oy = Math.round(oy);
-    const cy = oy + CY, cx = ox + CX;
-    if (mast) {
-      rect(g, cx - 13, oy + 28 - mast, 4, 12 + mast, C.hullDark); rect(g, cx - 13, oy + 28 - mast, 1, 12 + mast, C.hullLight);
-      rect(g, cx - 14, oy + 25 - mast, 9, 5, C.hullLight); rect(g, cx - 14, oy + 29 - mast, 9, 1, C.hullDark); rect(g, cx - 6, oy + 26 - mast, 2, 3, '#8fd0c4');
-    }
-    hullLayer ||= drawHull();
-    g.drawImage(hullLayer, ox, oy);
-    // Kolben, Batterieanzeige, Tiefenrudergänger-Lampen
-    for (let i = 0; i < 3; i++) for (let j = 0; j < 2; j++) {
-      const up = spinning ? Math.round(1.5 + 1.5 * Math.sin(time * 14 + i * 2 + j * 3)) : 0;
-      rect(g, cx - 86 + i * 11 + j * 4, cy - 3 + up, 3, 4 - up, C.redLight); rect(g, cx - 86 + i * 11 + j * 4, cy - 3 + up, 3, 1, '#e88a6c');
-    }
-    rect(g, cx - 45, cy + 5, 10, 3, C.ink); rect(g, cx - 45, cy + 5, Math.max(1, 10 * battery), 3, battery < 0.2 ? '#ff7a5c' : C.lamp);
-    for (let i = 0; i < 2; i++) rect(g, cx - 7 + i * 2, cy + 7, 1, 1, Math.floor(time * 1.5 + i) % 3 ? '#8fd0c4' : C.red);
-    const crew = [[-62, 10, '#2f6a6c', '#3a2a20'], [-28, 10, '#c9553f', '#e0b060'], [7, 5, '#f3e8cf', '#f3e8cf'], [20, 1, '#2f6a6c', '#8c4a2a'], [66, 3, '#e59d3c', '#2b2320']];
-    crew.forEach(([x, walk, shirt, hat], i) => {
-      const a = time * 0.5 + i * 2, going = walk > 3 && Math.abs(Math.cos(a)) > 0.3;
-      sailor(g, cx + x + Math.sin(a) * walk / 2, cy - 3, shirt, hat, Math.cos(a) < 0, going && Math.floor(time * 4) % 2);
-    });
-    const blade = spinning ? [14, 8, 2, 8][Math.floor(time * 12) % 4] : 14;
-    rect(g, ox + 10, cy - blade, 4, blade * 2, C.lamp); rect(g, ox + 10, cy - blade, 1, blade * 2, '#fff0bf'); rect(g, ox + 13, cy - blade, 1, blade * 2, '#c08a3e'); rect(g, ox + 9, cy - 3, 6, 6, C.boneDark); rect(g, ox + 9, cy - 3, 6, 1, C.bone);
-  }
-  root.ART = { C, BAYER, BOAT, SHIPS, submarine, layer, rgb, hash, shade, rect, gradient, line, disc, text, cloud, ship, sinking, boat };
+  root.ART = { C, BAYER, SHIPS, submarine, layer, rgb, hash, shade, mix, rect, gradient, line, disc, text, cloud, ship, sinking, splash, burst, smoke };
 })(globalThis);

@@ -111,3 +111,18 @@ header { display: flex; gap: 10px; align-items: center; padding: 6px 8px; }
   #menuButtons button:first-child, #menuButtons button:last-child:nth-child(even) { grid-column: auto; }
   #menuButtons { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
 }
+
+/* Metallplatten: Nieten, Kanten und Plattenstöße an allen Tafeln */
+header, #controls, #sheet > div, #arcade { background-color: var(--red); background-repeat: repeat, no-repeat; background-size: 4px 4px, auto; background-image: conic-gradient(#7f2b2230 25%, #0000 0 50%, #7f2b2230 0 75%, #0000 0); }
+header { box-shadow: inset 0 2px 0 var(--red-light), inset 0 -2px 0 #5f1f19; }
+#controls { box-shadow: inset 0 -2px 0 #5f1f19; }
+#tabs { background: var(--red-dark); box-shadow: inset 0 2px 0 #5f1f19; padding-bottom: 4px; }
+#stage::after, #controls::before, #controls::after { content: ''; position: absolute; pointer-events: none; }
+#stage::after { inset: 0; box-shadow: inset 0 3px 0 #0b181b80, inset 0 -2px 0 #0b181b80; }
+#controls { position: relative; }
+#controls::before, #controls::after { width: 6px; height: 6px; top: 4px; background: linear-gradient(#e88a6c, #e88a6c) 1px 1px / 2px 2px no-repeat, #5f1f19; }
+#controls::before { left: 4px; } #controls::after { right: 4px; }
+button { box-shadow: inset 0 -4px 0 #0003, inset 0 2px 0 #fff3, inset 2px 0 0 #fff1, inset -2px 0 0 #0002; }
+/* Anzeigen in einzelnen Zellen */
+.stat i { box-shadow: 0 0 0 1px #5f1f19; }
+.stat u { -webkit-mask-image: repeating-linear-gradient(90deg, #000 0 5px, #0000 5px 7px); mask-image: repeating-linear-gradient(90deg, #000 0 5px, #0000 5px 7px); }

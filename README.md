@@ -36,6 +36,7 @@ Auf iPhone und iPad zeigt derselbe Knopf eine Anleitung, weil iOS Webseiten kein
 | `app/drills.js` | Übungen für den Übungsplatz |
 | `app/sim.js` | Spielregeln ohne Darstellung |
 | `app/art.js` | Palette und im Code gezeichnete Pixelgrafik |
+| `app/fleet.js` | Schnittbilder und Modelle aller spielbaren Boote und Schiffe |
 | `app/views.js` | Zentrale, Karte, Periskop |
 | `app/sound.js` | Alle Geräusche, im Code erzeugt |
 | `app/net.js` | Direkte Verbindung zwischen Handys, Inhalt der QR-Codes |
