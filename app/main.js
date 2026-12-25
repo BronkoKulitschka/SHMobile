@@ -83,6 +83,7 @@
     known.sort((a, b) => done(a) - done(b) || SIM.dist(a, game.boat) - SIM.dist(b, game.boat));
     return known.length ? SIM.bearing(game.boat, known[0]) : null;
   }
+  let planeAim = false; // das nächste Tippen auf die Karte schickt das Flugzeug los
   function tools() {
     const { map, scope } = VIEWS;
     const sets = {
@@ -91,8 +92,11 @@
       look: [[scope.zoom > 1 ? '1×' : '4×', 'zoom', T('zoom')], [T('toTarget'), 'target'], [T('bow'), 'bow']].concat(!game.drill || SIM.drillOf(game).torpedoes ? [[T('fire'), 'fire']] : []),
     };
     if (game.arcade) sets[station].push([T('sonar'), 'sonar']);
+    planeAim = false;
+    if (game.arcade && CRAFT.of(game.boat.type).plane) sets.sea.push([T('plane'), 'plane']);
     buttons($('tools'), sets[station], (v) => {
       if (v === 'sonar') return ARCADE.sonar();
+      if (v === 'plane') { planeAim = !planeAim; if (planeAim) say(T('planeAim')); return; }
       if (v === 'in') map.zoom = Math.min(2, map.zoom + 1);
       if (v === 'out') map.zoom = Math.max(0, map.zoom - 1);
       if (v === 'boat') map.follow = true;
@@ -126,6 +130,7 @@
     if (!tap || station !== 'sea') return;
     const box = view.getBoundingClientRect();
     const p = VIEWS.unproject((e.clientX - box.left) / scale, (e.clientY - box.top) / scale, W, H);
+    if (planeAim) { planeAim = false; ARCADE.plane(p); return refresh(); }
     if (game.zone) Object.assign(p, ARENA.inZone(p, 60));
     p.x = SIM.clamp(p.x, 60, WORLD.size - 60); p.y = SIM.clamp(p.y, 60, WORLD.size - 60);
     if (SIM.depthAt(p.x, p.y) < 6) return say(T('noWater'));
@@ -318,6 +323,13 @@
       const wait = game.arcade.sonar, text = wait ? T('sonarWait', { n: wait }) : T('sonar');
       if (sonar.textContent !== text) sonar.textContent = text;
       sonar.disabled = !!wait || !!game.arcade.down;
+    }
+    const plane = $('tools').querySelector('[data-value=plane]');
+    if (plane && game.arcade) {
+      const wait = game.planeWait, text = wait < 0 ? T('planeOut') : wait ? T('planeWait', { n: wait }) : T('plane');
+      if (plane.textContent !== text) plane.textContent = text;
+      plane.disabled = !game.planeReady || !!game.arcade.down; if (plane.disabled) planeAim = false;
+      plane.setAttribute('aria-pressed', String(planeAim));
     }
     if (ordersFor) {
       const wait = Math.ceil(game.bombReload), el = $('depth').firstChild, text = wait ? T('reload', { n: wait }) : game.bombs ? T('bomb') : T('noTorpedo');

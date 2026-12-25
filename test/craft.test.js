@@ -78,7 +78,7 @@ test('Zufällige Runden mit allen Typen bleiben gültig', () => {
   for (let i = 0; i < 6000; i++) {
     for (const p of a.players) if (rnd() < 0.1) {
       ARENA.order(a, p.slot, { n: i, throttle: rnd() * 5, depthOrder: rnd() * 3, targetHeading: rnd() * 360 });
-      ARENA.look(a, p.slot, rnd() * 360); ARENA.fire(a, p.slot, rnd() * 360); ARENA.bomb(a, p.slot); ARENA.sonar(a, p.slot);
+      ARENA.look(a, p.slot, rnd() * 360); ARENA.fire(a, p.slot, rnd() * 360); ARENA.bomb(a, p.slot); ARENA.plane(a, p.slot, { x: rnd() * 1e4, y: rnd() * 1e4 }); ARENA.sonar(a, p.slot);
     }
     ARENA.step(a, 0.1);
     if (i === 3000) ARENA.leave(a, 2);
@@ -88,4 +88,25 @@ test('Zufällige Runden mit allen Typen bleiben gültig', () => {
       assert.ok(JSON.stringify(ARENA.viewFor(a, p.slot)).length < 16000);
     }
   }
+});
+
+test('Suchflugzeug: nur manche Schiffe, nur langsam, meldet ungefähr und warnt das Boot', () => {
+  const start = (type, depth, over = {}) => {
+    const a = duel(['corvette', type], 1500, depth); a.random = () => 0.1; a.players[0].planeWait = 0; Object.assign(a.players[0].boat, over);
+    const ok = ARENA.plane(a, 0, { x: 5000, y: 5500 }); return [a, ok];
+  };
+  assert.equal(start('standard', 12, { speed: 6 })[1], false);
+  const sub = duel(['standard', 'corvette']); sub.players[0].planeWait = 0; assert.equal(ARENA.plane(sub, 0, { x: 5000, y: 6000 }), false);
+  for (const bad of [null, {}, { x: 'a', y: 1 }, { x: NaN, y: 1 }]) assert.equal(ARENA.plane(start('standard', 45)[0], 0, bad), false);
+  const [a, ok] = start('standard', 12); assert.equal(ok, true); assert.equal(ARENA.plane(a, 0, { x: 5000, y: 5500 }), false, 'nur eins');
+  const seen = new Set(); let spot = null;
+  for (let i = 0; i < 2400 && (a.players[0].plane || i < 5); i++) {
+    ARENA.step(a, 1 / 30); for (const e of ARENA.takeEvents(a, 1)) seen.add(e.key);
+    const c = a.players[0].contacts.boot1; assert.ok(!c?.seen); assert.equal(a.players[0].recorded.boot1, undefined);
+    if (c?.echo && !spot) { spot = { ...c }; assert.ok(SIM.dist(c, a.players[1].boat) <= c.r + 5); }
+  }
+  assert.ok(spot && seen.has('arcPlaneNear'));
+  assert.equal(a.players[0].plane, null); assert.ok(a.players[0].planeWait > 0);
+  const [deep] = start('standard', 45); deep.players[1].boat.battery = 1; run(deep, 25);
+  assert.equal(deep.players[0].contacts.boot1?.echo, undefined);
 });

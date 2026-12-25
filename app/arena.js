@@ -23,6 +23,10 @@
     bomb: { fuse: 6, reload: 5, blast: [[45, 4], [90, 2], [130, 1]], warn: 500 },
     // Sonar: zeigt Boote in der Nähe nur ungefähr und verrät dafür die eigene Richtung
     sonar: { range: 2600, deep: 1500, error: 260, wait: 80, heard: 4000, trace: 24, fresh: 60 },
+    // Suchflugzeug: meldet U-Boote nur ungefähr und mit Glück, tief getauchte nie. Wer darunter fährt, wird gewarnt.
+    // Zum Start muss das Schiff langsam fahren (slow), danach dauert es lange bis zum nächsten Flug (wait).
+    plane: { speed: 45, reach: 2200, circle: 350, search: 70, wait: 200, first: 60, slow: 3, look: 10,
+      spot: { surface: { range: 700, chance: 0.6, r: 220 }, scope: { range: 350, chance: 0.25, r: 300 } }, near: 1000, seen: 1800 },
   };
   const BOATS = [
     { name: { de: 'Hecht', en: 'Pike' }, color: '#c9553f' },
@@ -56,6 +60,7 @@
     p.boat = { x: at.x, y: at.y, heading, targetHeading: heading, speed: 0, throttle: 1, depth: 0, depthOrder: 0, battery: 1, scopeUp: false, type: p.type, hull: CRAFT.of(p.type).hull, maxHull: CRAFT.of(p.type).hull };
     Object.assign(p, { waypoint: null, aground: false, sunkAt: null, sunkBy: null, safeUntil: arena.time + RULES.safe, ammo: CRAFT.of(p.type).arcadeAmmo, reload: 0, refill: 0,
       bombs: CRAFT.of(p.type).bombs, bombReload: 0, bombRefill: 0, warned: -1e6,
+      plane: null, planeWait: RULES.plane.first, planeWarned: -1e6, spotted: -1e6,
       contacts: {}, recorded: {}, pinged: {}, sonar: 0, ping: null, aim: null, look: null, notice: 0 });
   }
 
@@ -106,22 +111,59 @@
     for (const o of arena.players) if (o !== p && alive(o) && !SIM.isSurfaced(o) && SIM.dist(o.boat, p.boat) < B.warn && arena.time - o.warned > 20) { o.warned = arena.time; tell(o, 'arcSplash'); }
     return true;
   }
+  // Ungefährer Ort: Das Boot ist irgendwo in einem Kreis mit Radius r
+  function echo(arena, p, o, r) {
+    const a = arena.random() * 2 * Math.PI, off = Math.sqrt(arena.random()) * r;
+    p.contacts[o.id] = { x: o.boat.x + Math.sin(a) * off, y: o.boat.y + Math.cos(a) * off, heading: 0, time: arena.time, seen: false, heard: false, echo: true, r };
+  }
   function sonar(arena, slot) {
     const p = player(arena, slot), S = p && { ...RULES.sonar, ...CRAFT.of(p.type).sonar };
     if (!p || arena.over || arena.endAt !== null || !alive(p) || p.sonar > 0) return false;
     p.sonar = S.wait; p.ping = { t: arena.time, x: p.boat.x, y: p.boat.y };
-    let echo = false;
+    let found = false;
     for (const o of arena.players) {
       if (o === p || !alive(o)) continue;
       const d = SIM.dist(p.boat, o.boat);
       if (d < S.heard) { o.pinged[p.id] = arena.time + S.trace; tell(o, 'arcPinged'); }
       if (p.contacts[o.id]?.seen || d > (SIM.canLook(o) ? S.range : S.deep) || !lineClear(p.boat, o.boat)) continue;
-      const a = arena.random() * 2 * Math.PI, r = Math.round(S.near ? Math.min(S.error, Math.max(40, d * S.near)) : S.error), off = Math.sqrt(arena.random()) * r;
-      p.contacts[o.id] = { x: o.boat.x + Math.sin(a) * off, y: o.boat.y + Math.cos(a) * off, heading: 0, time: arena.time, seen: false, heard: false, echo: true, r };
-      echo = true;
+      echo(arena, p, o, Math.round(S.near ? Math.min(S.error, Math.max(40, d * S.near)) : S.error));
+      found = true;
     }
-    tell(p, echo ? 'arcEcho' : 'arcNoEcho');
+    tell(p, found ? 'arcEcho' : 'arcNoEcho');
     return true;
+  }
+  // Schickt das Flugzeug über ein Gebiet. Ist es weiter weg als erlaubt, sucht es am Rand der Reichweite.
+  function plane(arena, slot, to) {
+    const p = player(arena, slot), P = RULES.plane, x = number(to?.x, 0, WORLD.size), y = number(to?.y, 0, WORLD.size);
+    if (!p || x === null || y === null || arena.over || arena.endAt !== null || !alive(p) || !CRAFT.of(p.type).plane || p.plane || p.planeWait > 0) return false;
+    if (Math.abs(p.boat.speed) > P.slow) { tell(p, 'arcPlaneSlow'); return false; }
+    const goal = inZone({ x, y }), far = SIM.dist(p.boat, goal), k = Math.min(1, P.reach / Math.max(1, far));
+    p.plane = { x: p.boat.x, y: p.boat.y, heading: SIM.bearing(p.boat, goal), goal: { x: p.boat.x + (goal.x - p.boat.x) * k, y: p.boat.y + (goal.y - p.boat.y) * k }, phase: 'out', left: P.search, look: P.look };
+    p.safeUntil = 0; tell(p, 'arcPlaneGo');
+    return true;
+  }
+  function stepPlane(arena, p, dt) {
+    const f = p.plane, P = RULES.plane;
+    if (!f) { p.planeWait = Math.max(0, p.planeWait - dt); return; }
+    const home = f.phase === 'back', centre = home ? p.boat : f.goal, d = SIM.dist(f, centre);
+    if (home && d < 60) { p.plane = null; p.planeWait = P.wait; tell(p, 'arcPlaneBack'); return; }
+    if (f.phase === 'out' && d < P.circle) f.phase = 'search';
+    // Beim Suchen kreist es: quer zum Mittelpunkt, zu weit draußen wieder etwas hinein
+    const want = SIM.bearing(f, centre) + (f.phase === 'search' ? 90 - SIM.clamp((d - P.circle) / 4, -50, 50) : 0);
+    f.heading = SIM.norm(f.heading + SIM.clamp(SIM.angleDiff(want, f.heading), -40 * dt, 40 * dt));
+    f.x += Math.sin(f.heading * RAD) * P.speed * dt; f.y -= Math.cos(f.heading * RAD) * P.speed * dt;
+    for (const o of arena.players) if (o !== p && alive(o) && !CRAFT.of(o.type).surface && SIM.dist(f, o.boat) < P.near && arena.time - o.planeWarned > 60) { o.planeWarned = arena.time; tell(o, 'arcPlaneNear'); }
+    if (f.phase !== 'search') return;
+    f.left -= dt; f.look -= dt;
+    if (f.left <= 0) f.phase = 'back';
+    if (f.look > 0) return;
+    f.look = P.look;
+    for (const o of arena.players) {
+      const spot = SIM.isSurfaced(o) ? P.spot.surface : SIM.canLook(o) ? P.spot.scope : null;
+      if (o === p || !alive(o) || CRAFT.of(o.type).surface || !spot || p.contacts[o.id]?.seen || SIM.dist(f, o.boat) > spot.range || arena.random() > spot.chance) continue;
+      echo(arena, p, o, spot.r);
+      if (arena.time - p.spotted > 30) { p.spotted = arena.time; tell(p, 'arcPlaneSpot'); }
+    }
   }
   function leave(arena, slot) {
     const p = player(arena, slot);
@@ -273,7 +315,7 @@
     while (left > 1e-6 && !arena.over) {
       const dt = Math.min(0.25, left); left -= dt;
       arena.time += dt;
-      for (const p of arena.players) stepPlayer(arena, p, dt);
+      for (const p of arena.players) { stepPlayer(arena, p, dt); if (alive(p)) stepPlane(arena, p, dt); else p.plane = null; }
       stepTorpedoes(arena, dt); stepShells(arena, dt); stepCharges(arena);
       stepSenses(arena, dt);
       if (arena.endAt !== null && arena.time >= arena.endAt) arena.over = true;
@@ -309,6 +351,10 @@
       ships, contacts, torpedoes,
       shells: arena.shells.filter((q) => q.owner === slot || (eye && SIM.dist(q, b) < 2500)).map((q) => ({ x: r1(q.x), y: r1(q.y), heading: r1(q.heading), run: r1(q.run), range: Math.round(q.range) })),
       charges: near(arena.charges, 900).map((q) => ({ x: r1(q.x), y: r1(q.y), t: r1(q.t) })),
+      // Fremde Flugzeuge sieht, wer hinausschaut
+      planes: arena.players.filter((o) => o.plane && (o === p || (eye && SIM.dist(o.plane, b) < RULES.plane.seen)))
+        .map((o) => ({ id: o.id, x: r1(o.plane.x), y: r1(o.plane.y), heading: r1(o.plane.heading), own: o === p })),
+      planeReady: !!CRAFT.of(p.type).plane && !p.plane && !p.planeWait, planeWait: p.plane ? -1 : Math.ceil(p.planeWait / RULES.pace),
       blasts: near(arena.blasts, 3000).map((q) => ({ x: r1(q.x), y: r1(q.y), t: r1(q.t), kind: q.kind })),
       recorded: Object.fromEntries(Object.entries(p.recorded).map(([k, v]) => [k, r3(v)])), aim: p.aim,
       suspicion: r3(p.notice), ammo: p.ammo, reload: r1(p.reload / RULES.pace), bombs: p.bombs, bombReload: r1(p.bombReload / RULES.pace), sunk: p.score,
@@ -319,6 +365,6 @@
   function takeEvents(arena, slot) { const p = player(arena, slot), e = p.events; p.events = []; return e; }
   const scores = (arena) => arena.players.map((p) => ({ slot: p.slot, score: p.score })).sort((a, b) => b.score - a.score);
 
-  root.ARENA = { RULES, BOATS, boatId, outfit, newArena, player, order, look, fire, bomb, sonar, leave, step, viewFor, takeEvents, scores, inZone };
+  root.ARENA = { RULES, BOATS, boatId, outfit, newArena, player, order, look, fire, bomb, sonar, plane, leave, step, viewFor, takeEvents, scores, inZone };
   if (typeof module !== 'undefined') module.exports = root.ARENA;
 })(globalThis);
