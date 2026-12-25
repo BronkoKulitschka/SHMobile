@@ -240,7 +240,7 @@
   }
 
   // Schnittbild des eigenen Fahrzeugs. mast: wie weit das Periskop ausgefahren ist. alarm: 0 bis 1
-  function boat(g, ox, oy, time, spinning, mast, battery, type, color, alarm = 0, damage = 0) {
+  function boat(g, ox, oy, time, spinning, mast, battery, type, color, alarm = 0, damage = 0, aircraft = false) {
     ox = Math.round(ox); oy = Math.round(oy);
     const p = planOf(type), cx = ox + p.cx, cy = oy + p.cy;
     if (!p.surface && mast) {
@@ -274,13 +274,48 @@
       if (damage > 0.4 && Math.sin(time * 5 + n * 3) > 0.4) for (let i = 0; i < 5; i++) rect(g, l + iw - 5 - hash(i + Math.floor(time * 9)) * 7, y - 7 + hash(i * 3 + Math.floor(time * 9)) * 8, 1, 1, i % 2 ? '#fff0bf' : C.lamp);
       if (damage > 0.6 && n === 0) for (let i = 0; i < 6; i++) { const h = 3 + 5 * hash(i + Math.floor(time * 8)); rect(g, l + iw * 0.4 + i * 2, y + 11 - level - h, 2, h, i % 2 ? '#ff9a5c' : C.lamp); }
     }
+    if (p.surface && aircraft) { // Flugzeug auf der Startschiene
+      const at = type === 'corvette' ? -82 : 14, d = cy + p.deck;
+      rect(g, cx + at - 21, d - 12, 42, 2, '#39484b'); rect(g, cx + at - 21, d - 12, 42, 1, C.boneDark); for (const q of [-17, 0, 16]) rect(g, cx + at + q, d - 10, 2, 10, '#39484b');
+      plane(g, cx + at, d - 22, 3.4, 90, time, true, false);
+    }
     if (p.surface) { // Wache an Deck
-      const at = type === 'corvette' ? -70 : type === 'speedboat' ? -62 : 8, a = time * 0.4;
+      const at = type === 'corvette' ? (aircraft ? -55 : -70) : type === 'speedboat' ? -62 : 8, a = time * 0.4;
       sailor(g, cx + at + Math.sin(a) * 4, cy + p.deck - 14, '#e8b23c', '#f3e8cf', Math.cos(a) < 0, Math.floor(time * 4) % 2);
       const fx = cx - p.stern + 3, fy = cy + p.deck - 15; rect(g, fx, fy, 1, 15, '#6b5236'); for (let i = 0; i < 9; i++) rect(g, fx - 1 - i, fy + Math.sin(i * 0.8 - time * 5), 1, 5, i > 2 && i < 6 ? C.bone : color || C.redLight);
     }
     const phase = spinning ? [1, 0.57, 0.14, 0.57][Math.floor(time * 12) % 4] : 1, size = Math.round((p.surface ? 8 : p.r * 0.58) * phase), px = p.surface ? cx - p.stern + 8 : cx - p.stern - 10, py = p.surface ? cy + p.keel - 8 : cy;
     rect(g, px, py - size, 4, size * 2, C.lamp); rect(g, px, py - size, 1, size * 2, '#fff0bf'); rect(g, px + 3, py - size, 1, size * 2, '#c08a3e'); rect(g, px - 1, py - 3, 6, 6, C.boneDark); rect(g, px - 1, py - 3, 6, 1, C.bone);
+  }
+
+  // --- Suchflugzeug „Hummel“: erfundener Hochdecker mit Schwimmern und doppeltem Leitwerk ---
+  const PLANE = { true: ['#e8b23c', '#2f6a6c'], false: ['#c3cfc6', '#a5382b'] };
+  // Von der Seite bis von vorn. x, y: Rumpfmitte, scale: Pixel pro Meter, aspect: Kurs relativ zur Blickrichtung
+  function plane(g, x, y, scale, aspect, time, own, flying = true) {
+    const k = scale, sin = Math.sin(aspect * Math.PI / 180), dir = sin >= 0 ? 1 : -1, side = Math.abs(sin), front = Math.sqrt(1 - side * side), [body, band] = PLANE[!!own], dark = shade(body, -0.3), light = shade(body, 0.4);
+    x = Math.round(x); y = Math.round(y);
+    const long = Math.max(2.2, 10 * side), box = (at, w, up, h, c) => rect(g, x + dir * at * k - (w * k) / 2, y - (up + h) * k, w * k, h * k, c);
+    for (const at of front > 0.5 ? [-2.4 * front, 2.4 * front] : [0]) { // Schwimmer und Streben
+      const w = Math.max(1, 7.5 * side); box(at + 0.5 * side, w, -2.9, 0.9, dark); box(at + 0.5 * side, w, -2.2, 0.3, light);
+      for (const q of side > 0.4 ? [-1.6 * side, 1.8 * side] : [0]) box(at + q, 0.3, -2, 1.6, '#39484b');
+    }
+    for (let i = 0; i < Math.ceil(long * k); i++) { // Rumpf läuft zum Heck spitz zu
+      const u = i / (long * k), h = side > 0.35 ? (u < 0.55 ? 0.5 + 1.5 * (u / 0.55) : 2 - Math.max(0, u - 0.88) * 7) : 2, left = x + dir * (u - 0.5) * long * k;
+      rect(g, left, y - (h * 0.5 + 0.1) * k, 1, h * k, side > 0.35 && u > 0.26 && u < 0.36 ? band : body); rect(g, left, y - (h * 0.5 + 0.1) * k, 1, Math.max(1, 0.35 * k), light); rect(g, left, y + (h * 0.5 - 0.5) * k, 1, Math.max(1, 0.4 * k), dark);
+    }
+    if (side > 0.35) box(2.1 * side, 1.7 * side, 0.4, 0.8, '#33505a'); else box(0, 1.4, 0.3, 0.7, '#33505a');
+    const wing = 2.8 * side + 13 * front; box(0.8 * side, wing, 1.2, 0.5, body); rect(g, x + dir * 0.8 * side * k - (wing * k) / 2, y - 1.7 * k, wing * k, 1, light);
+    for (const q of [-1, 1]) { if (front > 0.4) { box(q * wing * 0.42, 1.4 * front, 1.2, 0.5, band); box(q * 1.7 * front, 0.5, 0.2, 1.8, band); } } // Flügelspitzen, Doppelleitwerk
+    if (side > 0.35) { box(-4.4 * side, 1.5 * side, 0.2, 1.9, band); box(-4.4 * side, 2.2 * side, 0.5, 0.35, body); box(5 * side, 0.7, -0.3, 0.8, C.ink); }
+    if (flying) { const blade = [1.9, 1.2, 0.5, 1.2][Math.floor(time * 20) % 4]; g.globalAlpha = 0.6; if (side > 0.35) box(5.4 * side, 0.25, -blade, blade * 2, C.bone); else disc(g, x, y, 1.9 * k, '#b9c6bd'); g.globalAlpha = 1; }
+    else box(5.4 * side, 0.25, -1.7, 3.6, WOOD);
+  }
+  // Von oben für die Karte
+  function planeTop(g, x, y, heading, own) {
+    const a = heading * Math.PI / 180, dx = Math.sin(a), dy = -Math.cos(a), at = (f, s) => [x + dx * f - dy * s, y + dy * f + dx * s];
+    const strokes = [[[-7, 0], [7, 0]], [[2, -9], [2, 9]], [[-6, -3], [-6, 3]]];
+    for (const [color, size] of [[C.paper, 5], [own ? C.sea2 : C.red, 2]]) for (const [p, q] of strokes) line(g, ...at(...p), ...at(...q), color, 0, size);
+    disc(g, ...at(4, 0), 1, own ? C.lamp : C.bone);
   }
 
   // --- Von außen ------------------------------------------------------------
@@ -307,5 +342,5 @@
     SHIPS[id] ||= craft(type, color);
     ship(g, id, length, x, y, w / length, 90, time);
   }
-  Object.assign(ART, { PLANS, BOAT: PLANS.standard, planOf, boat, craft, icon, sailor, modelLength: (type) => modelOf(type).length });
+  Object.assign(ART, { PLANS, BOAT: PLANS.standard, planOf, boat, craft, icon, plane, planeTop, sailor, modelLength: (type) => modelOf(type).length });
 })(globalThis);
