@@ -164,6 +164,12 @@
 
   // --- Haupt- und Pausenmenü ---
   let installPrompt = null;
+  // iOS kennt keinen Installationsdialog für Webseiten, dort hilft nur eine Anleitung.
+  // iPads melden sich als Mac, haben aber einen Touchscreen.
+  const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const embedded = window.top !== window;
+  const installed = () => navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
+  const iosGuide = () => sheet(T('install'), ['iosText', 'ios1', 'ios2', 'ios3', 'iosNote'].map((k) => T(k)), [[T('back'), showMenu]]);
   function showMenu() {
     running = false;
     const old = load();
@@ -179,6 +185,7 @@
         : [T('logEmpty')], [[T('back'), showMenu]]);
     }]);
     if (installPrompt) items.push([T('install'), async () => { const p = installPrompt; installPrompt = null; try { await p.prompt(); } catch { /* Der Browser hat abgelehnt */ } showMenu(); }]);
+    else if (isIOS && !embedded && !installed()) items.push([T('install'), iosGuide]);
     buttons($('menuButtons'), items.map(([text], i) => [text, i]), (i) => items[i][1]());
     $('menu').hidden = false;
   }
@@ -275,6 +282,6 @@
   $('sheet').hidden = true; resize(); resizeMenu(); open('control'); setLanguage(I18N.pick(savedLanguage(), navigator.language)); showMenu(); refresh();
   requestAnimationFrame(frame);
   // Nur auf einer eigenen Adresse, nicht eingebettet oder als lokale Datei
-  if ('serviceWorker' in navigator && window.top === window && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
+  if ('serviceWorker' in navigator && !embedded && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
   window.NEBELSUND = { get game() { return game; }, open, advance };
 })();

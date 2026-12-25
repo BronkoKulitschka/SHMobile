@@ -21,6 +21,7 @@ Die Sprache (Deutsch oder Englisch) folgt der Gerätesprache und lässt sich im 
 
 Das Spiel ist eine PWA: Über eine `https`-Adresse geöffnet, lässt es sich installieren und läuft danach
 auch offline. In Chrome auf Android erscheint dafür „App installieren“ im Hauptmenü.
+Auf iPhone und iPad zeigt derselbe Knopf eine Anleitung, weil iOS Webseiten keinen Installationsdialog erlaubt.
 
 ## Aufbau
 

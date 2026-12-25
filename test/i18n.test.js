@@ -19,7 +19,7 @@ test('Beide Sprachen haben dieselben Schlüssel und Platzhalter', () => {
 test('Jeder im Code benutzte Schlüssel ist vorhanden', () => {
   const read = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
   const code = ['js/main.js', 'js/views.js', 'js/sim.js'].map(read).join('\n');
-  const keys = [...code.matchAll(/\bT\('(\w+)'(?! \+)/g), ...code.matchAll(/'(ev[A-Z]\w+)'/g), ...read('index.html').matchAll(/data-(?:text|aria)="(\w+)"/g)].map((m) => m[1]);
+  const keys = [...code.matchAll(/\bT\('(\w+)'(?! \+)/g), ...code.matchAll(/'(ev[A-Z]\w+|ios\w+)'/g), ...read('index.html').matchAll(/data-(?:text|aria)="(\w+)"/g)].map((m) => m[1]);
   assert.ok(keys.length > 40);
   for (const k of keys) assert.ok(k in I18N.TEXTS.de, k);
 });
