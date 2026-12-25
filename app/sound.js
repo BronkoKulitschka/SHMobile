@@ -57,7 +57,7 @@
     cargo: (r) => blades(r, 2, 8, 90, 900, 2, 0.65),
     escort: (r) => blades(r, 1, 12, 250, 2200, 1.5, 0.75),
     sub: (r) => blades(r, 1, 4, 180, 1100, 1.2, 0.8),
-    torpedo: (r) => hum(r, [[620, 0.3], [930, 0.3], [935, 0.2], [1550, 0.14], [2180, 0.06]], 34, 0.4, 0.9),
+    torpedo: (r) => hum(r, [[620, 0.14], [930, 0.11], [937, 0.09], [1550, 0.06], [2180, 0.03]], 34, 0.4, 2),
   };
   // Gleiche mittlere Lautstärke für alle Schleifen, Spitzen bleiben unter 1
   function level(data) {
@@ -79,7 +79,8 @@
 
     const limit = ctx.createDynamicsCompressor();
     limit.threshold.value = -10; limit.knee.value = 8; limit.ratio.value = 12; limit.attack.value = 0.003; limit.release.value = 0.18;
-    const master = gain(0.8, limit); limit.connect(ctx.destination);
+    const master = gain(0.8, filter('highpass', 38, 0.5, limit)); // tiefer gibt kein Handy wieder
+    limit.connect(ctx.destination);
     // Hall: unter Wasser lang und dumpf, an der Luft fast unhörbar
     const hall = ctx.createConvolver(), tail = Math.round(rate * 2.4);
     hall.buffer = buffer([0, 1].map(() => {
