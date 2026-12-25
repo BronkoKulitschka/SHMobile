@@ -657,14 +657,14 @@
       }
     }
     for (const q of s.charges || []) {
-      const d = Math.max(25, SIM.dist(q, b)), brg = SIM.bearing(b, q), k = f / d, y = horizon + 1 + (5 / d) * f, age = s.time - q.t;
+      const d = Math.max(60, SIM.dist(q, b)), brg = SIM.bearing(b, q), k = Math.min(f / d, (H * 0.1) / 7), y = horizon + 1 + (5 / d) * f, age = s.time - q.t;
       if (!inFront(brg) || d > range) continue;
       if (age < 3) ART.splash(g, toX(brg), y, k, age / 3, 7);
       else for (let i = 0; i < 10; i++) rect(g, toX(brg) + Math.sin(i * 7 + t * 3) * 6 * k, y + hash(i) * 2 * k, 2 * k, 1, C.foam);
     }
     for (const q of s.blasts || []) {
-      const d = Math.max(25, SIM.dist(q, b)), brg = SIM.bearing(b, q), k = f / d, y = horizon + 1 + (5 / d) * f, age = (s.time - q.t) / (q.kind === 'shell' ? 7 : 11);
-      if (!inFront(brg) || d > range || age < 0 || age > 1) continue;
+      const away = SIM.dist(q, b), d = Math.max(90, away), brg = SIM.bearing(b, q), k = Math.min(f / d, (H * 0.4) / 34), y = horizon + 1 + (5 / d) * f, age = (s.time - q.t) / (q.kind === 'shell' ? 7 : 11);
+      if (away < 25 || !inFront(brg) || d > range || age < 0 || age > 1) continue;
       if (q.kind === 'shell') { ART.splash(g, toX(brg), y, k, age, 12); ART.burst(g, toX(brg), y - 6 * k, k * 0.7, age); } else ART.splash(g, toX(brg), y, k, age, 34);
     }
     for (const q of s.shells || []) {
