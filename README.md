@@ -38,6 +38,7 @@ Auf iPhone und iPad zeigt derselbe Knopf eine Anleitung, weil iOS Webseiten kein
 | `app/art.js` | Palette und im Code gezeichnete Pixelgrafik |
 | `app/views.js` | Zentrale, Karte, Periskop |
 | `app/net.js` | Direkte Verbindung zwischen Handys, Inhalt der QR-Codes |
+| `app/meet.js` | Raumcode: Vermittlung über PeerJS |
 | `app/arena.js` | Regeln der Arcade-Runde |
 | `app/arcade.js`, `app/arcade.css` | Arcade: QR-Codes, Lobby, Abgleich der Runde |
 | `vendor/` | Fremde Bibliotheken: QR-Codes lesen und zeichnen |
@@ -53,8 +54,14 @@ Pixelify Sans stehen unter der SIL Open Font License (`fonts/`).
 
 ## Arcade: So verbinden sich die Handys
 
-Ein Handy ist Gastgeber und rechnet die Runde. Die anderen verbinden sich direkt mit ihm (WebRTC), ohne Server.
-Dafür scannt jedes Handy die Einladung des Gastgebers und dieser die Antwort zurück. Ändern sich Nachrichten oder
+Ein Handy ist Gastgeber und rechnet die Runde. Die anderen verbinden sich direkt mit ihm (WebRTC).
+Dafür müssen sie einmal Verbindungsdaten austauschen. Das geht auf zwei Wegen:
+
+- **Raumcode:** Der öffentliche Vermittler von [PeerJS](https://peerjs.com) reicht die Daten weiter. Er sieht Raumcode und
+  Netzadressen, aber nichts vom Spiel. Er ist kostenlos und ohne Zusage zur Verfügbarkeit. Austauschen lässt er sich in `app/meet.js`.
+- **QR-Code:** ganz ohne Dienst. Jedes Handy scannt die Einladung des Gastgebers und dieser die Antwort zurück.
+
+Ändern sich Nachrichten oder
 QR-Inhalt, muss `PROTOCOL` in `app/net.js` erhöht werden. Die Kamera funktioniert nur über `https` oder `localhost`.
 
 Zum Lesen und Zeichnen der QR-Codes dienen [jsQR](https://github.com/cozmo/jsQR) 1.4.0 (Apache-2.0, `vendor/LICENSE-jsqr.txt`) und

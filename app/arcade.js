@@ -84,18 +84,18 @@
   // --- Einstieg ---
   function open() {
     ui.stop();
-    show('start', T('arcade'), [paragraph(T('arcIntro', { n: ARENA.RULES.players })), paragraph(T('arcIntro2')), paragraph(T('arcRules'))], [[T('arcHost'), host], [T('arcJoin'), scanInvite], [T('mainMenu'), quit]]);
+    show('start', T('arcade'), [paragraph(T('arcIntro', { n: ARENA.RULES.players })), paragraph(T('arcIntro2')), paragraph(T('arcRules'))], [[T('arcHost'), host], [T('arcJoin'), enterCode], [T('mainMenu'), quit]]);
   }
   function closeRoom() {
     stopCamera(); game = null;
     const old = room; room = null;
-    if (old) { clearInterval(old.beat); for (const l of old.links.values()) l.close(); old.pending?.close(); }
+    if (old) { clearInterval(old.beat); old.meeting?.close(); for (const l of old.links.values()) l.close(); old.pending?.close(); }
     wake?.release().catch(() => {});
   }
   function quit() { closeRoom(); hide(); ui.menu(); }
   function newRoom(isHost) {
     closeRoom();
-    const mine = room = { host: isHost, me: 0, links: new Map(), players: [0], arena: null, scores: null, pending: null, sent: 0, last: performance.now() };
+    const mine = room = { host: isHost, me: 0, links: new Map(), players: [0], arena: null, scores: null, pending: null, meeting: null, code: undefined, knocking: 0, sent: 0, last: performance.now() };
     mine.beat = setInterval(() => {
       const now = performance.now(), slept = now - mine.last > 5000; mine.last = now;
       for (const l of [...mine.links.values()]) {
@@ -108,7 +108,39 @@
   }
 
   // --- Gastgeber ---
-  function host() { newRoom(true); lobby(); }
+  function host() {
+    newRoom(true);
+    const mine = room;
+    // Der Raumcode ist die bequeme Art beizutreten. Ohne Internet bleibt der QR-Code.
+    mine.meeting = MEET.host({
+      onopen(code) { if (room === mine) { mine.code = code; if (screen === 'lobby') lobby(); } },
+      onfail() { if (room === mine) { mine.code = null; if (screen === 'lobby') lobby(); } },
+      onguest: (offer, reply) => admit(mine, offer, reply),
+    });
+    lobby();
+  }
+  // Ein Handy klopft mit dem Raumcode an
+  async function admit(mine, text, reply) {
+    if (room !== mine) return;
+    if (mine.arena) return reply({ no: 'arcBusy' });
+    if (mine.players.length + mine.knocking >= ARENA.RULES.players) return reply({ no: 'arcFull' });
+    let offer;
+    try { offer = NET.decode(String(text)); } catch (e) { return reply({ no: e.message === 'version' ? 'arcVersion' : 'arcNoWay' }); }
+    if (offer.type !== 'offer') return reply({ no: 'arcNoWay' });
+    const link = NET.createLink();
+    mine.knocking++;
+    const settle = () => { clearTimeout(timer); mine.knocking--; }, timer = setTimeout(() => link.close(), 20000);
+    link.onclose = settle;
+    link.onopen = () => { settle(); if (room === mine && !mine.arena) enroll(mine, link); else { link.onclose = () => {}; link.close(); } };
+    try { reply({ answer: await link.accept(offer) }); } catch { link.close(); reply({ no: 'arcNoWay' }); }
+  }
+  function enroll(mine, link) {
+    const slot = ARENA.BOATS.findIndex((_, i) => !mine.players.includes(i));
+    mine.players.push(slot); mine.players.sort((a, b) => a - b); mine.links.set(slot, link);
+    link.onmessage = (m) => fromGuest(slot, m);
+    link.onclose = () => guestLeft(mine, slot);
+    tellRoom(); if (screen === 'lobby') lobby();
+  }
   function lobby() {
     if (!room || room.arena || game) return;
     const { players, scores, me } = room, list = el('ul', { className: 'crew' });
@@ -126,6 +158,9 @@
     const best = scores && scores.length ? scores.filter((s) => s.score === scores[0].score) : [];
     const lines = [];
     if (best.length) lines.push(paragraph(best.length > 1 || !best[0].score ? T('arcDraw') : best[0].slot === me ? T('arcYouWon') : T('arcWinner', { ship: name(best[0].slot) })));
+    if (room.host && players.length < ARENA.RULES.players) lines.push(room.code
+      ? el('div', { className: 'code' }, el('span', { textContent: T('arcCode') }), el('b', { textContent: room.code }))
+      : paragraph(T(room.code === null ? 'arcNoCode' : 'arcCodeSoon')));
     lines.push(list, paragraph(T(room.host ? (enough ? 'arcReady' : 'arcAlone') : 'arcWait')));
     show('lobby', T(scores ? 'arcOver' : 'arcLobby'), lines, actions);
   }
@@ -163,11 +198,7 @@
         clearTimeout(timer);
         if (!current()) return link.close();
         mine.pending = null;
-        const slot = ARENA.BOATS.findIndex((_, i) => !mine.players.includes(i));
-        mine.players.push(slot); mine.players.sort((a, b) => a - b); mine.links.set(slot, link);
-        link.onmessage = (m) => fromGuest(slot, m);
-        link.onclose = () => guestLeft(mine, slot);
-        tellRoom(); lobby();
+        enroll(mine, link); lobby();
       };
       link.complete(answer).catch(() => { if (current()) { mine.pending = null; link.close(); fail('arcNoWay', lobby); } });
     }
@@ -200,6 +231,31 @@
     try { const d = NET.decode(code); return d.type === type ? d : null; } catch (e) { if (e.message === 'version') setTimeout(() => { closeRoom(); fail('arcVersion', open); }); return null; }
   }
   const errorKey = (e) => ({ camera: 'arcNoCamera', 'no-address': 'arcNoWlan', load: 'arcLoad' }[e.message] || 'arcNoWay');
+  function enterCode() {
+    const input = el('input', { type: 'text', maxLength: MEET.LENGTH, autocomplete: 'off', spellcheck: false, enterKeyHint: 'go' });
+    input.setAttribute('autocapitalize', 'characters'); input.setAttribute('aria-label', T('arcCode'));
+    const go = () => { const code = MEET.clean(input.value); if (code.length === MEET.LENGTH) joinCode(code); else input.focus(); };
+    input.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') go(); });
+    show('code', T('arcJoin'), [paragraph(T('arcEnter')), input], [[T('arcEnterRoom'), go], [T('arcUseQr'), scanInvite], [T('back'), open]]);
+    input.focus();
+  }
+  async function joinCode(code) {
+    newRoom(false);
+    const mine = room, link = NET.createLink(), current = () => room === mine;
+    mine.pending = link;
+    show('answer', T('arcJoin'), [paragraph(T('arcConnecting'))], [[T('cancel'), quit]]);
+    const giveUp = (key) => { if (current()) { closeRoom(); fail(key, enterCode); } };
+    const timer = setTimeout(() => giveUp('arcNoWay'), 25000);
+    link.onclose = () => { clearTimeout(timer); if (current()) lost(); };
+    link.onmessage = (m) => fromHost(mine, m);
+    link.onopen = () => { clearTimeout(timer); if (!current()) return link.close(); mine.pending = null; mine.links.set(-1, link); };
+    try {
+      const r = await MEET.join(code, await link.invite(0));
+      if (!current()) return;
+      if (r.no) return giveUp(r.no in I18N.TEXTS.de ? r.no : 'arcNoWay');
+      await link.complete(NET.decode(String(r.answer)));
+    } catch (e) { giveUp({ offline: 'arcNoCode', missing: 'arcNoRoom', 'no-address': 'arcNoWlan' }[e.message] || 'arcNoWay'); }
+  }
   async function scanInvite() {
     show('scan', T('arcJoin'), [paragraph(T('arcCamera'))], [[T('cancel'), () => { stopCamera(); open(); }]]);
     try {
