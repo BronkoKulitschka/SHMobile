@@ -128,6 +128,10 @@
       rect(g, p.x - 2, p.y - 2, 5, 5, q.step < s.drill.step ? C.paper2 : C.red); rect(g, p.x - 1, p.y - 1, 3, 1, C.bone);
       label(p.x, p.y + 13, I18N.T('buoy', { n: i + 1 }), next ? 'paper mark' : 'paper');
     });
+    if (s.zone) {
+      const z = project(s.zone, W, H), r = s.zone.r * k;
+      for (let a = 0; a < 360; a += 2) rect(g, z.x + Math.cos(a * RAD) * r, z.y + Math.sin(a * RAD) * r, 1, 1, C.red);
+    }
     const b = project(s.boat, W, H);
     if (s.waypoint) {
       const w = project(s.waypoint, W, H);
@@ -222,7 +226,7 @@
         const k = f / Math.max(60, th.d), base = horizon + 1 + (5 / th.d) * f, age = x.sunkAt === undefined ? 0 : s.time - x.sunkAt;
         if (age > SIM.SINK_SECONDS) continue;
         g.save(); g.beginPath(); g.rect(0, 0, W, Math.round(base)); g.clip();
-        ART.ship(g, d.kind, d.length, toX(brg), base + (age / SIM.SINK_SECONDS) * 42 * k, k, SIM.angleDiff(x.heading, brg), t + d.length);
+        ART.ship(g, x.low && x.sunkAt === undefined ? 'mast' : d.kind, x.low && x.sunkAt === undefined ? 7 : d.length, toX(brg), base + (age / SIM.SINK_SECONDS) * 42 * k, k, SIM.angleDiff(x.heading, brg), t + d.length);
         g.restore();
         if (age) ART.sinking(g, toX(brg), base, k, age);
       }

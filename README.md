@@ -16,6 +16,7 @@ zurückkehren. Dort gibt es auch neue Torpedos.
   Danach zeigt eine gelbe Marke den Vorhalt: Fadenkreuz darauf und „Feuer“.
 - **Tutorial:** Führt Schritt für Schritt durch alle Anzeigen und Befehle bis zum ersten Treffer.
 - **Übungsplatz:** Steuern, Tauchen, Periskop, Schießen und Ausweichen einzeln üben, ohne die laufende Fahrt zu gefährden.
+- **Arcade:** 2 bis 6 Spieler jagen sich in Runden zu 5 Minuten, jeder an seinem eigenen Handy im selben WLAN.
 - **Kompass, Fahrt, Tiefe:** in jeder Ansicht bedienbar. Getaucht leert sich die Batterie, oben lädt sie.
 
 Die Sprache (Deutsch oder Englisch) folgt der Gerätesprache und lässt sich im Hauptmenü umstellen.
@@ -36,6 +37,11 @@ Auf iPhone und iPad zeigt derselbe Knopf eine Anleitung, weil iOS Webseiten kein
 | `app/sim.js` | Spielregeln ohne Darstellung |
 | `app/art.js` | Palette und im Code gezeichnete Pixelgrafik |
 | `app/views.js` | Zentrale, Karte, Periskop |
+| `app/net.js` | Direkte Verbindung zwischen Handys, Inhalt der QR-Codes |
+| `app/meet.js` | Raumcode: Vermittlung über PeerJS |
+| `app/arena.js` | Regeln der Arcade-Runde |
+| `app/arcade.js`, `app/arcade.css` | Arcade: QR-Codes, Lobby, Abgleich der Runde |
+| `vendor/` | Fremde Bibliotheken: QR-Codes lesen und zeichnen |
 | `app/main.js` | Eingabe, Anzeige, Spielstand, Spielschleife |
 | `sw.js`, `manifest.webmanifest` | Installation und Offline-Betrieb |
 | `tools/stamp.js` | Vergibt die Versionskennung |
@@ -45,6 +51,21 @@ Nach jeder Änderung `npm run stamp` aufrufen. Das vergibt die Versionskennung, 
 die neue Fassung als Ganzes laden. Neue Dateien gehören zusätzlich in die Liste in `sw.js`.
 `js/main.js` repariert nur noch sehr alte Installationen. Die Schriften VT323 und
 Pixelify Sans stehen unter der SIL Open Font License (`fonts/`).
+
+## Arcade: So verbinden sich die Handys
+
+Ein Handy ist Gastgeber und rechnet die Runde. Die anderen verbinden sich direkt mit ihm (WebRTC).
+Dafür müssen sie einmal Verbindungsdaten austauschen. Das geht auf zwei Wegen:
+
+- **Raumcode:** Der öffentliche Vermittler von [PeerJS](https://peerjs.com) reicht die Daten weiter. Er sieht Raumcode und
+  Netzadressen, aber nichts vom Spiel. Er ist kostenlos und ohne Zusage zur Verfügbarkeit. Austauschen lässt er sich in `app/meet.js`.
+- **QR-Code:** ganz ohne Dienst. Jedes Handy scannt die Einladung des Gastgebers und dieser die Antwort zurück.
+
+Ändern sich Nachrichten oder
+QR-Inhalt, muss `PROTOCOL` in `app/net.js` erhöht werden. Die Kamera funktioniert nur über `https` oder `localhost`.
+
+Zum Lesen und Zeichnen der QR-Codes dienen [jsQR](https://github.com/cozmo/jsQR) 1.4.0 (Apache-2.0, `vendor/LICENSE-jsqr.txt`) und
+[qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) 2.0.4 (MIT, `vendor/LICENSE-qrcode.txt`).
 
 Alle Zahlen sind erfundene Spielwerte.
 

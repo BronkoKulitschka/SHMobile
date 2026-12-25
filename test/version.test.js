@@ -18,5 +18,6 @@ test('Versionskennung ist aktuell (sonst: npm run stamp)', () => {
 test('Alle Spieldateien stehen in der Offline-Liste', () => {
   const sw = read('sw.js');
   for (const f of fs.readdirSync(path.join(root, 'app'))) assert.ok(sw.includes(`'${f}'`), f);
+  for (const f of fs.readdirSync(path.join(root, 'vendor')).filter((x) => x.endsWith('.js'))) assert.ok(sw.includes(`'${f}'`), f);
   for (const [, f] of sw.matchAll(/'((?:fonts|icons)\/[^']+|manifest\.webmanifest)'/g)) assert.ok(fs.existsSync(path.join(root, f)), f);
 });
