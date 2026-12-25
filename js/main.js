@@ -2,18 +2,24 @@
 (function () {
   const $ = (id) => document.getElementById(id);
   const view = $('view'), g = view.getContext('2d'), dialG = $('dial').getContext('2d');
-  const SAVE = 'nebelsund-spielstand-1';
+  const SAVE = 'nebelsund-spielstand-1', LOG = 'nebelsund-logbuch-1';
   const deg = (a) => String(Math.round(SIM.norm(a)) % 360).padStart(3, '0') + '°';
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 
   let game = SIM.newGame(), running = false, station = 'control', rate = 1, scale = 2, W = 180, H = 180, clock = 0;
   let messageUntil = 0;
 
+  // Speichern ist nur Komfort: Ohne Speicher läuft das Spiel trotzdem.
+  function write(key, value) { try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* kein Speicher */ } }
+  function readLog() {
+    try { return { trips: 0, wins: 0, best: 0, ...JSON.parse(localStorage.getItem(LOG)) }; } catch { return { trips: 0, wins: 0, best: 0 }; }
+  }
   function load() {
     try { const s = JSON.parse(localStorage.getItem(SAVE)); return s && s.version === 1 && s.status === 'playing' ? s : null; } catch { return null; }
   }
   function save() {
-    try { if (game.status === 'playing' && game.time > 0) localStorage.setItem(SAVE, JSON.stringify(game)); else localStorage.removeItem(SAVE); } catch { /* Speichern ist nur Komfort */ }
+    if (game.status === 'playing' && game.time > 0) return write(SAVE, game);
+    try { localStorage.removeItem(SAVE); } catch { /* kein Speicher */ }
   }
   function say(text) { $('message').textContent = text; messageUntil = performance.now() + 5000; }
 
@@ -111,31 +117,74 @@
     e.preventDefault(); refresh();
   });
 
-  // --- Start- und Endtafel ---
+  // --- Tafeln ---
   function sheet(title, lines, actions) {
     running = false;
     $('sheetTitle').textContent = title;
     $('sheetText').replaceChildren(...lines.map((l) => Object.assign(document.createElement('p'), { textContent: l })));
-    buttons($('sheetButtons'), actions.map(([label], i) => [label, i]), (i) => { $('sheet').hidden = true; running = true; actions[i][1](); });
+    buttons($('sheetButtons'), actions.map(([text], i) => [text, i]), (i) => { $('sheet').hidden = true; actions[i][1](); });
     $('sheet').hidden = false;
+    $('sheetButtons').firstChild.focus({ preventScroll: true });
   }
-  function restart() { game = SIM.newGame(); rate = 1; VIEWS.map.follow = true; VIEWS.map.zoom = 0; open('sea'); say('Tippe auf die Karte und fahr Richtung Langskär.'); save(); }
-  function intro() {
-    const old = load(), actions = [[old ? 'Neue Fahrt' : 'Auslaufen', restart]];
-    if (old) actions.unshift(['Weiterfahren', () => { game = old; open('control'); }]);
-    sheet(WORLD.title, [
-      `Ein Geleitzug umrundet ${WORLD.islands[3].name}. Erfasse seine drei Schiffe durchs Periskop und kehr nach ${WORLD.harbour.name} zurück.`,
-      'Halte dazu das Fadenkreuz aus höchstens 1.800 m auf jedes Schiff. Das Wachboot darf dich nicht stellen: Tauche rechtzeitig und fahr langsam.',
-    ], actions);
+  function resume() { $('menu').hidden = true; running = true; }
+  function restart() {
+    game = SIM.newGame(); rate = 1; VIEWS.map.follow = true; VIEWS.map.zoom = 0;
+    open('sea'); say(`Tippe auf die Karte und fahr Richtung ${WORLD.islands[3].name}.`); save(); resume();
   }
+  const guide = (back) => sheet('Anleitung', [
+    `Ein Geleitzug umrundet ${WORLD.islands[3].name}. Erfasse seine ${WORLD.ships.length} Schiffe und kehr nach ${WORLD.harbour.name} zurück.`,
+    'Karte: Tippen setzt einen Wegpunkt, Wischen verschiebt sie. Der Zeitraffer oben verkürzt lange Wege.',
+    'Periskop: Wischen dreht den Blick. Halte das Fadenkreuz aus höchstens 1.800 m auf ein Schiff, bis der Balken voll ist.',
+    'Das Wachboot darf dich nicht stellen. Tauche rechtzeitig, fahr langsam und zeig das Periskop nur kurz.',
+    'Getaucht leert sich die Batterie, aufgetaucht lädt sie wieder.',
+  ], [['Zurück', back]]);
   function finish() {
     save();
-    const min = Math.round(game.time / 60);
-    if (game.status === 'won') sheet('Geschafft!', [`Alle drei Schiffe erfasst und nach ${min} Minuten Bordzeit wieder in ${WORLD.harbour.name}.`], [['Noch eine Fahrt', restart]]);
-    else sheet('Gestellt', [game.reason, `Erfasst: ${SIM.recordedCount(game)} von ${WORLD.ships.length}. Tipp: Bleib auf Periskoptiefe, warte gestoppt neben der Route und fahr das Periskop nur kurz aus.`], [['Neu versuchen', restart]]);
+    const min = Math.round(game.time / 60), won = game.status === 'won', log = readLog();
+    log.trips++;
+    if (won) { log.wins++; log.best = log.best ? Math.min(log.best, min) : min; }
+    write(LOG, log);
+    const after = [[won ? 'Noch eine Fahrt' : 'Neu versuchen', restart], ['Hauptmenü', showMenu]];
+    if (won) sheet('Geschafft!', [`Alle ${WORLD.ships.length} Schiffe erfasst und nach ${min} Minuten Bordzeit wieder in ${WORLD.harbour.name}.`], after);
+    else sheet('Gestellt', [game.reason, `Erfasst: ${SIM.recordedCount(game)} von ${WORLD.ships.length}. Tipp: Bleib auf Periskoptiefe, warte gestoppt neben der Route und fahr das Periskop nur kurz aus.`], after);
   }
 
+  // --- Haupt- und Pausenmenü ---
+  let installPrompt = null;
+  function showMenu() {
+    running = false;
+    const old = load();
+    $('menuTitle').textContent = WORLD.title;
+    const items = [['Neue Fahrt', () => (old
+      ? sheet('Neue Fahrt?', ['Deine laufende Fahrt wird dabei ersetzt.'], [['Neu beginnen', restart], ['Abbrechen', showMenu]])
+      : restart())]];
+    if (old) items.unshift(['Weiterfahren', () => { game = old; rate = 1; VIEWS.map.follow = true; open('control'); resume(); }]);
+    items.push(['Anleitung', () => guide(showMenu)], ['Logbuch', () => {
+      const log = readLog();
+      sheet('Logbuch', log.trips
+        ? [`Beendete Fahrten: ${log.trips}`, `Davon geschafft: ${log.wins}`, log.best ? `Schnellste Fahrt: ${log.best} Minuten Bordzeit` : 'Noch keine Fahrt geschafft.']
+        : ['Hier stehen deine Fahrten, sobald du die erste beendet hast.'], [['Zurück', showMenu]]);
+    }]);
+    if (installPrompt) items.push(['App installieren', async () => { const p = installPrompt; installPrompt = null; try { await p.prompt(); } catch { /* Der Browser hat abgelehnt */ } showMenu(); }]);
+    buttons($('menuButtons'), items.map(([text], i) => [text, i]), (i) => items[i][1]());
+    $('menu').hidden = false;
+  }
+  function pause() {
+    save();
+    sheet('Pause', ['Deine Fahrt ist gespeichert.'], [['Weiter', resume], ['Anleitung', () => guide(pause)], ['Hauptmenü', showMenu]]);
+  }
+  $('pause').addEventListener('click', pause);
+  addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installPrompt = e; if (!$('menu').hidden && $('sheet').hidden) showMenu(); });
+  addEventListener('appinstalled', () => { installPrompt = null; if (!$('menu').hidden && $('sheet').hidden) showMenu(); });
+
   // --- Anzeige ---
+  const menuView = $('menuView'), menuG = menuView.getContext('2d');
+  let menuW = 180, menuH = 320;
+  function resizeMenu() {
+    const box = $('game').getBoundingClientRect(), k = Math.max(1, Math.min(Math.round(box.width / 180), Math.floor(box.height / 160)));
+    menuW = Math.max(1, Math.ceil(box.width / k)); menuH = Math.max(1, Math.ceil(box.height / k));
+    menuView.width = menuW; menuView.height = menuH; menuView.style.width = menuW * k + 'px'; menuView.style.height = menuH * k + 'px';
+  }
   function resize() {
     const box = $('stage').getBoundingClientRect();
     scale = Math.max(1, Math.min(Math.round(box.width / 180), Math.floor(box.height / 90))) || 2;
@@ -173,8 +222,9 @@
     if (performance.now() > messageUntil) set('message', '');
   }
   function draw() {
-    labelCount = 0;
     const t = reduced.matches ? 0 : clock;
+    if (!$('menu').hidden) return VIEWS.menu(menuG, menuW, menuH, t);
+    labelCount = 0;
     VIEWS[station](g, W, H, game, t, label);
     for (let i = labelCount; i < labelPool.length; i++) labelPool[i].hidden = true;
     VIEWS.dial(dialG, game);
@@ -206,9 +256,12 @@
   }
 
   new ResizeObserver(resize).observe($('stage'));
+  new ResizeObserver(resizeMenu).observe($('game'));
   setInterval(() => { if (running) save(); }, 5000);
   addEventListener('visibilitychange', () => { if (document.hidden && running) save(); });
-  resize(); open('control'); intro(); refresh();
+  $('sheet').hidden = true; resize(); resizeMenu(); open('control'); showMenu(); refresh();
   requestAnimationFrame(frame);
+  // Nur auf einer eigenen Adresse, nicht eingebettet oder als lokale Datei
+  if ('serviceWorker' in navigator && window.top === window && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
   window.NEBELSUND = { get game() { return game; }, open, advance };
 })();
