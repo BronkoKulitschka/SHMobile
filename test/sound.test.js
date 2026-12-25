@@ -91,3 +91,15 @@ test('Das suchende Wachboot horcht schneller, je näher es kommt', () => {
   g.suspicion = 0.1;
   assert.equal(every(300), undefined);
 });
+
+test('Suchflugzeug: das nächste ist zu hören, in der Tiefe keines', () => {
+  const g = SIM.newGame(), plane = () => SCAPE.mix(g, { station: 'sea' }).plane;
+  g.boat.heading = 0;
+  assert.equal(plane(), null);
+  g.planes = [{ id: 'a', x: g.boat.x - 1500, y: g.boat.y, heading: 0 }, { id: 'b', x: g.boat.x + 400, y: g.boat.y, heading: 0 }];
+  assert.ok(plane().pan > 0.8);
+  const loud = plane().gain; g.boat.depth = 12;
+  assert.ok(plane().gain < loud / 2);
+  g.boat.depth = 45;
+  assert.equal(plane(), null);
+});

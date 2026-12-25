@@ -31,6 +31,7 @@
     evAlert: 'warn', evBattery: 'power', evAground: 'scrape', arcEdge: 'warn', evRefill: 'loaded', evWaypoint: 'done', evStep: 'done',
     arcNewBoat: 'done', arcGo: 'horn', arcEcho: 'echo', arcPinged: 'pinged', arcGone: 'away',
     arcHurt: 'hurt', arcDamage: 'strike', arcSplash: 'splash',
+    arcPlaneGo: 'takeoff', arcPlaneSpot: 'radio', arcPlaneBack: 'landing', arcPlaneNear: 'warn',
   };
 
   // Regeln der Fahrzeuge stehen in craft.js, falls vorhanden
@@ -92,7 +93,7 @@
   }
 
   // --- Dauergeräusche ---
-  const SILENCE = { waves: 0, wind: 0, deep: 0, wash: 0, room: 0, cut: 9000, wet: 0.12, engine: null, screws: [], torpedo: null, ambient: [] };
+  const SILENCE = { waves: 0, wind: 0, deep: 0, wash: 0, room: 0, cut: 9000, wet: 0.12, engine: null, screws: [], torpedo: null, plane: null, ambient: [] };
   const MENU = { ...SILENCE, waves: 0.55, wind: 0.35, wet: 0.35, ambient: [{ name: 'gull', every: 16 }, { name: 'foghorn', every: 32 }] };
   function mix(game, where) {
     if (!game) return where?.menu ? MENU : SILENCE;
@@ -130,6 +131,12 @@
     let nearest = null;
     for (const t of game.torpedoes || []) { const at = place(game, where, t); if (!nearest || at.range < nearest.range) nearest = at; }
     if (nearest && near(nearest.range, 1600) > 0.01) m.torpedo = { gain: near(nearest.range, 1600) * (up ? 0.5 : 1), pan: nearest.pan, rate: 1.1 - 0.2 * clamp(nearest.range / 1600, 0, 1) };
+
+    // Suchflugzeuge: das nächste zählt. Durchs Wasser dringt nur wenig, in der Tiefe nichts
+    for (const p of game.planes || []) {
+      const at = place(game, where, p), gain = near(at.range, 2600) * (up ? (inside ? 0.5 : 1) : 0.4 * (1 - deep));
+      if (gain > 0.004 && gain > (m.plane?.gain || 0)) m.plane = { gain, pan: at.pan, rate: 1.08 - 0.16 * clamp(at.range / 2600, 0, 1), cut: up ? 700 + 3500 * near(at.range, 2600) : 600 };
+    }
 
     if (up && !inside) ambient.push({ name: 'gull', every: SIM.depthAt(b.x, b.y) < 60 ? 9 : 26 }, { name: 'lap', every: 5 });
     if (inside) ambient.push({ name: 'gauge', every: 5 });
