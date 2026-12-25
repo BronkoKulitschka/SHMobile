@@ -1,7 +1,7 @@
 // Offline-Betrieb: Netz zuerst, damit Updates sofort ankommen, sonst die gespeicherte Fassung.
 const PREFIX = 'nebelsund-';
-const CACHE = PREFIX + 'v2';
-const FILES = ['./', 'manifest.webmanifest', 'css/style.css', 'js/world.js', 'js/sim.js', 'js/art.js', 'js/views.js', 'js/main.js',
+const CACHE = PREFIX + 'v4';
+const FILES = ['./', 'manifest.webmanifest', 'css/style.css', 'js/i18n.js', 'js/world.js', 'js/sim.js', 'js/art.js', 'js/views.js', 'js/main.js',
   'fonts/vt323.woff2', 'fonts/pixelify-sans.woff2', 'icons/icon-192.png', 'icons/icon-512.png'];
 const WAIT = 3000;
 

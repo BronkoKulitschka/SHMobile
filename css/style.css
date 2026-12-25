@@ -65,8 +65,13 @@ header { display: flex; gap: 10px; align-items: center; padding: 6px 8px; }
 #menu[hidden] { display: none; }
 #menuView { position: absolute; inset: 0; }
 #menuTitle { position: relative; font: 600 clamp(44px, 15vw, 76px)/1 'Pixelify Sans', ui-monospace, monospace; text-align: center; color: var(--bone); text-shadow: 0 4px 0 var(--red-dark); }
-#menuButtons { position: relative; display: grid; gap: 8px; width: 100%; max-width: 340px; margin-inline: auto; }
-#menuButtons button { min-height: 50px; font-size: 24px; background: var(--red); }
+#menuPanel { position: relative; display: grid; gap: 14px; width: 100%; max-width: 340px; margin-inline: auto; }
+#menuButtons { display: grid; gap: 8px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+#menuButtons button:first-child, #menuButtons button:last-child:nth-child(even) { grid-column: 1 / -1; }
+#language { display: flex; gap: 2px; justify-content: center; }
+#language button { min-width: 100px; background: var(--petrol); }
+#language button[aria-pressed=true] { background: var(--bone); }
+#menuButtons button { min-height: 50px; font-size: 22px; background: var(--red); }
 #menuButtons button:first-child { background: var(--bone); color: var(--ink); }
 
 @media (orientation: landscape) and (max-height: 560px) {
@@ -78,5 +83,7 @@ header { display: flex; gap: 10px; align-items: center; padding: 6px 8px; }
   #sheet h1 { font-size: 32px; }
   #menu { padding: 16px 24px; }
   #menuTitle { font-size: 48px; text-align: left; }
-  #menuButtons { max-width: none; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+  #menuPanel { max-width: none; }
+  #menuButtons button:first-child, #menuButtons button:last-child:nth-child(even) { grid-column: auto; }
+  #menuButtons { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
 }

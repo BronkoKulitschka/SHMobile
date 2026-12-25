@@ -3,47 +3,51 @@
 <head>
 <meta charset="utf-8">
 <title>Nebelsund</title>
-<meta name="claude:search" content="Pixelart-U-Boot-Spiel fürs Handy auf Deutsch. Man steuert ein rotes U-Boot durch ein erfundenes Inselmeer, setzt Wegpunkte auf der Seekarte und erfasst drei Schiffe eines Geleitzugs durch das Periskop, ohne vom Wachboot entdeckt zu werden. Ruhiges Schleichspiel, U-Boot-Simulation, submarine stealth game.">
+<meta name="claude:search" content="Pixelart-U-Boot-Spiel fürs Handy auf Deutsch und Englisch. Man steuert ein rotes U-Boot durch ein erfundenes Inselmeer, setzt Wegpunkte auf der Seekarte und erfasst drei Schiffe eines Geleitzugs durch das Periskop, ohne vom Wachboot entdeckt zu werden. Ruhiges Schleichspiel, U-Boot-Simulation, submarine stealth game.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#7f2b22">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
+<meta name="apple-mobile-web-app-title" content="Nebelsund">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
 <main id="game">
   <header>
-    <div class="stat"><span>Erfasst</span><b id="goal">0/3</b></div>
-    <div class="stat bar"><span>Batterie</span><i><u id="battery"></u></i></div>
-    <div class="stat bar"><span>Entdeckung</span><i><u id="alert"></u></i></div>
-    <div id="time" role="group" aria-label="Zeitraffer"></div>
+    <div class="stat"><span data-text="recorded">Erfasst</span><b id="goal">0/3</b></div>
+    <div class="stat bar"><span data-text="battery">Batterie</span><i><u id="battery"></u></i></div>
+    <div class="stat bar"><span data-text="detection">Entdeckung</span><i><u id="alert"></u></i></div>
+    <div id="time" role="group" data-aria="ariaTime"></div>
   </header>
   <section id="stage">
-    <canvas id="view" aria-label="Spielansicht"></canvas>
+    <canvas id="view" data-aria="ariaView"></canvas>
     <div id="labels" aria-hidden="true"></div>
     <p id="readout"></p>
     <p id="message" role="status"></p>
-    <button id="pause" type="button">Menü</button>
+    <button id="pause" type="button" data-text="menu">Menü</button>
     <div id="tools"></div>
   </section>
-  <nav id="tabs" aria-label="Stationen"></nav>
+  <nav id="tabs" data-aria="ariaStations"></nav>
   <section id="controls">
     <div class="dial">
-      <canvas id="dial" width="62" height="62" tabindex="0" role="slider" aria-label="Kurs" aria-valuemin="0" aria-valuemax="359"></canvas>
+      <canvas id="dial" width="62" height="62" tabindex="0" role="slider" data-aria="ariaCourse" aria-valuemin="0" aria-valuemax="359"></canvas>
       <p id="course"></p>
     </div>
     <div class="orders">
       <p id="speedText"></p>
-      <div id="throttle" class="seg" role="group" aria-label="Fahrt"></div>
+      <div id="throttle" class="seg" role="group" data-aria="ariaThrottle"></div>
       <p id="depthText"></p>
-      <div id="depth" class="seg" role="group" aria-label="Tiefe"></div>
+      <div id="depth" class="seg" role="group" data-aria="ariaDepth"></div>
     </div>
   </section>
   <section id="menu" aria-labelledby="menuTitle">
     <canvas id="menuView" aria-hidden="true"></canvas>
     <h1 id="menuTitle">Nebelsund</h1>
-    <div id="menuButtons"></div>
+    <div id="menuPanel">
+      <div id="menuButtons"></div>
+      <div id="language" role="group" data-aria="ariaLanguage"></div>
+    </div>
   </section>
   <div id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
     <div>
@@ -53,6 +57,7 @@
     </div>
   </div>
 </main>
+<script src="js/i18n.js"></script>
 <script src="js/world.js"></script>
 <script src="js/sim.js"></script>
 <script src="js/art.js"></script>
