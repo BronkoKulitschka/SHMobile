@@ -145,7 +145,7 @@
     const top = b.depth < 4, bob = Math.sin(t * 1.3) * (top ? 3 : 1.2);
     const x0 = Math.round((W - plan.w) / 2), y0 = Math.round(toY(b.depth) - plan.water + bob);
     const moving = Math.abs(b.speed) > 0.2;
-    ART.boat(g, x0, y0, t, moving, b.depth <= 13 ? 22 : 0, b.battery, b.type, b.color, s.suspicion || 0, b.maxHull ? 1 - b.hull / b.maxHull : 0);
+    ART.boat(g, x0, y0, t, moving, b.depth <= 13 ? 22 : 0, b.battery, b.type, b.color, s.suspicion || 0, b.maxHull ? 1 - b.hull / b.maxHull : 0, s.planeReady);
     if (!top && moving) for (let i = 0; i < 18; i++) {
       const k = (t * 0.6 + i / 18) % 1, r = 1 + (i % 3) * 0.7, x = x0 + 8 - k * 56, y = y0 + plan.cy - k * 18 + Math.sin(i * 5) * 9;
       g.globalAlpha = 1 - k; disc(g, x, y, r, '#8fc0b2'); rect(g, x, y - r / 2, 1, 1, C.bone);
@@ -450,6 +450,7 @@
     for (const q of s.charges || []) { const p = project(q, W, H); disc(g, p.x, p.y, 3, C.ink); rect(g, p.x - 1, p.y - 1, 2, 2, Math.floor(t * 5) % 2 ? C.redLight : C.lamp); }
     for (const q of s.shells || []) { const p = project(q, W, H); disc(g, p.x, p.y, 2, C.redDark); rect(g, p.x, p.y, 1, 1, C.lamp); }
     for (const q of s.blasts || []) { const p = project(q, W, H), age = (s.time - q.t) / 9; if (age >= 0 && age < 1) { ring(g, p.x, p.y, 3 + age * 12, C.red, 24, 2); ring(g, p.x, p.y, 2 + age * 6, C.redLight, 40, 2); } }
+    for (const q of s.planes || []) { const p = project(q, W, H); ART.planeTop(g, p.x, p.y, q.heading, q.own); }
     const a = s.boat.heading * RAD;
     line(g, b.x, b.y, b.x + Math.sin(a) * 34, b.y - Math.cos(a) * 34, C.ink, 2, 2);
     marker(g, b.x, b.y, s.boat.heading, C.paper, 12); marker(g, b.x, b.y, s.boat.heading, C.ink, 10, C.lamp);
@@ -673,6 +674,13 @@
       const x = toX(brg), y = horizon - up * k * 0.5, r = SIM.clamp(k, 1, 4);
       disc(g, x, y, r + 1, '#ff9a5c'); disc(g, x, y, r, '#fff0bf');
       if (q.run < 60 && d < 90) { disc(g, x, y, 12 - q.run * 0.15, C.lamp); disc(g, x, y, 7 - q.run * 0.1, '#fffbea'); }
+    }
+    for (const q of s.planes || []) { // Suchflugzeug, zur besseren Sicht größer als maßstäblich
+      const d = Math.max(150, SIM.dist(q, b)), brg = SIM.bearing(b, q), aspect = SIM.angleDiff(q.heading, brg);
+      if (!inFront(brg) || d > 7000) continue;
+      const k = SIM.clamp((f / d) * 1.7, 1.1 * Math.sqrt(scope.zoom), 9), x = toX(brg), y = Math.max(24, horizon - (60 / d) * f - 6 * k) + Math.sin(t * 1.4 + d / 90) * 1.5;
+      ART.plane(g, x, y, k, aspect, t, q.own);
+      if (day.stars > 0.3) lights.push([x, y + k, 2, Math.floor(t * 2) % 2 ? '#ff7a5c' : C.bone]);
     }
     if (day.dim > 0.02) { g.globalAlpha = day.dim; rect(g, 0, 0, W, H, '#0b1430'); g.globalAlpha = 1; }
     for (const [x, y, k, c] of lights) { const r = SIM.clamp(k * 0.7, 1, 4); g.globalAlpha = 0.3; disc(g, x, y, r * 2.4 + 1, c); g.globalAlpha = 1; disc(g, x, y, r - 0.5, c); }
