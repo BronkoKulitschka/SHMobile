@@ -110,3 +110,13 @@ header { display: flex; gap: 10px; align-items: center; padding: 6px 8px; }
   #menuButtons button:first-child, #menuButtons button:last-child:nth-child(even) { grid-column: auto; }
   #menuButtons { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
 }
+
+/* Auswahl des Fahrzeugs */
+.picker { display: grid; gap: 8px; }
+.craftGrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
+.craftGrid button { display: grid; justify-items: center; align-content: end; gap: 2px; padding: 6px 2px 8px; font-size: 19px; line-height: 1; background: var(--petrol); }
+.craftGrid button[aria-pressed=true] { background: var(--bone); color: var(--ink); }
+.craftIcon { max-width: 100%; }
+.picker p { min-height: 4.6em; font-size: 20px; line-height: 1.15; }
+#depth button[data-value=bomb] { background: var(--petrol); }
+#depth button:disabled { background: var(--ink); color: #c3b795; }

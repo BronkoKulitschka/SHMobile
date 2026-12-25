@@ -21,3 +21,5 @@
 .code { display: flex; justify-content: space-between; align-items: center; padding: 8px 14px; background: var(--bone); color: var(--ink); }
 .code b { font: 700 40px/1.1 ui-monospace, 'Roboto Mono', Menlo, monospace; letter-spacing: 8px; margin-right: -8px; }
 #arcade input { width: 100%; padding: 8px; border: 0; border-radius: 0; background: var(--bone); color: var(--ink); font: 700 40px/1.3 ui-monospace, 'Roboto Mono', Menlo, monospace; letter-spacing: 8px; text-align: center; text-transform: uppercase; user-select: text; -webkit-user-select: text; }
+.crew .craftIcon { width: 58px; flex: none; }
+.crew small { display: block; font-size: 17px; line-height: 1; color: #c3b795; }
