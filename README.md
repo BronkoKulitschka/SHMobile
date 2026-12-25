@@ -15,6 +15,11 @@ Hafen zurückkehren.
 - **Periskop oder Brücke:** Wischen dreht den Blick. Erfasst wird ein Schiff im Fadenkreuz bis 1.800 m.
 - **Kompass, Fahrt, Tiefe:** in jeder Ansicht bedienbar. Getaucht leert sich die Batterie, oben lädt sie.
 
+## Als App installieren
+
+Das Spiel ist eine PWA: Über eine `https`-Adresse geöffnet, lässt es sich installieren und läuft danach
+auch offline. In Chrome auf Android erscheint dafür „App installieren“ im Hauptmenü.
+
 ## Aufbau
 
 | Datei | Inhalt |
@@ -24,6 +29,11 @@ Hafen zurückkehren.
 | `js/art.js` | Palette und im Code gezeichnete Pixelgrafik |
 | `js/views.js` | Zentrale, Karte, Periskop |
 | `js/main.js` | Eingabe, Anzeige, Spielstand, Spielschleife |
+| `sw.js`, `manifest.webmanifest` | Installation und Offline-Betrieb |
+| `tools/make-icons.js` | Erzeugt das App-Symbol |
+
+Neue Dateien müssen auch in die Liste in `sw.js`, sonst fehlen sie offline. Die Schriften VT323 und
+Pixelify Sans stehen unter der SIL Open Font License (`fonts/`).
 
 Alle Zahlen sind erfundene Spielwerte.
 

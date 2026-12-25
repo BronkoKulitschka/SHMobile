@@ -1,3 +1,5 @@
+@font-face { font-family: 'VT323'; src: url(../fonts/vt323.woff2) format('woff2'); font-display: swap; }
+@font-face { font-family: 'Pixelify Sans'; src: url(../fonts/pixelify-sans.woff2) format('woff2'); font-weight: 600; font-display: swap; }
 :root {
   color-scheme: dark;
   --red: #a5382b; --red-dark: #7f2b22; --red-light: #c9553f;
@@ -32,10 +34,11 @@ header { display: flex; gap: 10px; align-items: center; padding: 6px 8px; }
 #labels .paper.mark { color: #8c2416; }
 #labels .paper.isle { color: #3a3a22; }
 #readout, #message { position: absolute; left: 8px; pointer-events: none; background: #12262ad9; padding: 4px 8px; font-size: 19px; }
-#readout { top: 8px; max-width: calc(100% - 16px); }
+#readout { top: 8px; max-width: calc(100% - 84px); }
+#pause { position: absolute; top: 8px; right: 8px; background: var(--red); padding-inline: 12px; }
 #readout:empty, #message:empty { display: none; }
 #message { bottom: 8px; right: 8px; width: fit-content; max-width: calc(100% - 16px); background: var(--bone); color: var(--ink); }
-#tools { position: absolute; right: 8px; top: 48px; display: grid; gap: 4px; justify-items: end; }
+#tools { position: absolute; right: 8px; top: 64px; display: grid; gap: 4px; justify-items: end; }
 #tools button { min-width: 44px; background: var(--petrol); padding-inline: 10px; }
 
 #tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2px; padding: 4px 4px 0; }
@@ -58,6 +61,14 @@ header { display: flex; gap: 10px; align-items: center; padding: 6px 8px; }
 #sheetButtons button { min-height: 52px; font-size: 24px; }
 #sheetButtons button:first-child { background: var(--bone); color: var(--ink); }
 
+#menu { position: absolute; inset: 0; z-index: 1; overflow: hidden; background: var(--ink); display: flex; flex-direction: column; justify-content: space-between; gap: 12px; padding: 9% 20px max(24px, env(safe-area-inset-bottom)); }
+#menu[hidden] { display: none; }
+#menuView { position: absolute; inset: 0; }
+#menuTitle { position: relative; font: 600 clamp(44px, 15vw, 76px)/1 'Pixelify Sans', ui-monospace, monospace; text-align: center; color: var(--bone); text-shadow: 0 4px 0 var(--red-dark); }
+#menuButtons { position: relative; display: grid; gap: 8px; width: 100%; max-width: 340px; margin-inline: auto; }
+#menuButtons button { min-height: 50px; font-size: 24px; background: var(--red); }
+#menuButtons button:first-child { background: var(--bone); color: var(--ink); }
+
 @media (orientation: landscape) and (max-height: 560px) {
   #game { max-width: none; grid-template: auto auto minmax(0, 1fr) / minmax(0, 1fr) 330px; }
   header { grid-area: 1 / 2; }
@@ -65,4 +76,7 @@ header { display: flex; gap: 10px; align-items: center; padding: 6px 8px; }
   #tabs { grid-area: 2 / 2; }
   #controls { grid-area: 3 / 2; align-content: start; }
   #sheet h1 { font-size: 32px; }
+  #menu { padding: 16px 24px; }
+  #menuTitle { font-size: 48px; text-align: left; }
+  #menuButtons { max-width: none; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
 }

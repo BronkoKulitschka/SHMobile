@@ -51,6 +51,42 @@
     }
   }
 
+  // --- Hauptmenü: Abend vor dem Leuchtturm ----------------------------------
+  function menu(g, W, H, t) {
+    const water = Math.round(H * 0.5), towerX = Math.round(W * 0.8), isle = Math.min(W * 0.36, 90);
+    const land = (x) => { const u = (x - towerX) / isle; return Math.abs(u) < 1 ? 20 * Math.pow(1 - u * u, 0.6) + 2 * Math.sin(x / 5) : 0; };
+    g.drawImage(cached('menu', W, H, (k) => {
+      gradient(k, 0, water, ['#1d2b45', '#33406a', '#5d5f86', '#a07692', '#e59d86']);
+      for (let i = 0; i < 46; i++) rect(k, (i * 71) % W, (i * i * 13) % (water * 0.55), 1, 1, i % 3 ? '#a9b0c4' : C.sun);
+      for (let x = 0; x < W; x++) { const h = 5 + 4 * Math.sin(x / 19 + 2) + 2 * Math.sin(x / 7); if (h > 4) rect(k, x, water - h + 3, 1, h, '#6a5a7e'); }
+      gradient(k, water, H - water, [C.sea1, C.sea2, C.sea3, C.sea4, C.sea4]);
+    }), 0, 0);
+    const lampY = water - 66, sweep = Math.sin(t * 0.45);
+    g.globalAlpha = 0.16;
+    const reach = Math.round(W * Math.abs(sweep));
+    for (let i = 5; i < reach; i++) {
+      const far = i / Math.max(0.2, Math.abs(sweep)), w = 2 + far * 0.16;
+      rect(g, towerX - Math.sign(sweep) * i, lampY - w / 2 + far * 0.12, 1, w, C.sun);
+    }
+    g.globalAlpha = 1;
+    for (let x = Math.max(0, Math.round(towerX - isle)); x < W; x++) { const h = land(x); if (h > 0) { rect(g, x, water - h, 1, h + 1, '#2c3a34'); rect(g, x, water - h, 1, 2, '#56663f'); } }
+    for (let y = 0; y < 44; y++) { const w = 7 + Math.floor(y / 11); rect(g, towerX - w / 2, water - 62 + y, w, 1, y % 22 < 11 ? C.bone : C.red); }
+    rect(g, towerX - 6, water - 63, 12, 2, C.ink); rect(g, towerX - 3, lampY - 3, 6, 6, C.lamp); rect(g, towerX - 4, lampY - 5, 8, 2, C.redDark); rect(g, towerX - 1, lampY - 7, 2, 2, C.redDark);
+    for (const [dx, c] of [[-26, C.red], [-42, C.boneDark]]) {
+      const x = towerX + dx, y = water - land(x) + 2;
+      rect(g, x, y - 8, 12, 8, c); for (let i = 0; i < 5; i++) rect(g, x - 1 + i, y - 9 - i, 14 - i * 2, 1, C.ink);
+      rect(g, x + 2, y - 5, 2, 3, C.lamp); rect(g, x + 8, y - 5, 2, 3, C.lamp);
+    }
+    const x0 = Math.round((W - ART.BOAT.w) / 2 - W * 0.06), y0 = Math.round(water + 14 - ART.BOAT.water + Math.sin(t * 1.2) * 1.5);
+    ART.boat(g, x0, y0, t, true, 8, 1);
+    for (let x = 0; x < W; x++) {
+      const y = water + 14 + Math.round(Math.sin((x + t * 7) / 11) * 1.4 + Math.sin(x / 5 - t) * 0.6);
+      if (x > x0 && x < x0 + ART.BOAT.w) { rect(g, x, y, 1, 1, C.foam); if ((x + Math.floor(t * 8)) % 7 < 3) rect(g, x, y - 1, 1, 1, C.foam); }
+      else if ((x + Math.floor(t * 4)) % 13 < 5) rect(g, x, y, 1, 1, C.sea0);
+    }
+    for (let i = 0; i < 14; i++) rect(g, ((i * 37 + t * (2 + (i % 3))) % (W + 10)) - 5, water + 3 + (i * 23) % Math.max(8, H - water - 6), 3 + (i % 4), 1, i % 3 ? '#2f6a6c' : '#a9876f');
+  }
+
   // --- Seekarte -------------------------------------------------------------
   const CELL = 40, N = WORLD.size / CELL;
   const chart = () => cached('chart', N, N, (k) => {
@@ -207,5 +243,5 @@
     rect(g, c + Math.sin(o) * 23 - 2, c - Math.cos(o) * 23 - 2, 5, 5, C.red);
     marker(g, c, c, b.heading, C.ink, 13); rect(g, c - 2, c - 2, 4, 4, C.lamp);
   }
-  root.VIEWS = { control, sea, look, dial, map, scope, unproject, mapScale, focal };
+  root.VIEWS = { menu, control, sea, look, dial, map, scope, unproject, mapScale, focal };
 })(globalThis);
