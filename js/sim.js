@@ -1,0 +1,234 @@
+// Spielregeln ohne Darstellung. Der Zustand ist reines JSON und lässt sich direkt speichern.
+// Alle Zahlen sind erfundene Spielwerte.
+(function (root) {
+  const WORLD = root.WORLD || require('./world.js');
+  const RAD = Math.PI / 180;
+
+  const THROTTLE = [
+    { label: 'Zurück', surface: -2, submerged: -1 },
+    { label: 'Stopp', surface: 0, submerged: 0 },
+    { label: 'Klein', surface: 2.5, submerged: 1.2 },
+    { label: 'Halbe', surface: 5, submerged: 2.3 },
+    { label: 'Voll', surface: 8, submerged: 3.5 },
+  ];
+  const DEPTHS = [
+    { label: 'Oben', depth: 0 },
+    { label: 'Periskop', depth: 12 },
+    { label: 'Tief', depth: 45 },
+  ];
+  const RANGE = { bridge: 4500, scope: 3000, listen: 6000, record: 1800 };
+  const RECORD_SECONDS = 4;
+  const RECORD_ANGLE = 4;
+
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const norm = (a) => ((a % 360) + 360) % 360;
+  const angleDiff = (to, from) => ((to - from + 540) % 360 + 360) % 360 - 180;
+  const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+  const bearing = (from, to) => norm(Math.atan2(to.x - from.x, from.y - to.y) / RAD);
+  const turn = (from, to, max) => norm(from + clamp(angleDiff(to, from), -max, max));
+
+  // Küstenradius einer Insel in einer Richtung
+  function coastRadius(isle, angle) {
+    const s = isle.seed;
+    return isle.r * (1 + 0.13 * Math.sin(3 * angle + s) + 0.08 * Math.sin(5 * angle + s * 2.3) + 0.04 * Math.sin(11 * angle + s * 5));
+  }
+  function depthAt(x, y) {
+    let depth = 90;
+    for (const isle of WORLD.islands) {
+      const dx = x - isle.x, dy = y - isle.y;
+      depth = Math.min(depth, (Math.hypot(dx, dy) - coastRadius(isle, Math.atan2(dy, dx))) / 6);
+    }
+    return depth; // negativ = Land
+  }
+
+  function pathClear(a, b) {
+    const n = Math.ceil(dist(a, b) / 40);
+    for (let i = 1; i <= n; i++) if (depthAt(a.x + ((b.x - a.x) * i) / n, a.y + ((b.y - a.y) * i) / n) < 5) return false;
+    return true;
+  }
+
+  const legs = WORLD.route.map((p, i) => {
+    const q = WORLD.route[(i + 1) % WORLD.route.length];
+    const a = { x: p[0], y: p[1] }, b = { x: q[0], y: q[1] };
+    return { a, b, length: dist(a, b), heading: bearing(a, b) };
+  });
+  const routeLength = legs.reduce((n, l) => n + l.length, 0);
+  function routePoint(s) {
+    s = ((s % routeLength) + routeLength) % routeLength;
+    for (const l of legs) {
+      if (s <= l.length) {
+        const t = s / l.length;
+        return { x: l.a.x + (l.b.x - l.a.x) * t, y: l.a.y + (l.b.y - l.a.y) * t, heading: l.heading };
+      }
+      s -= l.length;
+    }
+    return { ...legs[0].a, heading: legs[0].heading };
+  }
+  // Position des Wachboots: pendelt auf der Außenseite neben dem Geleitzug
+  function escortStation(s) {
+    const p = routePoint(s.convoy + 100 + 550 * Math.sin(s.time / 130));
+    const out = (p.heading - 90) * RAD, d = 380 + 150 * Math.sin(s.time / 90);
+    return { x: p.x + Math.sin(out) * d, y: p.y - Math.cos(out) * d };
+  }
+
+  function newGame() {
+    const s = {
+      version: 1, time: 0, status: 'playing', reason: '',
+      boat: { x: WORLD.start.x, y: WORLD.start.y, heading: WORLD.start.heading, targetHeading: WORLD.start.heading,
+        speed: 0, throttle: 1, depth: 0, depthOrder: 0, battery: 1, scopeUp: false },
+      waypoint: null, convoy: WORLD.convoyStart, ships: [], contacts: {}, recorded: {}, suspicion: 0,
+      lastKnown: null, aground: false,
+    };
+    for (const d of WORLD.ships) {
+      const p = routePoint(s.convoy + d.offset);
+      s.ships.push({ id: d.id, x: p.x, y: p.y, heading: p.heading });
+    }
+    const e = escortStation(s);
+    s.ships.push({ id: WORLD.escort.id, x: e.x, y: e.y, heading: 90 });
+    return s;
+  }
+  const defs = Object.fromEntries([...WORLD.ships, WORLD.escort].map((d) => [d.id, d]));
+  const isSurfaced = (s) => s.boat.depth < 4;
+  const canLook = (s) => s.boat.depth <= 13;
+
+  function stepBoat(s, dt, events) {
+    const b = s.boat;
+    if (s.waypoint) {
+      if (dist(b, s.waypoint) < 80) {
+        s.waypoint = null; b.throttle = 1; b.targetHeading = b.heading;
+        events.push({ type: 'waypoint', text: 'Wegpunkt erreicht.' });
+      } else b.targetHeading = bearing(b, s.waypoint);
+    }
+    const surfaced = isSurfaced(s);
+    let want = THROTTLE[b.throttle][surfaced ? 'surface' : 'submerged'];
+    if (!surfaced && b.battery <= 0) want = clamp(want, -0.8, 0.8);
+    b.speed += clamp(want - b.speed, -0.35 * dt, 0.35 * dt);
+    const agility = Math.min(1, Math.abs(b.speed) / 1.5);
+    b.heading = turn(b.heading, b.targetHeading, 3 * agility * dt);
+
+    const nx = b.x + Math.sin(b.heading * RAD) * b.speed * dt;
+    const ny = b.y - Math.cos(b.heading * RAD) * b.speed * dt;
+    const water = depthAt(nx, ny);
+    if (water < 5 && water <= depthAt(b.x, b.y)) {
+      if (!s.aground) events.push({ type: 'aground', text: 'Zu flach! Dreh ab oder fahr zurück.' });
+      s.aground = true; b.speed = 0; b.throttle = 1; s.waypoint = null;
+    } else {
+      if (water > 8) s.aground = false;
+      b.x = clamp(nx, 50, WORLD.size - 50);
+      b.y = clamp(ny, 50, WORLD.size - 50);
+    }
+    const floor = Math.max(0, depthAt(b.x, b.y) - 4);
+    const target = Math.min(DEPTHS[b.depthOrder].depth, floor);
+    b.depth += clamp(target - b.depth, -0.9 * dt, 0.9 * dt);
+
+    const drain = 0.00008 + 0.000035 * b.speed * b.speed;
+    const before = b.battery;
+    b.battery = clamp(b.battery + (isSurfaced(s) ? 0.0015 : -drain) * dt, 0, 1);
+    if (before >= 0.2 && b.battery < 0.2) events.push({ type: 'battery', text: 'Batterie fast leer. Oben lädt sie wieder.' });
+  }
+
+  function stepShips(s, dt) {
+    s.convoy = (s.convoy + WORLD.convoySpeed * dt) % routeLength;
+    for (const ship of s.ships) {
+      const d = defs[ship.id];
+      if (d.kind !== 'escort') {
+        const p = routePoint(s.convoy + d.offset);
+        ship.x = p.x; ship.y = p.y;
+        ship.heading = turn(ship.heading, p.heading, 2 * dt);
+        continue;
+      }
+      const hunting = s.suspicion > 0.4 && s.lastKnown;
+      const goal = hunting ? s.lastKnown : escortStation(s);
+      const away = dist(ship, goal);
+      if (away < 15) continue;
+      ship.heading = turn(ship.heading, bearing(ship, goal), 9 * dt);
+      const v = Math.min(5.5, away / 10);
+      const nx = ship.x + Math.sin(ship.heading * RAD) * v * dt;
+      const ny = ship.y - Math.cos(ship.heading * RAD) * v * dt;
+      if (depthAt(nx, ny) > 4) { ship.x = nx; ship.y = ny; } else ship.heading = norm(ship.heading + 14 * dt);
+    }
+  }
+
+  // Wie weit das Boot bemerkt werden kann
+  function noticeRange(s, watcherKind) {
+    const b = s.boat, noise = Math.abs(b.speed);
+    if (isSurfaced(s)) return watcherKind === 'escort' ? 1600 : 1000;
+    if (watcherKind !== 'escort') return 0;
+    if (canLook(s)) return 300 + noise * 120 + (b.scopeUp ? 250 : 0);
+    return 150 + noise * 110;
+  }
+  function stepSuspicion(s, dt, events) {
+    const before = s.suspicion;
+    let rise = 0;
+    for (const ship of s.ships) {
+      const r = noticeRange(s, defs[ship.id].kind), d = dist(ship, s.boat);
+      if (d < r) rise = Math.max(rise, 0.012 + 0.06 * (1 - d / r));
+    }
+    s.suspicion = clamp(s.suspicion + (rise || -0.01) * dt, 0, 1);
+    if (rise) s.lastKnown = { x: s.boat.x, y: s.boat.y };
+    if (before < 0.4 && s.suspicion >= 0.4) events.push({ type: 'alert', text: 'Das Wachboot sucht dich. Tief und langsam weg!' });
+    if (s.suspicion >= 1) { s.status = 'lost'; s.reason = 'Das Wachboot hat dich gestellt.'; events.push({ type: 'end' }); }
+  }
+
+  function stepContacts(s, events) {
+    const b = s.boat;
+    const see = isSurfaced(s) ? RANGE.bridge : canLook(s) && b.scopeUp ? RANGE.scope : 0;
+    const hear = !isSurfaced(s) && Math.abs(b.speed) < 2 ? RANGE.listen : 0;
+    let fresh = false;
+    for (const ship of s.ships) {
+      const d = dist(ship, b), c = s.contacts[ship.id];
+      const seen = d < see, heard = !seen && d < hear;
+      if (seen) {
+        if (!c || s.time - c.time > 240) fresh = true;
+        s.contacts[ship.id] = { x: ship.x, y: ship.y, heading: ship.heading, time: s.time, seen, heard: false };
+      } else if (heard && !c) {
+        fresh = true;
+        s.contacts[ship.id] = { time: -1e9, seen: false, heard: true, x: 0, y: 0, heading: 0 };
+      } else if (c) { c.seen = false; c.heard = heard; }
+    }
+    if (fresh) events.push({ type: 'contact', text: see ? 'Schiffe in Sicht!' : 'Geräusche im Horchgerät.' });
+  }
+
+  // view: { bearing } bei Blick durch Periskop oder von der Brücke, sonst null
+  function stepRecording(s, dt, view, events) {
+    s.aim = null;
+    if (!view || !canLook(s)) return;
+    let best = null;
+    for (const d of WORLD.ships) {
+      const ship = s.ships.find((x) => x.id === d.id);
+      const off = Math.abs(angleDiff(bearing(s.boat, ship), view.bearing)), range = dist(ship, s.boat);
+      const see = isSurfaced(s) ? RANGE.bridge : RANGE.scope;
+      if (off < RECORD_ANGLE && range < see && (!best || off < best.off)) best = { id: d.id, off, range };
+    }
+    if (!best) return;
+    s.aim = { id: best.id, range: best.range, close: best.range < RANGE.record };
+    const have = s.recorded[best.id] || 0;
+    if (!s.aim.close || have >= 1) return;
+    s.recorded[best.id] = Math.min(1, have + dt / RECORD_SECONDS);
+    if (s.recorded[best.id] >= 1) {
+      const left = WORLD.ships.length - recordedCount(s);
+      events.push({ type: 'recorded', text: `${defs[best.id].name} erfasst. ` + (left ? `Noch ${left}.` : `Zurück nach ${WORLD.harbour.name}!`) });
+    }
+  }
+  const recordedCount = (s) => WORLD.ships.filter((d) => s.recorded[d.id] >= 1).length;
+
+  function step(s, dt, view) {
+    const events = [];
+    if (s.status !== 'playing') return events;
+    s.time += dt;
+    stepBoat(s, dt, events);
+    stepShips(s, dt);
+    stepContacts(s, events);
+    stepRecording(s, dt, view, events);
+    stepSuspicion(s, dt, events);
+    if (s.status === 'playing' && recordedCount(s) === WORLD.ships.length && dist(s.boat, WORLD.harbour) < WORLD.harbour.r) {
+      s.status = 'won'; events.push({ type: 'end' });
+    }
+    return events;
+  }
+
+  const SIM = { THROTTLE, DEPTHS, RANGE, defs, legs, routeLength, clamp, norm, angleDiff, dist, bearing, coastRadius, depthAt, pathClear,
+    routePoint, escortStation, newGame, step, isSurfaced, canLook, noticeRange, recordedCount };
+  root.SIM = SIM;
+  if (typeof module !== 'undefined') module.exports = SIM;
+})(globalThis);

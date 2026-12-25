@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Nebelsund</title>
+<meta name="claude:search" content="Pixelart-U-Boot-Spiel fürs Handy auf Deutsch. Man steuert ein rotes U-Boot durch ein erfundenes Inselmeer, setzt Wegpunkte auf der Seekarte und erfasst drei Schiffe eines Geleitzugs durch das Periskop, ohne vom Wachboot entdeckt zu werden. Ruhiges Schleichspiel, U-Boot-Simulation, submarine stealth game.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#7f2b22">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@600&family=VT323&display=swap">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<main id="game">
+  <header>
+    <div class="stat"><span>Erfasst</span><b id="goal">0/3</b></div>
+    <div class="stat bar"><span>Batterie</span><i><u id="battery"></u></i></div>
+    <div class="stat bar"><span>Entdeckung</span><i><u id="alert"></u></i></div>
+    <div id="time" role="group" aria-label="Zeitraffer"></div>
+  </header>
+  <section id="stage">
+    <canvas id="view" aria-label="Spielansicht"></canvas>
+    <div id="labels" aria-hidden="true"></div>
+    <p id="readout"></p>
+    <p id="message" role="status"></p>
+    <div id="tools"></div>
+  </section>
+  <nav id="tabs" aria-label="Stationen"></nav>
+  <section id="controls">
+    <div class="dial">
+      <canvas id="dial" width="62" height="62" tabindex="0" role="slider" aria-label="Kurs" aria-valuemin="0" aria-valuemax="359"></canvas>
+      <p id="course"></p>
+    </div>
+    <div class="orders">
+      <p id="speedText"></p>
+      <div id="throttle" class="seg" role="group" aria-label="Fahrt"></div>
+      <p id="depthText"></p>
+      <div id="depth" class="seg" role="group" aria-label="Tiefe"></div>
+    </div>
+  </section>
+  <div id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
+    <div>
+      <h1 id="sheetTitle"></h1>
+      <div id="sheetText"></div>
+      <div id="sheetButtons"></div>
+    </div>
+  </div>
+</main>
+<script src="js/world.js"></script>
+<script src="js/sim.js"></script>
+<script src="js/art.js"></script>
+<script src="js/views.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>

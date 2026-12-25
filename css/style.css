@@ -1,0 +1,68 @@
+:root {
+  color-scheme: dark;
+  --red: #a5382b; --red-dark: #7f2b22; --red-light: #c9553f;
+  --bone: #f3e8cf; --ink: #12262a; --petrol: #17444a; --sun: #ffd27a;
+}
+* { box-sizing: border-box; min-width: 0; margin: 0; -webkit-tap-highlight-color: transparent; }
+html, body { height: 100%; }
+body { background: var(--ink); color: var(--bone); font: 20px/1.1 'VT323', ui-monospace, monospace; overflow: hidden; overscroll-behavior: none; user-select: none; -webkit-user-select: none; }
+button { font: inherit; color: inherit; border: 0; min-height: 44px; padding: 0 6px; background: var(--red-dark); cursor: pointer; touch-action: manipulation; box-shadow: inset 0 -4px 0 #0003, inset 0 2px 0 #fff2; }
+button[aria-pressed=true] { background: var(--bone); color: var(--ink); }
+button:active { box-shadow: inset 0 4px 0 #0003; }
+:focus-visible { outline: 3px solid var(--sun); outline-offset: -3px; }
+canvas { display: block; image-rendering: pixelated; touch-action: none; }
+
+#game { position: relative; height: 100dvh; max-width: 560px; margin: auto; display: grid; grid-template-rows: auto minmax(0, 1fr) auto auto; background: var(--red); }
+header { display: flex; gap: 10px; align-items: center; padding: 6px 8px; }
+.stat { font-size: 17px; }
+.stat b { display: block; font-size: 22px; line-height: .8; font-weight: 400; }
+.stat.bar { flex: 1; max-width: 90px; }
+.stat i { display: block; height: 12px; margin-top: 2px; background: var(--ink); padding: 3px; }
+.stat u { display: block; height: 100%; width: 0; background: var(--bone); }
+#alert { background: var(--sun); }
+#alert.hot { background: #ff7a5c; }
+#time { display: flex; margin-left: auto; gap: 2px; }
+#time button { min-width: 38px; }
+
+#stage { position: relative; overflow: hidden; background: var(--ink); }
+#view { position: absolute; inset: 0; }
+#labels { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+#labels span { position: absolute; transform: translate(-50%, -50%); font-size: 19px; white-space: nowrap; }
+#labels .paper { color: #2b2a22; }
+#labels .paper.mark { color: #8c2416; }
+#labels .paper.isle { color: #3a3a22; }
+#readout, #message { position: absolute; left: 8px; pointer-events: none; background: #12262ad9; padding: 4px 8px; font-size: 19px; }
+#readout { top: 8px; max-width: calc(100% - 16px); }
+#readout:empty, #message:empty { display: none; }
+#message { bottom: 8px; right: 8px; width: fit-content; max-width: calc(100% - 16px); background: var(--bone); color: var(--ink); }
+#tools { position: absolute; right: 8px; top: 48px; display: grid; gap: 4px; justify-items: end; }
+#tools button { min-width: 44px; background: var(--petrol); padding-inline: 10px; }
+
+#tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2px; padding: 4px 4px 0; }
+#tabs button { font-size: 22px; }
+#controls { display: grid; grid-template-columns: 124px minmax(0, 1fr); gap: 12px; padding: 10px 8px max(10px, env(safe-area-inset-bottom)); }
+#dial { width: 124px; height: 124px; cursor: grab; }
+.dial p { text-align: center; margin-top: 4px; }
+.orders { display: grid; align-content: space-between; gap: 4px; }
+.seg { display: flex; gap: 2px; }
+.seg button { flex: 1; }
+#depth button { flex: 1 1 auto; }
+
+#sheet { position: absolute; inset: 0; display: grid; align-items: end; z-index: 2; }
+#sheet[hidden] { display: none; }
+#sheet > div { background: var(--red); padding: 20px 20px 24px; display: grid; gap: 14px; max-height: 100%; overflow: auto; box-shadow: 0 -6px 0 var(--red-dark); }
+#sheet h1 { font: 600 44px/1 'Pixelify Sans', ui-monospace, monospace; }
+#sheetText { font-size: 21px; line-height: 1.15; }
+#sheetText p + p { margin-top: 8px; }
+#sheetButtons { display: grid; gap: 6px; }
+#sheetButtons button { min-height: 52px; font-size: 24px; }
+#sheetButtons button:first-child { background: var(--bone); color: var(--ink); }
+
+@media (orientation: landscape) and (max-height: 560px) {
+  #game { max-width: none; grid-template: auto auto minmax(0, 1fr) / minmax(0, 1fr) 330px; }
+  header { grid-area: 1 / 2; }
+  #stage { grid-area: 1 / 1 / 4 / 2; }
+  #tabs { grid-area: 2 / 2; }
+  #controls { grid-area: 3 / 2; align-content: start; }
+  #sheet h1 { font-size: 32px; }
+}
