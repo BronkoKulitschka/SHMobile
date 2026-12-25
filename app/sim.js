@@ -326,7 +326,7 @@
   }
 
   const SIM = { THROTTLE, DEPTHS, RANGE, TORPEDO, SINK_SECONDS, defs, legs, routeLength, clamp, norm, angleDiff, dist, bearing, coastRadius, depthAt, pathClear,
-    routePoint, escortStation, newGame, newDrill, drillOf, nextStep, targetCount, upgrade, canShoot, fire, launch, moveTorpedo, torpedoHits, leadBearing, step, isSurfaced, canLook, noticeRange };
+    routePoint, escortStation, newGame, newDrill, drillOf, nextStep, targetCount, upgrade, canShoot, fire, launch, moveTorpedo, torpedoHits, leadBearing, step, stepBoat, isSurfaced, canLook, noticeRange };
   root.SIM = SIM;
   if (typeof module !== 'undefined') module.exports = SIM;
 })(globalThis);

@@ -46,6 +46,10 @@
       [0.13, 0.16, 5, 7, '#8a9b98'], [0.14, 0.1, 12, 4, '#b6c4ba'], [-0.1, 0.09, 5, 11, '#6f8180'], [-0.1, 0.09, 14, 2, '#2a2f30'],
       [0.08, 0.016, 12, 14, '#39484b'], [0.09, 0.08, 20, 1.5, '#39484b'], [0.09, 0.035, 26, 3, '#ffd27a'], [-0.3, 0.12, 5, 3, '#8a9b98']] },
   };
+  // U-Boot eines Mitspielers, zu erkennen am farbigen Turm. mast: nur das Periskop über Wasser
+  const submarine = (color) => ({ side: '#5e7a74', trim: '#b6c8b6', deck: 4, funnel: [], parts: [
+    [0.03, 0.17, 4, 7, color], [0.03, 0.17, 6, 1.5, '#f3e8cf'], [0.05, 0.03, 11, 6, '#39484b'], [0.3, 0.05, 4, 2.5, '#39484b'], [-0.42, 0.04, 4, 2, '#39484b']] });
+  SHIPS.mast = { side: '#cfe3d2', trim: '#cfe3d2', deck: 0.5, funnel: [], parts: [[0, 0.3, 0, 5, '#39484b'], [0.1, 0.5, 5, 1.6, '#12262a']] };
   // x: Mitte, y: Wasserlinie, scale: Pixel pro Meter, aspect: Kurs relativ zur Blickrichtung
   function ship(g, kind, length, x, y, scale, aspect, time) {
     const m = SHIPS[kind], sin = Math.sin(aspect * Math.PI / 180), dir = sin >= 0 ? 1 : -1;
@@ -122,5 +126,5 @@
     const blade = spinning ? [7, 3, 1, 3][Math.floor(time * 12) % 4] : 7;
     rect(g, ox + 7, cy - 1, 4, 2, C.boneDark); rect(g, ox + 5, cy - blade, 2, blade * 2 + 1, C.lamp);
   }
-  root.ART = { C, BAYER, BOAT, layer, rect, gradient, line, ship, sinking, boat };
+  root.ART = { C, BAYER, BOAT, SHIPS, submarine, layer, rect, gradient, line, ship, sinking, boat };
 })(globalThis);

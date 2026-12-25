@@ -19,7 +19,7 @@
     try { const s = JSON.parse(localStorage.getItem(SAVE)); return s && s.version === 1 && s.status === 'playing' ? SIM.upgrade(s) : null; } catch { return null; }
   }
   function save() {
-    if (game.drill) return; // Übungen lassen die gespeicherte Fahrt unberührt
+    if (game.drill || game.arcade) return; // Übungen und Arcade lassen die gespeicherte Fahrt unberührt
     if (game.status === 'playing' && game.time > 0) return write(SAVE, game);
     try { localStorage.removeItem(SAVE); } catch { /* kein Speicher */ }
   }
@@ -89,7 +89,7 @@
     });
   }
 
-  function shoot() { if (station === 'look') SIM.fire(game, VIEWS.scope.bearing); }
+  function shoot() { if (station === 'look') game.arcade ? ARCADE.fire(VIEWS.scope.bearing) : SIM.fire(game, VIEWS.scope.bearing); }
 
   // --- Wischen und Tippen in der Ansicht ---
   let drag = null;
@@ -110,6 +110,7 @@
     if (!tap || station !== 'sea') return;
     const box = view.getBoundingClientRect();
     const p = VIEWS.unproject((e.clientX - box.left) / scale, (e.clientY - box.top) / scale, W, H);
+    if (game.zone) Object.assign(p, ARENA.inZone(p, 60));
     p.x = SIM.clamp(p.x, 60, WORLD.size - 60); p.y = SIM.clamp(p.y, 60, WORLD.size - 60);
     if (SIM.depthAt(p.x, p.y) < 6) return say(T('noWater'));
     game.waypoint = p;
@@ -219,7 +220,7 @@
     // Wer noch nie gespielt hat, bekommt das Tutorial zuerst angeboten
     const isNew = !old && !readLog().trips && !drillsDone().includes('tutorial');
     items[isNew ? 'unshift' : 'push']([T('drill_tutorial'), () => startDrill('tutorial')]);
-    items.push([T('drills'), drillMenu], [T('guide'), () => guide(showMenu)], [T('log'), () => {
+    items.push([T('arcade'), ARCADE.open], [T('drills'), drillMenu], [T('guide'), () => guide(showMenu)], [T('log'), () => {
       const log = readLog();
       sheet(T('log'), log.trips
         ? [T('logTrips', { n: log.trips }), T('logWins', { n: log.wins }), T('logSunk', { n: log.sunk }), log.best ? T('logBest', { n: log.best }) : T('logNoWin')]
@@ -231,6 +232,8 @@
     $('menu').hidden = false;
   }
   function pause() {
+    // Die anderen spielen weiter, deshalb hält hier nichts an
+    if (game.arcade) return sheet(T('arcade'), [T('arcNoPause')], [[T('continue'), resume], [T('arcLeave'), ARCADE.quit]]);
     if (game.drill) {
       const id = game.drill.id;
       return sheet(T('pause'), [T('drillPause', { name: drillName(id) })], [[T('continue'), resume], [T('restartDrill'), () => startDrill(id)], [T('drills'), drillMenu], [T('mainMenu'), showMenu]]);
@@ -269,14 +272,16 @@
     const b = game.boat;
     press($('time'), rate); press($('tabs'), station); press($('throttle'), b.throttle); press($('depth'), b.depthOrder);
     $('tabs').children[2].textContent = T(SIM.isSurfaced(game) ? 'bridge' : 'periscope');
+    $('game').classList.toggle('arcade', !!game.arcade);
+    if (game.arcade) { const n = game.arcade.left; set('leftTime', `${Math.floor(n / 60)}:${String(n % 60).padStart(2, '0')}`); set('rank', T('arcRank', { n: game.arcade.rank, of: game.arcade.of })); }
     const steps = game.drill && SIM.drillOf(game).steps.length;
     set('goalName', T(steps ? 'drill' : 'sunk'));
-    set('goal', steps ? `${Math.min(game.drill.step + 1, steps)}/${steps}` : game.drill ? String(game.sunk) : `${game.sunk}/${SIM.targetCount(game)}`);
+    set('goal', steps ? `${Math.min(game.drill.step + 1, steps)}/${steps}` : game.drill || game.arcade ? String(game.sunk) : `${game.sunk}/${SIM.targetCount(game)}`);
     const fire = $('tools').querySelector('[data-value=fire]');
     if (fire) {
       const text = game.reload > 0 ? T('reload', { n: Math.ceil(game.reload) }) : game.ammo ? `${T('fire')} ${game.ammo}` : T('noTorpedo');
       if (fire.textContent !== text) fire.textContent = text;
-      fire.disabled = game.reload > 0 || !game.ammo || !SIM.canShoot(game);
+      fire.disabled = game.reload > 0 || !game.ammo || !SIM.canShoot(game) || !!game.arcade?.down;
     }
     $('battery').style.width = b.battery * 100 + '%';
     $('alert').style.width = game.suspicion * 100 + '%'; $('alert').className = game.suspicion >= 0.4 ? 'hot' : '';
@@ -294,7 +299,7 @@
     set('readout', text);
     // In Übungen steht unten die aktuelle Aufgabe, kurz überdeckt von Meldungen
     guideStep();
-    if (performance.now() > messageUntil) set('message', game.drill && game.status === 'playing' ? T(`drill_${game.drill.id}_${game.drill.step}`) : '');
+    if (performance.now() > messageUntil) set('message', game.drill && game.status === 'playing' ? T(`drill_${game.drill.id}_${game.drill.step}`) : ARCADE.note());
   }
   function draw() {
     const t = reduced.matches ? 0 : clock;
@@ -306,9 +311,10 @@
   }
   function advance(real) {
     clock += real;
-    if (!running) return;
+    if (!running && !game.arcade) return;
     const looking = station === 'look' && SIM.canLook(game);
     game.boat.scopeUp = looking && !SIM.isSurfaced(game);
+    if (game.arcade) return ARCADE.tick(real, looking ? VIEWS.scope.bearing : null);
     // Mit Schiffen in Sicht läuft der Blick durchs Periskop immer in Echtzeit
     if (looking && rate > 1 && game.ships.some((x) => game.contacts[x.id]?.seen)) rate = 1;
     if (game.drill) { game.drill.view = station; game.drill.zoom = VIEWS.scope.zoom; }
@@ -335,7 +341,12 @@
   new ResizeObserver(resizeMenu).observe($('game'));
   setInterval(() => { if (running) save(); }, 5000);
   addEventListener('visibilitychange', () => { if (document.hidden && running) save(); });
-  $('sheet').hidden = true; resize(); resizeMenu(); open('control'); setLanguage(I18N.pick(savedLanguage(), navigator.language)); showMenu(); refresh();
+  const arcadeHooks = {
+    say, menu: showMenu, refreshTools: tools,
+    play(next) { game = next; rate = 1; messageUntil = 0; VIEWS.map.follow = true; VIEWS.map.zoom = 1; VIEWS.scope.zoom = 1; $('sheet').hidden = true; open('sea'); resume(); },
+    stop() { running = false; $('sheet').hidden = true; if (game.arcade) game = SIM.newGame(); },
+  };
+  $('sheet').hidden = true; resize(); resizeMenu(); open('control'); setLanguage(I18N.pick(savedLanguage(), navigator.language)); showMenu(); ARCADE.init(arcadeHooks); refresh();
   requestAnimationFrame(frame);
   // Nur auf einer eigenen Adresse, nicht eingebettet oder als lokale Datei
   if ('serviceWorker' in navigator && !embedded && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
