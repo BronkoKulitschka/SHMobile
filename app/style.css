@@ -49,7 +49,8 @@ header { display: flex; gap: 10px; align-items: center; padding: 6px 8px; }
 #tools button { min-width: 44px; background: var(--petrol); padding-inline: 10px; }
 
 #tools button[data-value=fire] { background: var(--red); min-width: 96px; }
-#tools button[data-value=fire]:disabled { background: var(--ink); color: #c3b795; }
+#tools button[data-value=sonar] { min-width: 96px; }
+#tools button:disabled { background: var(--ink); color: #c3b795; }
 
 /* Kleine Handys: Knöpfe nebeneinander, damit unten Platz für Hinweise bleibt */
 @container (max-height: 340px) {
@@ -89,7 +90,9 @@ header { display: flex; gap: 10px; align-items: center; padding: 6px 8px; }
 #menuButtons { display: grid; gap: 8px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
 #menuButtons button:first-child, #menuButtons button:last-child:nth-child(even) { grid-column: 1 / -1; }
 #language { display: flex; gap: 2px; justify-content: center; }
-#language button { min-width: 100px; background: var(--petrol); }
+#options { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+#sound { min-width: 84px; background: var(--petrol); }
+#language button { min-width: 84px; background: var(--petrol); }
 #language button[aria-pressed=true] { background: var(--bone); }
 #menuButtons button { min-height: 50px; font-size: 22px; background: var(--red); }
 #menuButtons button:first-child { background: var(--bone); color: var(--ink); }

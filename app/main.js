@@ -50,9 +50,12 @@
     buttons($('throttle'), SIM.THROTTLE.map((_, i) => [['−', '0', '1', '2', '3'][i], i, T('throttle' + i)]), (v) => { game.boat.throttle = v; });
     buttons($('depth'), SIM.DEPTHS.map((_, i) => [T('depth' + i), i]), (v) => { game.boat.depthOrder = v; });
     press($('language'), lang);
+    $('sound').textContent = soundText();
     messageUntil = 0;
     tools();
   }
+  const soundText = () => T(SOUND.on ? 'soundOn' : 'soundOff');
+  $('sound').addEventListener('click', () => { SOUND.toggle(); $('sound').textContent = soundText(); });
   buttons($('language'), I18N.LANGUAGES.map(([id, label]) => [label, id]), (id) => { write(LANG, id); setLanguage(id); showMenu(); });
   for (const el of $('language').children) el.lang = el.dataset.value;
   function savedLanguage() { try { return JSON.parse(localStorage.getItem(LANG)); } catch { return null; } }
@@ -64,7 +67,7 @@
   }
   // Beim Öffnen gleich zum nächsten lohnenden Schiff schauen
   function nearestContact() {
-    const known = game.ships.filter((x) => { const c = game.contacts[x.id]; return c && x.sunkAt === undefined && (c.seen || c.heard); });
+    const known = game.ships.filter((x) => { const c = game.contacts[x.id]; return c && x.sunkAt === undefined && (c.seen || c.heard || (c.echo && game.time - c.time < ARENA.RULES.sonar.fresh)); });
     const done = (x) => Number(x.id === WORLD.escort.id || (!SIM.canShoot(game) && game.recorded[x.id] >= 1));
     known.sort((a, b) => done(a) - done(b) || SIM.dist(a, game.boat) - SIM.dist(b, game.boat));
     return known.length ? SIM.bearing(game.boat, known[0]) : null;
@@ -76,7 +79,9 @@
       sea: [['+', 'in', T('zoomIn')], ['−', 'out', T('zoomOut')], [T('boat'), 'boat']].concat(game.waypoint ? [[T('clearWaypoint'), 'clear']] : []),
       look: [[scope.zoom > 1 ? '1×' : '4×', 'zoom', T('zoom')], [T('toTarget'), 'target'], [T('bow'), 'bow']].concat(!game.drill || SIM.drillOf(game).torpedoes ? [[T('fire'), 'fire']] : []),
     };
+    if (game.arcade) sets[station].push([T('sonar'), 'sonar']);
     buttons($('tools'), sets[station], (v) => {
+      if (v === 'sonar') return ARCADE.sonar();
       if (v === 'in') map.zoom = Math.min(2, map.zoom + 1);
       if (v === 'out') map.zoom = Math.max(0, map.zoom - 1);
       if (v === 'boat') map.follow = true;
@@ -190,6 +195,7 @@
   }
   $('next').addEventListener('click', () => { if (running && game.drill && !SIM.nextStep(game)) finish(); messageUntil = 0; refresh(); });
   function finish() {
+    if (game.status !== 'playing') SOUND.play(game.status === 'won' ? 'win' : 'lose');
     if (game.drill) return finishDrill();
     save();
     const min = Math.round(game.time / 60), won = game.status === 'won', log = readLog();
@@ -213,6 +219,7 @@
     running = false;
     const old = load();
     $('menuTitle').textContent = WORLD.title;
+    $('sound').textContent = soundText();
     const items = [[T('newTrip'), () => (old
       ? sheet(T('replaceTitle'), [T('replaceText')], [[T('replaceOk'), restart], [T('cancel'), showMenu]])
       : restart())]];
@@ -233,13 +240,13 @@
   }
   function pause() {
     // Die anderen spielen weiter, deshalb hält hier nichts an
-    if (game.arcade) return sheet(T('arcade'), [T('arcNoPause')], [[T('continue'), resume], ...(ARCADE.room?.host ? [[T('arcEnd'), ARCADE.endNow]] : []), [T('arcLeave'), ARCADE.quit]]);
+    if (game.arcade) return sheet(T('arcade'), [T('arcNoPause')], [[T('continue'), resume], [soundText(), () => { SOUND.toggle(); pause(); }], ...(ARCADE.room?.host ? [[T('arcEnd'), ARCADE.endNow]] : []), [T('arcLeave'), ARCADE.quit]]);
     if (game.drill) {
       const id = game.drill.id;
-      return sheet(T('pause'), [T('drillPause', { name: drillName(id) })], [[T('continue'), resume], [T('restartDrill'), () => startDrill(id)], [T('drills'), drillMenu], [T('mainMenu'), showMenu]]);
+      return sheet(T('pause'), [T('drillPause', { name: drillName(id) })], [[T('continue'), resume], [soundText(), () => { SOUND.toggle(); pause(); }], [T('restartDrill'), () => startDrill(id)], [T('drills'), drillMenu], [T('mainMenu'), showMenu]]);
     }
     save();
-    sheet(T('pause'), [T('pauseText')], [[T('continue'), resume], [T('guide'), () => guide(pause)], [T('mainMenu'), showMenu]]);
+    sheet(T('pause'), [T('pauseText')], [[T('continue'), resume], [soundText(), () => { SOUND.toggle(); pause(); }], [T('guide'), () => guide(pause)], [T('mainMenu'), showMenu]]);
   }
   $('pause').addEventListener('click', pause);
   addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installPrompt = e; if (!$('menu').hidden && $('sheet').hidden) showMenu(); });
@@ -283,6 +290,12 @@
       if (fire.textContent !== text) fire.textContent = text;
       fire.disabled = game.reload > 0 || !game.ammo || !SIM.canShoot(game) || !!game.arcade?.down;
     }
+    const sonar = $('tools').querySelector('[data-value=sonar]');
+    if (sonar && game.arcade) {
+      const wait = game.arcade.sonar, text = wait ? T('sonarWait', { n: wait }) : T('sonar');
+      if (sonar.textContent !== text) sonar.textContent = text;
+      sonar.disabled = !!wait || !!game.arcade.down;
+    }
     $('battery').style.width = b.battery * 100 + '%';
     $('alert').style.width = game.suspicion * 100 + '%'; $('alert').className = game.suspicion >= 0.4 ? 'hot' : '';
     set('course', T('course', { a: deg(b.targetHeading) })); $('dial').setAttribute('aria-valuenow', Math.round(b.targetHeading) % 360);
@@ -324,6 +337,7 @@
       const hadWaypoint = !!game.waypoint;
       for (const ev of SIM.step(game, dt, looking ? { bearing: VIEWS.scope.bearing } : null)) {
         if (ev.type === 'end') { finish(); break; }
+        SOUND.news(ev.key);
         say(T(ev.key, { ship: ev.ship && I18N.pickText(SIM.defs[ev.ship].name) }));
         if (rate > 1) { rate = 1; left = 0; }
       }
@@ -333,7 +347,7 @@
   let last = 0;
   function frame(now) {
     const real = Math.min(0.1, (now - last) / 1000 || 0); last = now;
-    advance(real); refresh(); draw();
+    advance(real); SOUND.follow(running || game.arcade ? game : null); refresh(); draw();
     requestAnimationFrame(frame);
   }
 

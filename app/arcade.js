@@ -211,6 +211,7 @@
     if (m.t === 'order') ARENA.order(a, slot, m);
     if (m.t === 'look') ARENA.look(a, slot, m.b);
     if (m.t === 'fire') ARENA.fire(a, slot, m.b);
+    if (m.t === 'sonar') ARENA.sonar(a, slot);
   }
   function guestLeft(mine, slot) {
     if (room !== mine) return;
@@ -306,7 +307,7 @@
     game = { zone: ARENA.RULES.zone, status: 'playing', ...view };
     heardAt = performance.now(); known = JSON.stringify(wishes());
     hide(); ui.play(game);
-    ui.say(T('arcGo'));
+    SOUND.news('arcGo'); ui.say(T('arcGo'));
   }
   function receive(view) {
     flush(); // eigene Eingaben zuerst abschicken, sonst überschreibt sie der ankommende Stand
@@ -319,7 +320,7 @@
     heardAt = performance.now();
   }
   function toHost(data) {
-    if (room.host) { const { t, b } = data; if (t === 'order') ARENA.order(room.arena, room.me, data); if (t === 'look') ARENA.look(room.arena, room.me, b); if (t === 'fire') ARENA.fire(room.arena, room.me, b); } else room.links.get(-1)?.send(data);
+    if (room.host) { const { t, b } = data; if (t === 'order') ARENA.order(room.arena, room.me, data); if (t === 'look') ARENA.look(room.arena, room.me, b); if (t === 'fire') ARENA.fire(room.arena, room.me, b); if (t === 'sonar') ARENA.sonar(room.arena, room.me); } else room.links.get(-1)?.send(data);
   }
   function flush() {
     const now = JSON.stringify(wishes());
@@ -327,7 +328,7 @@
     known = now; toHost({ t: 'order', n: ++orders, ...JSON.parse(now) });
   }
   function news(list) {
-    for (const e of list) if (e.key in I18N.TEXTS.de) ui.say(T(e.key, { ship: e.ship ? I18N.pickText(SIM.defs[e.ship].name) : '' }));
+    for (const e of list) if (e.key in I18N.TEXTS.de) { SOUND.news(e.key); ui.say(T(e.key, { ship: e.ship ? I18N.pickText(SIM.defs[e.ship].name) : '' })); }
   }
   // Wird in jedem Bild aufgerufen. bearing: Blickrichtung oder null
   function tick(seconds, bearing) {
@@ -357,7 +358,7 @@
   }
   // Nur der Gastgeber kann eine Runde vorzeitig beenden, beim nächsten Bild ist sie vorbei
   const endNow = () => { if (room?.arena) room.arena.over = true; };
-  function endRound() { game = null; ui.stop(); lobby(); }
+  function endRound() { const top = room.scores?.[0]?.score; if (top) SOUND.play(room.scores.some((x) => x.slot === room.me && x.score === top) ? 'win' : 'lose'); game = null; ui.stop(); lobby(); }
 
   // Dauerhafter Hinweis unten im Bild
   function note() {
@@ -367,6 +368,8 @@
     return game.arcade.down ? T('arcDown', { ship: I18N.pickText(SIM.defs[game.arcade.by].name), n: game.arcade.down }) : '';
   }
   const fire = (bearing) => { if (game && !game.arcade.down) toHost({ t: 'fire', b: bearing }); };
+
+  const sonar = () => { if (game && !game.arcade.down && !game.arcade.sonar) { SOUND.play('ping'); toHost({ t: 'sonar' }); } };
 
   function init(hooks) {
     ui = hooks;
@@ -382,5 +385,5 @@
     addEventListener('pagehide', closeRoom);
     fromLink();
   }
-  root.ARCADE = { init, open, quit, endNow, tick, fire, note, get room() { return room; } };
+  root.ARCADE = { init, open, quit, endNow, tick, fire, sonar, note, get room() { return room; } };
 })(globalThis);

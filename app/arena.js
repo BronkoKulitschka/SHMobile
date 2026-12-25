@@ -19,6 +19,8 @@
     // Sichtweite [Beobachter][Ziel]: aufgetaucht oder nur mit Periskop über Wasser
     sight: { surface: { surface: 3000, scope: 900 }, scope: { surface: 2200, scope: 600 } },
     lock: 1800,
+    // Sonar: zeigt Boote in der Nähe nur ungefähr und verrät dafür die eigene Richtung
+    sonar: { range: 2600, deep: 1500, error: 260, wait: 80, heard: 4000, trace: 24, fresh: 60 },
   };
   const BOATS = [
     { name: { de: 'Hecht', en: 'Pike' }, color: '#c9553f' },
@@ -46,7 +48,7 @@
     const heading = Math.round(SIM.norm(SIM.bearing(at, RULES.zone) + 90));
     p.boat = { x: at.x, y: at.y, heading, targetHeading: heading, speed: 0, throttle: 1, depth: 0, depthOrder: 0, battery: 1, scopeUp: false };
     Object.assign(p, { waypoint: null, aground: false, sunkAt: null, sunkBy: null, safeUntil: arena.time + RULES.safe, ammo: RULES.ammo, reload: 0, refill: 0,
-      contacts: {}, recorded: {}, aim: null, look: null, notice: 0 });
+      contacts: {}, recorded: {}, pinged: {}, sonar: 0, ping: null, aim: null, look: null, notice: 0 });
   }
 
   function newArena(slots, { goal = RULES.goal, random = Math.random } = {}) {
@@ -83,6 +85,23 @@
     p.ammo--; p.reload = SIM.TORPEDO.reload; p.safeUntil = 0;
     return true;
   }
+  function sonar(arena, slot) {
+    const p = player(arena, slot), S = RULES.sonar;
+    if (!p || arena.over || arena.endAt !== null || !alive(p) || p.sonar > 0) return false;
+    p.sonar = S.wait; p.ping = { t: arena.time, x: p.boat.x, y: p.boat.y };
+    let echo = false;
+    for (const o of arena.players) {
+      if (o === p || !alive(o)) continue;
+      const d = SIM.dist(p.boat, o.boat);
+      if (d < S.heard) { o.pinged[p.id] = arena.time + S.trace; tell(o, 'arcPinged'); }
+      if (p.contacts[o.id]?.seen || d > (SIM.canLook(o) ? S.range : S.deep) || !lineClear(p.boat, o.boat)) continue;
+      const a = arena.random() * 2 * Math.PI, off = Math.sqrt(arena.random()) * S.error;
+      p.contacts[o.id] = { x: o.boat.x + Math.sin(a) * off, y: o.boat.y + Math.cos(a) * off, heading: 0, time: arena.time, seen: false, heard: false, echo: true };
+      echo = true;
+    }
+    tell(p, echo ? 'arcEcho' : 'arcNoEcho');
+    return true;
+  }
   function leave(arena, slot) {
     const p = player(arena, slot);
     if (!p) return;
@@ -112,6 +131,7 @@
       p.edge = true;
     } else if (SIM.dist(b, RULES.zone) < RULES.zone.r - 60) p.edge = false;
     p.reload = Math.max(0, p.reload - dt);
+    p.sonar = Math.max(0, p.sonar - dt);
     p.refill = p.ammo < RULES.ammo ? p.refill + dt : 0;
     if (p.refill >= RULES.refill) { p.refill = 0; p.ammo++; }
   }
@@ -127,7 +147,7 @@
         hit.sunkAt = arena.time; hit.sunkBy = by.id; hit.look = null; hit.boat.speed = 0; hit.waypoint = null;
         by.score++;
         if (by.score >= arena.goal) arena.endAt = arena.time + RULES.finale;
-        tell(by, 'evHit', hit.id);
+        tell(by, 'evHit', hit.id); tell(hit, 'arcSunk', by.id);
         for (const o of arena.players) {
           delete o.recorded[hit.id];
           delete o.contacts[hit.id];
@@ -160,17 +180,17 @@
       let fresh = null;
       for (const o of arena.players) {
         if (o === p || !alive(o)) continue;
-        const c = p.contacts[o.id], seen = sees(p, o), heard = !seen && hears(p, o);
+        const c = p.contacts[o.id], seen = sees(p, o), pinged = p.pinged[o.id] > arena.time, heard = !seen && (pinged || hears(p, o));
         if (seen) {
           if (!c || (!c.seen && arena.time - c.time > 40)) fresh = 'arcSeen';
           p.contacts[o.id] = { x: o.boat.x, y: o.boat.y, heading: o.boat.heading, time: arena.time, seen, heard };
-        } else if (c) { if (heard && !c.heard && !c.seen && arena.time - c.time > 40) fresh = fresh || 'evHeard'; c.seen = false; c.heard = heard; } else if (heard) {
-          fresh = fresh || 'evHeard';
+        } else if (c) { if (heard && !pinged && !c.heard && !c.seen && arena.time - c.time > 40) fresh = fresh || 'evHeard'; c.seen = false; c.heard = heard; } else if (heard) {
+          if (!pinged) fresh = fresh || 'evHeard';
           p.contacts[o.id] = { x: 0, y: 0, heading: 0, time: -1e6, seen, heard };
         }
         // Wer das Ziel lange aus den Augen verliert, muss es neu erfassen
         if (!seen && p.recorded[o.id]) p.recorded[o.id] = Math.max(0, p.recorded[o.id] - dt / 40);
-        o.noticed = Math.max(o.noticed, seen ? 1 : heard ? 0.35 : 0);
+        o.noticed = Math.max(o.noticed, seen ? 1 : pinged ? 0.6 : heard ? 0.35 : 0);
       }
       if (fresh) tell(p, fresh);
       stepAim(arena, p, dt);
@@ -212,12 +232,12 @@
     for (const o of arena.players) {
       if (o === p) continue;
       const c = p.contacts[o.id], down = !alive(o);
-      if (c) contacts[o.id] = { x: r1(c.x), y: r1(c.y), heading: Math.round(c.heading), time: r1(c.time), seen: c.seen, heard: c.heard };
+      if (c) contacts[o.id] = { x: r1(c.x), y: r1(c.y), heading: Math.round(c.heading), time: r1(c.time), seen: c.seen, heard: c.heard, ...(c.echo ? { echo: true } : {}) };
       if (down || (c && c.seen)) {
         const q = o.boat;
         ships.push({ id: o.id, x: r1(q.x), y: r1(q.y), heading: r1(q.heading), v: r1(q.speed), low: !SIM.isSurfaced(o), ...(down ? { sunkAt: r1(o.sunkAt) } : {}) });
       } else {
-        const a = c && c.heard ? SIM.bearing(b, o.boat) * RAD : 0;
+        const a = c && c.heard ? SIM.bearing(b, o.boat) * RAD : c && c.echo ? SIM.bearing(b, c) * RAD : 0;
         ships.push({ id: o.id, x: Math.round(b.x + Math.sin(a) * FAR), y: Math.round(b.y - Math.cos(a) * FAR), heading: 0, v: 0 });
       }
     }
@@ -231,13 +251,13 @@
       waypoint: p.waypoint && { x: Math.round(p.waypoint.x), y: Math.round(p.waypoint.y) }, aground: p.aground,
       ships, contacts, torpedoes, recorded: Object.fromEntries(Object.entries(p.recorded).map(([k, v]) => [k, r3(v)])), aim: p.aim,
       suspicion: r3(p.notice), ammo: p.ammo, reload: r1(p.reload / RULES.pace), sunk: p.score,
-      arcade: { clock: Math.floor(arena.time / RULES.pace), goal: arena.goal, won: arena.endAt !== null, down: alive(p) ? 0 : Math.ceil((RULES.down - (arena.time - p.sunkAt)) / RULES.pace), by: p.sunkBy, rank: 1 + arena.players.filter((o) => o.score > p.score).length, of: arena.players.length },
+      arcade: { clock: Math.floor(arena.time / RULES.pace), goal: arena.goal, won: arena.endAt !== null, down: alive(p) ? 0 : Math.ceil((RULES.down - (arena.time - p.sunkAt)) / RULES.pace), by: p.sunkBy, sonar: Math.ceil(p.sonar / RULES.pace), ping: p.ping && arena.time - p.ping.t < 12 ? p.ping : null, rank: 1 + arena.players.filter((o) => o.score > p.score).length, of: arena.players.length },
     };
   }
   // Meldungen seit dem letzten Abruf
   function takeEvents(arena, slot) { const p = player(arena, slot), e = p.events; p.events = []; return e; }
   const scores = (arena) => arena.players.map((p) => ({ slot: p.slot, score: p.score })).sort((a, b) => b.score - a.score);
 
-  root.ARENA = { RULES, BOATS, boatId, newArena, player, order, look, fire, leave, step, viewFor, takeEvents, scores, inZone };
+  root.ARENA = { RULES, BOATS, boatId, newArena, player, order, look, fire, sonar, leave, step, viewFor, takeEvents, scores, inZone };
   if (typeof module !== 'undefined') module.exports = root.ARENA;
 })(globalThis);

@@ -152,6 +152,15 @@
         line(g, b.x, b.y, b.x + Math.sin(a) * W * 2, b.y - Math.cos(a) * W * 2, ship.id === WORLD.escort.id ? C.red : C.sea1, 2);
       }
       const age = s.time - c.time;
+      if (c.echo) {
+        // Sonar-Echo: nur ein Kreis, irgendwo darin war das Boot
+        if (age > ARENA.RULES.sonar.fresh) continue;
+        const p = project(c, W, H), r = Math.max(4, ARENA.RULES.sonar.error * k);
+        g.globalAlpha = 1 - (age / ARENA.RULES.sonar.fresh) * 0.7;
+        for (let a = 0; a < 360; a += 15) rect(g, p.x + Math.cos(a * RAD) * r, p.y + Math.sin(a * RAD) * r, 2, 2, C.red);
+        rect(g, p.x - 1, p.y - 1, 2, 2, C.red); g.globalAlpha = 1;
+        continue;
+      }
       if (age < 900 && (c.seen || Math.floor(t * 2) % 2 || age > 60)) {
         const p = project(c, W, H);
         g.globalAlpha = c.seen ? 1 : 0.5;
@@ -159,6 +168,13 @@
         g.globalAlpha = 1;
         if (map.zoom === 2) label(p.x, p.y - 9, I18N.pickText(SIM.defs[ship.id].short), 'paper' + (ship.id === WORLD.escort.id ? ' mark' : ''));
       }
+    }
+    const ping = s.arcade && s.arcade.ping, since = ping ? s.time - ping.t : 99;
+    if (since < 8) {
+      const o = project(ping, W, H), r = (since / 8) * ARENA.RULES.sonar.range * k;
+      g.globalAlpha = 1 - since / 8;
+      for (let a = 0; a < 360; a += 3) rect(g, o.x + Math.cos(a * RAD) * r, o.y + Math.sin(a * RAD) * r, 1, 1, C.sea2);
+      g.globalAlpha = 1;
     }
     const a = s.boat.heading * RAD;
     line(g, b.x, b.y, b.x + Math.sin(a) * 16, b.y - Math.cos(a) * 16, C.ink, 1);

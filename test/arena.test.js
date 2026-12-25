@@ -112,3 +112,32 @@ test('Ohne Treffer läuft die Runde weiter, mit nur einem Boot endet sie', () =>
   ARENA.leave(b, 0); assert.equal(b.over, true);
   assert.deepEqual(ARENA.scores(b), [{ slot: 3, score: 0 }]);
 });
+
+test('Sonar: ungefährer Ort für den Rufer, Richtung für die anderen, dann Wartezeit', () => {
+  const a = duel(12), [p, o] = a.players;
+  Object.assign(p.boat, { depth: 12, depthOrder: 1 });
+  run(a, 0.2);
+  assert.equal(ARENA.viewFor(a, 0).contacts.boot1, undefined);
+  assert.equal(ARENA.sonar(a, 0), true);
+  assert.equal(ARENA.sonar(a, 0), false);
+  run(a, 0.2);
+  const mine = ARENA.viewFor(a, 0), theirs = ARENA.viewFor(a, 1);
+  assert.equal(mine.contacts.boot1.echo, true);
+  assert.ok(SIM.dist(mine.contacts.boot1, o.boat) <= RULES.sonar.error + 1);
+  assert.ok(SIM.dist(mine.ships[0], p.boat) > 1e5, 'der genaue Ort bleibt geheim');
+  assert.equal(theirs.contacts.boot0.heard, true);
+  assert.equal(theirs.contacts.boot0.echo, undefined);
+  assert.ok(ARENA.takeEvents(a, 0).some((e) => e.key === 'arcEcho') && ARENA.takeEvents(a, 1).some((e) => e.key === 'arcPinged'));
+  run(a, RULES.sonar.trace / RULES.pace + 1);
+  assert.equal(ARENA.viewFor(a, 1).contacts.boot0.heard, false);
+  run(a, RULES.sonar.wait / RULES.pace);
+  assert.equal(ARENA.sonar(a, 0), true);
+});
+
+test('Sonar reicht nicht überall hin, tief getauchte Boote sind schwerer zu finden', () => {
+  const far = duel(45), [p] = far.players;
+  Object.assign(p.boat, { x: 5000, y: 7050 }); far.players[1].boat.y = 7050 - RULES.sonar.deep + 400;
+  ARENA.sonar(far, 0); assert.ok(far.players[0].contacts.boot1);
+  const deep = duel(45); Object.assign(deep.players[0].boat, { x: 3300, y: 6400 }); Object.assign(deep.players[1].boat, { x: 3300, y: 6400 - RULES.sonar.deep - 100 });
+  ARENA.sonar(deep, 0); assert.equal(deep.players[0].contacts.boot1, undefined);
+});
