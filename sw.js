@@ -1,13 +1,21 @@
-// Offline-Betrieb: Netz zuerst, damit Updates sofort ankommen, sonst die gespeicherte Fassung.
+// Offline-Betrieb: Eine Fassung wird immer als Ganzes gespeichert und als Ganzes ausgeliefert.
+// So treffen nie Dateien aus zwei Versionen aufeinander. Eine neue Fassung gilt ab dem nächsten Start.
 const PREFIX = 'nebelsund-';
-const CACHE = PREFIX + 'v4';
-const FILES = ['./', 'manifest.webmanifest', 'css/style.css', 'js/i18n.js', 'js/world.js', 'js/sim.js', 'js/art.js', 'js/views.js', 'js/main.js',
-  'fonts/vt323.woff2', 'fonts/pixelify-sans.woff2', 'icons/icon-192.png', 'icons/icon-512.png'];
-const WAIT = 3000;
+const VERSION = '8c37f8ac8f'; // setzt tools/stamp.js
+const CACHE = PREFIX + VERSION;
+const APP = ['style.css', 'i18n.js', 'world.js', 'drills.js', 'sim.js', 'art.js', 'views.js', 'main.js'].map((f) => `app/${f}?v=${VERSION}`);
+const FILES = [...APP, 'manifest.webmanifest', 'fonts/vt323.woff2', 'fonts/pixelify-sans.woff2', 'icons/icon-192.png', 'icons/icon-512.png'];
 
-self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES.map((f) => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting()));
-});
+async function store() {
+  const start = await fetch('./?v=' + VERSION, { cache: 'reload' });
+  const html = await start.clone().text();
+  // Der Server kann kurz nach einem Update noch die alte Startseite liefern. Dann später erneut versuchen.
+  if (!start.ok || !html.includes(`data-version="${VERSION}"`)) throw new Error('Startseite passt nicht zur Version');
+  const cache = await caches.open(CACHE);
+  await cache.addAll(FILES.map((f) => new Request(f, { cache: 'reload' })));
+  await cache.put('./', start);
+}
+self.addEventListener('install', (e) => { e.waitUntil(store().then(() => self.skipWaiting())); });
 self.addEventListener('activate', (e) => {
   // Unter github.io teilen sich mehrere Seiten den Speicher, deshalb nur eigene Einträge löschen.
   e.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => k.startsWith(PREFIX) && k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
@@ -15,12 +23,5 @@ self.addEventListener('activate', (e) => {
 self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET' || !e.request.url.startsWith(self.registration.scope)) return;
   const key = e.request.mode === 'navigate' ? './' : e.request;
-  const stored = () => caches.open(CACHE).then((c) => c.match(key, { ignoreSearch: true }));
-  const fresh = fetch(e.request, { cache: 'no-cache' }).then(async (r) => {
-    if (r.ok) await (await caches.open(CACHE)).put(key, r.clone());
-    return r;
-  });
-  const slow = new Promise((resolve) => setTimeout(resolve, WAIT)).then(stored).then((r) => r || fresh);
-  e.respondWith(Promise.race([fresh, slow]).catch(() => stored().then((r) => r || Response.error())));
-  e.waitUntil(fresh.catch(() => {}));
+  e.respondWith(caches.open(CACHE).then((c) => c.match(key)).then((hit) => hit || fetch(e.request)));
 });

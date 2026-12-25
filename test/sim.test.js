@@ -1,7 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert');
-const WORLD = require('../js/world.js');
-const SIM = require('../js/sim.js');
+const WORLD = require('../app/world.js');
+const SIM = require('../app/sim.js');
 
 function run(s, seconds, view, each) {
   const events = [];
@@ -106,16 +106,21 @@ test('Ganzer Einsatz ist mit normalen Befehlen zu schaffen', () => {
   for (let i = 0; i < 8000 && s.waypoint; i++) SIM.step(s, 0.25, null);
   assert.equal(s.status, 'playing');
   // Lauern und nur bei geringer Entfernung das Periskop ausfahren
-  run(s, 6000, (g) => {
-    const next = WORLD.ships.map((d) => g.ships.find((x) => x.id === d.id)).find((x) => !(g.recorded[x.id] >= 1) && SIM.dist(x, g.boat) < 1500);
-    g.boat.scopeUp = !!next;
-    return next ? { bearing: SIM.bearing(g.boat, next) } : null;
-  });
-  assert.equal(SIM.recordedCount(s), 3, `Status ${s.status}`);
+  for (let i = 0; i < 24000 && !s.sunk && s.status === 'playing'; i++) {
+    const ship = s.ships.find((x) => x.id !== 'wachboot' && SIM.dist(x, s.boat) < 1500);
+    s.boat.scopeUp = !!ship;
+    const ready = ship && s.recorded[ship.id] >= 1, lead = ready ? SIM.leadBearing(s.boat, ship) : null;
+    if (lead !== null) SIM.fire(s, lead);
+    SIM.step(s, 0.25, ship ? { bearing: lead ?? SIM.bearing(s.boat, ship) } : null);
+  }
+  assert.ok(s.sunk >= 1, `Status ${s.status}`);
   assert.equal(s.status, 'playing');
-  s.boat.scopeUp = false; s.boat.depthOrder = 0;
-  for (const [x, y] of [[3500, 7300], [1650, 8300]]) {
-    s.waypoint = { x, y }; s.boat.throttle = 4;
+  // Abtauchen und wegschleichen, bis niemand mehr sucht
+  Object.assign(s.boat, { scopeUp: false, depthOrder: 2, throttle: 3, targetHeading: 200 });
+  for (let i = 0; i < 2400; i++) SIM.step(s, 0.25, null);
+  assert.equal(s.status, 'playing');
+  for (const [x, y, depthOrder] of [[3500, 7300, 1], [1650, 8300, 0]]) {
+    Object.assign(s.boat, { depthOrder, throttle: depthOrder ? 3 : 4 }); s.waypoint = { x, y };
     for (let i = 0; i < 8000 && s.waypoint && s.status === 'playing'; i++) SIM.step(s, 0.25, null);
   }
   assert.equal(s.status, 'won');
@@ -124,4 +129,36 @@ test('Ganzer Einsatz ist mit normalen Befehlen zu schaffen', () => {
 test('Wegpunkt hinter einer Insel wird als versperrt erkannt', () => {
   assert.equal(SIM.pathClear(WORLD.start, { x: 3500, y: 7300 }), true);
   assert.equal(SIM.pathClear(WORLD.start, { x: 2400, y: 4500 }), false);
+});
+
+test('Torpedo: Nachladen, Vorrat, Reichweite und Tiefe', () => {
+  const s = SIM.newGame();
+  assert.equal(SIM.fire(s, 0), true);
+  assert.equal(SIM.fire(s, 0), false);
+  const events = [];
+  for (let i = 0; i < 1200; i++) events.push(...SIM.step(s, 0.25, null));
+  assert.ok(events.some((e) => e.type === 'miss'));
+  assert.equal(s.torpedoes.length, 0);
+  s.boat.depth = 45;
+  assert.equal(SIM.fire(s, 0), false);
+});
+
+test('Alter Spielstand ohne Torpedos lässt sich fortsetzen', () => {
+  const old = SIM.newGame();
+  for (const k of ['torpedoes', 'ammo', 'reload', 'fired', 'sunk']) delete old[k];
+  const s = SIM.upgrade(JSON.parse(JSON.stringify(old)));
+  SIM.step(s, 0.25, null);
+  assert.equal(s.ammo, SIM.TORPEDO.count);
+  assert.equal(s.sunk, 0);
+});
+
+test('Torpedo-Funktionen arbeiten mit beliebigen Startpunkten und Zielen', () => {
+  const from = { x: 2600, y: 4100 }, target = { x: 3000, y: 3700, heading: 200, v: 3, length: 60 };
+  const t = SIM.launch(from, SIM.leadBearing(from, target));
+  let hit = false;
+  while (!hit && SIM.moveTorpedo(t, 0.25)) {
+    target.x += Math.sin(200 * Math.PI / 180) * 0.75; target.y -= Math.cos(200 * Math.PI / 180) * 0.75;
+    hit = SIM.torpedoHits(t, target);
+  }
+  assert.ok(hit);
 });

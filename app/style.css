@@ -26,7 +26,7 @@ header { display: flex; gap: 10px; align-items: center; padding: 6px 8px; }
 #time { display: flex; margin-left: auto; gap: 2px; }
 #time button { min-width: 38px; }
 
-#stage { position: relative; overflow: hidden; background: var(--ink); }
+#stage { container-type: size; position: relative; overflow: hidden; background: var(--ink); }
 #view { position: absolute; inset: 0; }
 #labels { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
 #labels span { position: absolute; transform: translate(-50%, -50%); font-size: 19px; white-space: nowrap; }
@@ -37,9 +37,29 @@ header { display: flex; gap: 10px; align-items: center; padding: 6px 8px; }
 #readout { top: 8px; max-width: calc(100% - 84px); }
 #pause { position: absolute; top: 8px; right: 8px; background: var(--red); padding-inline: 12px; }
 #readout:empty, #message:empty { display: none; }
-#message { bottom: 8px; right: 8px; width: fit-content; max-width: calc(100% - 16px); background: var(--bone); color: var(--ink); }
+#bottom { position: absolute; left: 8px; right: 8px; bottom: 8px; display: grid; gap: 4px; justify-items: start; pointer-events: none; z-index: 1; }
+#message { position: static; background: var(--bone); color: var(--ink); }
+#next { pointer-events: auto; justify-self: end; min-width: 120px; background: var(--red); font-size: 22px; }
+#next[hidden] { display: none; }
+.mark { outline: 3px solid var(--sun); outline-offset: 1px; animation: mark 1s steps(2) infinite; }
+#view.mark { outline-offset: -3px; }
+@keyframes mark { 50% { outline-color: #12262a; } }
+@media (prefers-reduced-motion: reduce) { .mark { animation: none; } }
 #tools { position: absolute; right: 8px; top: 64px; display: grid; gap: 4px; justify-items: end; }
 #tools button { min-width: 44px; background: var(--petrol); padding-inline: 10px; }
+
+#tools button[data-value=fire] { background: var(--red); min-width: 96px; }
+#tools button[data-value=fire]:disabled { background: var(--ink); color: #c3b795; }
+
+/* Kleine Handys: Knöpfe nebeneinander, damit unten Platz für Hinweise bleibt */
+@container (max-height: 340px) {
+  #tools { display: flex; flex-wrap: wrap; justify-content: flex-end; max-width: 230px; }
+}
+@media (max-width: 345px) {
+  header { gap: 6px; }
+  .stat { font-size: 15px; }
+  #time button { min-width: 32px; padding: 0 3px; }
+}
 
 #tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2px; padding: 4px 4px 0; }
 #tabs button { font-size: 22px; }

@@ -53,7 +53,7 @@
 
   // --- Hauptmenü: Abend vor dem Leuchtturm ----------------------------------
   function menu(g, W, H, t) {
-    const water = Math.round(H * 0.5), towerX = Math.round(W * 0.8), isle = Math.min(W * 0.36, 90);
+    const water = Math.round(H * 0.42), towerX = Math.round(W * 0.8), isle = Math.min(W * 0.36, 90);
     const land = (x) => { const u = (x - towerX) / isle; return Math.abs(u) < 1 ? 20 * Math.pow(1 - u * u, 0.6) + 2 * Math.sin(x / 5) : 0; };
     g.drawImage(cached('menu', W, H, (k) => {
       gradient(k, 0, water, ['#1d2b45', '#33406a', '#5d5f86', '#a07692', '#e59d86']);
@@ -121,14 +121,27 @@
     for (let a = 0; a < 360; a += 12) rect(g, h.x + Math.cos(a * RAD) * hr, h.y + Math.sin(a * RAD) * hr, 1, 1, C.red);
     rect(g, h.x - 1, h.y - 3, 2, 7, C.red); rect(g, h.x - 3, h.y - 2, 6, 1, C.red); rect(g, h.x - 3, h.y + 2, 6, 1, C.red);
     label(h.x, h.y + Math.max(9, hr + 6), WORLD.harbour.name, 'paper');
+    const buoys = (s.drill && SIM.drillOf(s).buoys) || [];
+    buoys.forEach((q, i) => {
+      const p = project(q, W, H), next = q.step === s.drill.step;
+      if (next) for (let a = 0; a < 360; a += 20) rect(g, p.x + Math.cos(a * RAD) * 7, p.y + Math.sin(a * RAD) * 7, 1, 1, C.red);
+      rect(g, p.x - 2, p.y - 2, 5, 5, q.step < s.drill.step ? C.paper2 : C.red); rect(g, p.x - 1, p.y - 1, 3, 1, C.bone);
+      label(p.x, p.y + 13, I18N.T('buoy', { n: i + 1 }), next ? 'paper mark' : 'paper');
+    });
     const b = project(s.boat, W, H);
     if (s.waypoint) {
       const w = project(s.waypoint, W, H);
       line(g, b.x, b.y, w.x, w.y, C.red, 3);
       for (let i = -3; i <= 3; i++) { rect(g, w.x + i, w.y + i, 1, 1, C.red); rect(g, w.x + i, w.y - i, 1, 1, C.red); }
     }
+    for (const q of s.torpedoes) { const p = project(q, W, H); marker(g, p.x, p.y, q.heading, C.redLight, 2); }
     for (const ship of s.ships) {
       const c = s.contacts[ship.id];
+      if (ship.sunkAt !== undefined) {
+        const p = project(ship, W, H);
+        for (let i = -2; i <= 2; i++) { rect(g, p.x + i, p.y + i, 1, 1, C.ink); rect(g, p.x + i, p.y - i, 1, 1, C.ink); }
+        continue;
+      }
       if (!c) continue;
       if (c.heard) {
         const a = SIM.bearing(s.boat, ship) * RAD;
@@ -183,7 +196,8 @@
     }
 
     const things = WORLD.islands.map((i) => ({ isle: i, d: Math.hypot(i.x - b.x, i.y - b.y) - i.r }))
-      .concat(s.ships.map((x) => ({ ship: x, d: SIM.dist(x, b) }))).sort((p, q) => q.d - p.d);
+      .concat(s.ships.map((x) => ({ ship: x, d: SIM.dist(x, b) })))
+      .concat(((s.drill && SIM.drillOf(s).buoys) || []).map((x) => ({ buoy: x, d: SIM.dist(x, b) }))).sort((p, q) => q.d - p.d);
     const range = surfaced ? SIM.RANGE.bridge : SIM.RANGE.scope;
     for (const th of things) {
       if (th.isle) {
@@ -198,11 +212,39 @@
           const h = tall * Math.pow(1 - u * u, 0.7) * (0.75 + 0.2 * Math.sin(u * 6 + i.seed) + 0.07 * Math.sin(u * 23 + i.seed * 3));
           rect(g, x, horizon - h + 1, 1, h + 1, color); rect(g, x, horizon - h + 1, 1, Math.max(1, h * 0.18), edge);
         }
+      } else if (th.buoy) {
+        const brg = SIM.bearing(b, th.buoy), k = f / Math.max(40, th.d), x = toX(brg), y = horizon + 1 + (5 / Math.max(40, th.d)) * f;
+        if (!inFront(brg)) continue;
+        rect(g, x - 2 * k, y - 3 * k, 4 * k, 3 * k, C.red); rect(g, x - 1.2 * k, y - 7 * k, 2.4 * k, 4 * k, C.bone); rect(g, x - 0.8 * k, y - 9 * k, 1.6 * k, 2 * k, C.lamp);
       } else if (th.d < range) {
         const x = th.ship, d = SIM.defs[x.id], brg = SIM.bearing(b, x);
         if (!inFront(brg, 10)) continue;
-        ART.ship(g, d.kind, d.length, toX(brg), horizon + 1 + (5 / th.d) * f, f / Math.max(60, th.d), SIM.angleDiff(x.heading, brg), t + d.length);
+        const k = f / Math.max(60, th.d), base = horizon + 1 + (5 / th.d) * f, age = x.sunkAt === undefined ? 0 : s.time - x.sunkAt;
+        if (age > SIM.SINK_SECONDS) continue;
+        g.save(); g.beginPath(); g.rect(0, 0, W, Math.round(base)); g.clip();
+        ART.ship(g, d.kind, d.length, toX(brg), base + (age / SIM.SINK_SECONDS) * 42 * k, k, SIM.angleDiff(x.heading, brg), t + d.length);
+        g.restore();
+        if (age) ART.sinking(g, toX(brg), base, k, age);
       }
+    }
+
+    for (const q of s.torpedoes) {
+      // Blasenspur vom Torpedo zurück zum Boot
+      for (let i = 0; i < 40; i++) {
+        const back = i * 9 + (t * 14) % 9;
+        if (back > q.run - 12) break;
+        const p = { x: q.x - Math.sin(q.heading * RAD) * back, y: q.y + Math.cos(q.heading * RAD) * back }, d = Math.max(12, SIM.dist(p, b)), brg = SIM.bearing(b, p);
+        if (inFront(brg)) rect(g, toX(brg) + Math.sin(i * 4) * (60 / d), horizon + 1 + (5 / d) * f, SIM.clamp(110 / d, 1, 4), 1, i < 3 ? C.bone : C.foam);
+      }
+    }
+    // Vorhaltemarke für erfasste Schiffe
+    if (SIM.canShoot(s)) for (const x of s.ships) {
+      if (x.sunkAt !== undefined || !(s.recorded[x.id] >= 1) || SIM.dist(x, b) > range) continue;
+      const lead = SIM.leadBearing(b, x);
+      if (lead === null || !inFront(lead)) continue;
+      const mx = Math.round(toX(lead));
+      for (let i = 0; i < 6; i++) rect(g, mx - i, horizon - 22 - i, i * 2 + 1, 1, C.lamp);
+      rect(g, mx, horizon - 20, 1, 18, C.lamp);
     }
 
     if (surfaced) {
