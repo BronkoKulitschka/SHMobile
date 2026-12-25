@@ -7,7 +7,7 @@
   const deg = (a) => String(Math.round(SIM.norm(a)) % 360).padStart(3, '0') + '°';
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 
-  let game = SIM.newGame(), running = false, station = 'control', rate = 1, scale = 2, W = 180, H = 180, clock = 0;
+  let game = SIM.newGame(), running = false, station = 'control', rate = 1, scale = 1, W = 360, H = 360, clock = 0;
   let messageUntil = 0;
 
   // Speichern ist nur Komfort: Ohne Speicher läuft das Spiel trotzdem.
@@ -254,15 +254,20 @@
 
   // --- Anzeige ---
   const menuView = $('menuView'), menuG = menuView.getContext('2d');
-  let menuW = 180, menuH = 320;
+  let menuW = 360, menuH = 640;
+  // Größe eines Bildpixels in CSS-Pixeln: etwa 360 Bildpixel in der Breite, aber immer eine ganze Zahl echter Bildschirmpixel
+  function pixelSize(box, minHeight) {
+    const dpr = window.devicePixelRatio || 1;
+    return Math.max(1, Math.min(Math.round((box.width * dpr) / 360), Math.floor((box.height * dpr) / minHeight))) / dpr;
+  }
   function resizeMenu() {
-    const box = $('game').getBoundingClientRect(), k = Math.max(1, Math.min(Math.round(box.width / 180), Math.floor(box.height / 160)));
+    const box = $('game').getBoundingClientRect(), k = pixelSize(box, 320);
     menuW = Math.max(1, Math.ceil(box.width / k)); menuH = Math.max(1, Math.ceil(box.height / k));
     menuView.width = menuW; menuView.height = menuH; menuView.style.width = menuW * k + 'px'; menuView.style.height = menuH * k + 'px';
   }
   function resize() {
     const box = $('stage').getBoundingClientRect();
-    scale = Math.max(1, Math.min(Math.round(box.width / 180), Math.floor(box.height / 90))) || 2;
+    scale = pixelSize(box, 180);
     W = Math.max(1, Math.ceil(box.width / scale)); H = Math.max(1, Math.ceil(box.height / scale));
     view.width = W; view.height = H; view.style.width = W * scale + 'px'; view.style.height = H * scale + 'px';
   }
