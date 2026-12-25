@@ -1,0 +1,303 @@
+// Spielbare Fahrzeuge: Schnittbilder für die Zentrale und Modelle von außen. Alles wird im Code gezeichnet.
+// Neue Typen brauchen einen Eintrag in PLANS (Schnittbild) und in MODELS (von außen).
+(function (root) {
+  const { C, BAYER, SHIPS, submarine, layer, rect, shade, line, disc, text, hash, ship } = ART;
+  const STEEL = '#a9a08a', WOOD = '#8a5a3c', SKIN = '#e8b48c', BOATS = '#e8dcc0';
+
+  // --- Räume ----------------------------------------------------------------
+  // x: linke Innenkante, y: Mitte des Raums, w: Breite innen. Der Boden liegt bei y + 11.
+  const gauge = (g, x, y, color) => { rect(g, x, y, 4, 4, C.ink); rect(g, x + 1, y, 2, 4, C.bone); rect(g, x, y + 1, 4, 2, C.bone); rect(g, x + 1, y + 1, 1, 1, color); };
+  const torpedo = (g, x, y, w) => { rect(g, x, y, w, 3, STEEL); rect(g, x, y, w, 1, C.bone); rect(g, x + w - 2, y, 3, 3, C.red); rect(g, x - 2, y - 1, 2, 5, C.hullDark); rect(g, x + 6, y, 1, 3, '#7a725f'); };
+  const barrel = (g, x, y, c) => { rect(g, x, y, 5, 6, c); rect(g, x, y, 1, 6, shade(c, 0.35)); rect(g, x + 4, y, 1, 6, shade(c, -0.35)); rect(g, x, y + 1, 5, 1, C.ink); rect(g, x, y + 4, 5, 1, C.ink); };
+  const ROOMS = {
+    engine: {
+      color: '#6b3a2c', crew: [[0.7, 10, '#2f6a6c', '#3a2a20']],
+      draw(g, x, y, w) {
+        for (let i = 0; i < 3; i++) {
+          const e = x + 1 + i * 11;
+          if (e + 9 > x + w) break;
+          rect(g, e, y + 1, 9, 10, STEEL); rect(g, e, y + 1, 9, 1, C.bone); rect(g, e + 7, y + 2, 2, 9, '#7a725f'); rect(g, e + 1, y + 4, 5, 3, '#4d473b'); rect(g, e + 2, y + 5, 1, 1, C.lamp); rect(g, e + 1, y + 9, 6, 1, '#7a725f');
+        }
+        gauge(g, x + 2, y - 5, C.red); gauge(g, x + 8, y - 5, C.red); rect(g, x + w - 4, y - 5, 3, 16, '#7a725f'); rect(g, x + w - 4, y - 5, 1, 16, STEEL);
+      },
+      live(g, x, y, w, t, on) {
+        for (let i = 0; i < 3 && 11 + i * 11 <= w; i++) for (let j = 0; j < 2; j++) {
+          const up = on ? Math.round(1.5 + 1.5 * Math.sin(t * 14 + i * 2 + j * 3)) : 0;
+          rect(g, x + 2 + i * 11 + j * 4, y - 3 + up, 3, 4 - up, C.redLight); rect(g, x + 2 + i * 11 + j * 4, y - 3 + up, 3, 1, '#e88a6c');
+        }
+        if (on) for (let i = 0; i < 2; i++) { const k = (t * 0.8 + i / 2) % 1; g.globalAlpha = 0.4 * (1 - k); disc(g, x + w - 7 - k * 3, y - 2 - k * 6, 1 + k * 1.5, C.bone); g.globalAlpha = 1; }
+      },
+    },
+    mess: {
+      color: '#7a5230', crew: [[0.52, 9, '#c9553f', '#e0b060']],
+      draw(g, x, y, w) {
+        rect(g, x + 1, y + 2, 14, 9, '#3b3226'); rect(g, x + 1, y + 2, 14, 1, STEEL); rect(g, x + 3, y, 2, 2, C.red); rect(g, x + 10, y, 2, 2, C.sea1); gauge(g, x + 2, y - 6, C.red);
+        rect(g, x + w - 7, y + 3, 6, 8, '#2f3b3c'); rect(g, x + w - 7, y + 3, 6, 1, STEEL); rect(g, x + w - 6, y, 4, 3, '#8d9a94'); rect(g, x + w - 7, y + 1, 1, 1, '#8d9a94');
+        for (let i = 0; i < 3; i++) { rect(g, x + 15 + i * 5, y - 6, 1, 2, C.ink); rect(g, x + 14 + i * 5, y - 4, 3, 2, i % 2 ? C.redLight : STEEL); }
+      },
+      live(g, x, y, w, t, on, battery) {
+        rect(g, x + 3, y + 5, 10, 3, C.ink); rect(g, x + 3, y + 5, Math.max(1, 10 * battery), 3, battery < 0.2 ? '#ff7a5c' : C.lamp);
+        rect(g, x + w - 5, y + 6, 2, 2, Math.floor(t * 5) % 3 ? '#ff9a5c' : '#ffd27a');
+        for (let i = 0; i < 2; i++) { const k = (t * 0.5 + i / 2) % 1; g.globalAlpha = 0.5 * (1 - k); rect(g, x + w - 5 + Math.sin(k * 6 + i), y - 1 - k * 7, 1, 2, C.bone); g.globalAlpha = 1; }
+      },
+    },
+    control: {
+      color: '#3d5a52', crew: [[0.42, 5, '#f3e8cf', '#f3e8cf'], [0.7, 1, '#2f6a6c', '#8c4a2a']],
+      draw(g, x, y, w) {
+        rect(g, x + 6, y - 10, 4, 14, C.hullLight); rect(g, x + 6, y - 10, 1, 14, C.bone); rect(g, x + 9, y - 10, 1, 14, C.hullDark); rect(g, x + 3, y + 2, 10, 2, C.ink); rect(g, x + 3, y + 1, 2, 1, C.lamp); rect(g, x + 11, y + 1, 2, 1, C.lamp);
+        rect(g, x + 22, y - 10, 1, 21, C.boneDark); rect(g, x + 26, y - 10, 1, 21, C.boneDark); for (let j = -8; j < 11; j += 3) rect(g, x + 22, y + j, 5, 1, C.boneDark);
+        if (w > 38) { rect(g, x + w - 9, y + 2, 9, 2, WOOD); rect(g, x + w - 8, y + 1, 7, 1, C.paper); rect(g, x + w - 8, y + 4, 1, 7, '#5b3a26'); rect(g, x + w - 2, y + 4, 1, 7, '#5b3a26'); }
+        gauge(g, x + w - 9, y - 6, C.red); gauge(g, x + w - 4, y - 6, C.sea1);
+        rect(g, x + 1, y - 5, 1, 4, C.red); rect(g, x, y - 4, 3, 1, C.red); rect(g, x, y + 5, 4, 6, '#23393a');
+      },
+      live(g, x, y, w, t) { for (let i = 0; i < 2; i++) rect(g, x + 1 + i * 2, y + 7, 1, 1, Math.floor(t * 1.5 + i) % 3 ? '#8fd0c4' : C.red); },
+    },
+    bunks: {
+      color: '#6d5a33', crew: [[0.78, 3, '#e59d3c', '#2b2320']],
+      draw(g, x, y, w) {
+        for (const j of [-3, 5]) { rect(g, x + 1, y + j + 3, 20, 1, '#3b2a1c'); rect(g, x + 1, y + j + 1, 20, 2, j < 0 ? C.redLight : C.sea1); rect(g, x + 1, y + j, 4, 2, C.bone); }
+        rect(g, x + 4, y - 5, 3, 3, SKIN); rect(g, x + 4, y - 5, 3, 1, '#8c4a2a'); rect(g, x + 7, y - 4, 11, 2, shade(C.redLight, 0.2));
+        rect(g, x + 1, y - 4, 1, 15, '#3b2a1c'); rect(g, x + 20, y - 4, 1, 15, '#3b2a1c');
+        if (w > 28) { rect(g, x + w - 6, y - 6, 5, 4, C.ink); rect(g, x + w - 5, y - 5, 3, 2, '#e59d86'); }
+      },
+      live(g, x, y, w, t) { const k = (t * 0.35) % 1; g.globalAlpha = 1 - k; const n = k < 0.5 ? 2 : 3; rect(g, x + 7 + k * 3, y - 6 - k * 3, n, 1, C.bone); rect(g, x + 7 + k * 3 + n - 2, y - 5 - k * 3, 1, 1, C.bone); rect(g, x + 7 + k * 3, y - 4 - k * 3, n, 1, C.bone); g.globalAlpha = 1; },
+    },
+    torpedo: {
+      color: '#57443a', crew: [],
+      draw(g, x, y, w) { for (const j of [-4, 2, 7]) torpedo(g, x + 3, y + j, Math.min(17, w - 6)); rect(g, x + w / 2, y - 10, 1, 5, C.boneDark); rect(g, x + w / 2 - 1, y - 6, 3, 1, C.boneDark); },
+    },
+    radio: {
+      color: '#4a4f5e', crew: [[0.55, 1, '#5d6f92', '#2b2320']],
+      draw(g, x, y, w) {
+        rect(g, x + 1, y - 5, 11, 8, '#2b3238'); rect(g, x + 1, y - 5, 11, 1, STEEL); gauge(g, x + 2, y - 3, C.red); rect(g, x + 1, y + 3, 14, 2, WOOD); rect(g, x + 2, y + 5, 1, 6, '#5b3a26'); rect(g, x + 13, y + 5, 1, 6, '#5b3a26');
+        if (w > 26) { rect(g, x + w - 9, y - 6, 8, 6, C.paper); rect(g, x + w - 7, y - 4, 2, 2, C.land); rect(g, x + w - 4, y - 3, 1, 1, C.red); rect(g, x + w - 8, y + 4, 7, 7, '#6b5236'); rect(g, x + w - 8, y + 7, 7, 1, '#3b2a1c'); }
+      },
+      live(g, x, y, w, t) { disc(g, x + 9, y - 1, 2, '#0e2930'); const a = t * 2.5; line(g, x + 9, y - 1, x + 9 + Math.cos(a) * 2, y - 1 + Math.sin(a) * 2, '#7fe0a4'); for (let i = 0; i < 3; i++) rect(g, x + 3 + i * 2, y + 1, 1, 1, Math.sin(t * 4 + i * 2) > 0 ? C.lamp : C.redDark); },
+    },
+    ammo: {
+      color: '#54504a', crew: [[0.5, 5, '#c3b795', '#5e7a74']],
+      draw(g, x, y, w) {
+        for (let i = 0; i < Math.floor((w - 4) / 4); i++) for (const j of [-5, 6]) { rect(g, x + 2 + i * 4, y + j + 1, 3, 4, '#c08a3e'); rect(g, x + 2 + i * 4, y + j, 3, 1, STEEL); rect(g, x + 2 + i * 4, y + j + 1, 1, 4, C.lamp); }
+        rect(g, x + 1, y, w - 2, 1, '#2b2320');
+      },
+    },
+    charges: {
+      color: '#4d5648', crew: [[0.75, 3, '#2f6a6c', '#f3e8cf']],
+      draw(g, x, y, w) { for (let i = 0; i < Math.floor((w * 0.62) / 6); i++) { barrel(g, x + 1 + i * 6, y + 5, '#6f8180'); if (i % 3 < 2) barrel(g, x + 3 + i * 6, y - 2, '#5d6f72'); } },
+    },
+    hold: {
+      color: '#5a4634', crew: [[0.72, 6, '#e8b23c', '#e8b23c']],
+      draw(g, x, y, w) {
+        for (let i = 0; i < Math.floor((w * 0.6) / 9); i++) for (let j = 0; j < 2; j++) {
+          const bx = x + 1 + i * 9 + j * 2, by = y + 6 - j * 6;
+          rect(g, bx, by, 8, 5, '#a08a5b'); rect(g, bx, by, 8, 1, '#c3b795'); rect(g, bx + 1, by + 2, 6, 1, '#6b5236'); for (let k = 0; k < 3; k++) rect(g, bx + 1 + k * 2, by - 1, 2, 1, k % 2 ? '#8fc0aa' : '#c3d8d0');
+        }
+      },
+    },
+  };
+
+  // Ein Matrose, 6 × 14 Pixel
+  function sailor(g, x, y, shirt, hat, left, step) {
+    x = Math.round(x); y = Math.round(y);
+    const leg = step ? 1 : 0;
+    rect(g, x + 1, y, 4, 2, hat); rect(g, left ? x : x + 1, y + 1, 5, 1, shade(hat, -0.3));
+    rect(g, x + 1, y + 2, 4, 3, SKIN); rect(g, left ? x + 1 : x + 4, y + 3, 1, 1, C.ink); rect(g, left ? x + 4 : x + 1, y + 2, 1, 3, shade(SKIN, -0.25));
+    rect(g, x, y + 5, 6, 5, shirt); rect(g, x, y + 5, 6, 1, shade(shirt, 0.3)); rect(g, left ? x + 5 : x, y + 6, 1, 4, shade(shirt, -0.3)); rect(g, left ? x : x + 5, y + 9, 1, 1, SKIN);
+    rect(g, x + 1 - leg, y + 10, 2, 4, '#22303a'); rect(g, x + 3 + leg, y + 10, 2, 4, C.ink);
+  }
+
+  function room(g, [kind, x, w, dy = 0], cx, cy) {
+    const r = ROOMS[kind], l = cx + x + 2, y = cy + dy, iw = w - 4, warm = shade(r.color, 0.22), deep = shade(r.color, -0.3);
+    rect(g, cx + x, y - 12, w, 26, C.ink); rect(g, l, y - 10, iw, 22, r.color); rect(g, cx + x + 1, y - 12, w - 2, 1, C.hullDark);
+    for (let j = 0; j < 20; j++) for (let i = 0; i < iw; i++) {
+      const lit = 1.15 - Math.hypot((i - iw / 2) / (iw * 0.55), j / 17), b = BAYER[(j % 4) * 4 + (i % 4)] / 16;
+      if (lit > 0.25 + b * 0.7) rect(g, l + i, y - 10 + j, 1, 1, warm); else if (lit < -b * 0.7) rect(g, l + i, y - 10 + j, 1, 1, deep);
+    }
+    rect(g, l, y - 9, iw, 1, '#8d8468'); rect(g, l, y - 7, iw, 1, deep); for (let i = 4; i < iw; i += 9) rect(g, l + i, y - 10, 1, 4, C.ink);
+    rect(g, l + iw / 2 - 2, y - 10, 4, 1, C.ink); rect(g, l + iw / 2 - 2, y - 9, 4, 2, C.lamp); rect(g, l + iw / 2 - 1, y - 9, 2, 1, '#fff0bf');
+    rect(g, l, y + 11, iw, 1, '#5b4c3e'); for (let i = 0; i < iw; i += 3) rect(g, l + i, y + 12, 1, 1, '#2b2320');
+    r.draw(g, l, y, iw);
+  }
+
+  // --- Baupläne -------------------------------------------------------------
+  // cx, cy: Rumpfmitte im Bild. water: Wasserlinie aufgetaucht. draft: tiefster Punkt unter der Wasserlinie.
+  // U-Boote: r Rumpfhöhe halb, stern/nose Länge zu Heck und Bug, tower [x, Breite, Höhe], guns [x …]
+  // Schiffe: deck und keel als Höhe zur Mitte, stern/nose wie oben
+  const PLANS = {
+    small: { w: 206, h: 84, cx: 106, cy: 56, water: 48, r: 22, stern: 88, nose: 92, tower: [-20, 36, 17], label: 'K3', rooms: [['engine', -66, 40], ['control', -24, 42], ['torpedo', 20, 27]] },
+    standard: { w: 264, h: 92, cx: 136, cy: 62, water: 54, r: 24, stern: 116, nose: 120, tower: [-28, 54, 20], label: 'U7', rooms: [['engine', -92, 40], ['mess', -50, 38], ['control', -10, 48], ['bunks', 40, 34], ['torpedo', 76, 26]] },
+    cruiser: { w: 268, h: 120, cx: 138, cy: 76, water: 60, r: 36, stern: 120, nose: 124, tower: [-36, 68, 25], label: 'U20', guns: [-70, 58], rooms: [
+      ['mess', -84, 38, -13], ['radio', -44, 34, -13], ['control', -8, 48, -13], ['bunks', 42, 36, -13], ['engine', -92, 44, 13], ['charges', -46, 36, 13], ['ammo', -8, 34, 13], ['bunks', 28, 30, 13], ['torpedo', 60, 30, 13]] },
+    speedboat: { surface: true, w: 220, h: 78, cx: 108, cy: 48, water: 54, deck: -16, keel: 20, stern: 98, nose: 108, label: 'S5', rooms: [['engine', -84, 40, 0], ['engine', -42, 30, 0], ['radio', -10, 32, 0], ['bunks', 24, 34, 0]] },
+    corvette: { surface: true, w: 266, h: 112, cx: 134, cy: 80, water: 84, deck: -18, keel: 22, stern: 122, nose: 130, label: 'W12', rooms: [['charges', -106, 38, 0], ['engine', -66, 44, 0], ['mess', -20, 38, 0], ['radio', 20, 34, 0], ['ammo', 56, 28, 0]] },
+    trawler: { surface: true, w: 206, h: 112, cx: 102, cy: 78, water: 82, deck: -18, keel: 24, stern: 88, nose: 98, label: 'F31', rooms: [['engine', -72, 40, 0], ['bunks', -30, 34, 0], ['hold', 6, 50, 0]] },
+  };
+  for (const p of Object.values(PLANS)) p.draft = p.surface ? p.cy + p.keel - p.water : p.cy + p.r - 2 - p.water;
+  const planOf = (type) => PLANS[type] || PLANS.standard;
+
+  function submarineHull(g, p, color) {
+    const { cx: CX, cy: CY, r: R } = p, z = R / 24, shadow = shade(C.hull, -0.25), [tx, tw, th] = p.tower, top = CY - R + 7 - th;
+    const row = (y) => { const v = Math.max(0, 1 - Math.pow(Math.abs(y) / R, 2.4)); return [p.stern * Math.pow(v, 0.6), p.nose * Math.pow(v, 0.35)]; };
+    const deck = CY - R + 3, band = color || C.red;
+    line(g, CX + tx + 2, top + 4, CX - p.stern + 2, deck + 9, C.hullDark); line(g, CX + tx + tw - 2, top + 4, CX + p.nose - 12, deck + 5, C.hullDark);
+    // Turm
+    for (let i = 0; i < th; i++) {
+      const cut = i < 3 ? 3 - i : 0, left = CX + tx + cut, wide = tw - cut * 2 + Math.round(i * 0.3);
+      rect(g, left, top + i, wide, 1, i ? C.hull : C.hullLight); rect(g, left, top + i, 2, 1, C.hullLight); rect(g, left + wide - 9, top + i, 9, 1, shadow);
+      for (let x = 0; x < 6; x++) if (BAYER[(i % 4) * 4 + x % 4] / 16 < x / 6) rect(g, left + wide - 15 + x, top + i, 1, 1, shadow);
+    }
+    rect(g, CX + tx, top + 9, tw + 3, 4, band); rect(g, CX + tx, top + 12, tw + 3, 1, shade(band, -0.3)); rect(g, CX + tx + tw - 6, top + 9, 9, 4, shade(band, -0.25));
+    text(g, p.label, CX + tx + Math.round(tw * 0.3), top + 2, C.bone); for (let x = 2; x < tw; x += 5) rect(g, CX + tx + x, top + 15, 1, 1, C.hullDark);
+    for (let i = 0; i < Math.min(3, Math.floor(tw / 16)); i++) { const x = CX + tx + tw - 22 + i * 8 - (tw < 40 ? -6 : 0); rect(g, x, top + 3, 5, 4, C.ink); rect(g, x + 1, top + 4, 3, 2, C.lamp); rect(g, x + 1, top + 4, 1, 1, '#fff0bf'); }
+    for (const [x, w] of [[3, 8], [tw - 24, 13]]) { rect(g, CX + tx + x, top - 6, w, 1, C.bone); rect(g, CX + tx + x, top - 3, w, 1, C.boneDark); for (const e of [0, w - 1]) rect(g, CX + tx + x + e, top - 6, 1, 6, C.boneDark); }
+    rect(g, CX + tx + tw - 2, top - 8, 1, th + 4, C.bone); rect(g, CX + tx + tw - 4, top - 8, 5, 1, C.boneDark);
+    // Ruder und Schraubenwelle
+    const sx = CX - p.stern - 8, steer = Math.round(7 * z);
+    for (const y of [CY - 15, CY + 14 - steer + 0]) { rect(g, sx, y, 24, 8, C.redDark); rect(g, sx, y, 24, 1, C.red); rect(g, sx, y + 7, 24, 1, shade(C.redDark, -0.3)); rect(g, sx + 7, y, 1, 8, shade(C.redDark, -0.3)); }
+    rect(g, sx + 2, CY - 2, 8, 4, C.boneDark); rect(g, sx + 2, CY - 2, 8, 1, C.bone);
+    // Rumpf mit Plattenstößen, Nieten und Wasserpass
+    for (let y = -R + 3; y <= R - 2; y++) {
+      const [half, nose] = row(y), left = Math.round(CX - half), wide = Math.round(half + nose), v = y / z;
+      rect(g, left, CY + y, wide, 1, v < -17 ? C.hullLight : v < 4 ? C.hull : v < 8 ? C.bone : v < 18 ? C.red : C.redDark);
+      for (let x = 0; x < wide; x++) {
+        const b = BAYER[((y + 40) % 4) * 4 + (x % 4)] / 16;
+        if (v >= -17 && v < -11 && b > (v + 17) / 6) rect(g, left + x, CY + y, 1, 1, C.hullLight);
+        else if (v >= -2 && v < 4 && b < (v + 2) / 8) rect(g, left + x, CY + y, 1, 1, shadow);
+        else if (v >= 13 && v < 18 && b < (v - 12) / 6) rect(g, left + x, CY + y, 1, 1, C.redDark);
+        else if (v >= 8 && v < 9 && b > 0.5) rect(g, left + x, CY + y, 1, 1, C.redLight);
+      }
+      for (const x of [-p.stern + 12, p.nose - 14]) if (x > -half && x < nose - 2 && v > -16 && v < 18) rect(g, CX + x, CY + y, 1, 1, v < 4 ? C.hullDark : C.redDark);
+    }
+    const flat = Math.round(row(-R + 3)[0]) - 2;
+    for (let x = -flat; x < p.nose * 0.75; x += 2) rect(g, CX + x, deck, 1, 1, C.hullDark); // Deckplanken
+    for (let x = -Math.round(p.stern * 0.67); x <= p.nose * 0.65; x += 7) rect(g, CX + x, deck + 5, 3, 1, C.hullDark); // Flutschlitze
+    for (let x = -Math.round(p.stern * 0.75); x <= p.nose * 0.75; x += 6) rect(g, CX + x, CY + Math.round(16 * z), 1, 1, C.redLight);
+    for (const y of [-6, 0]) rect(g, CX + p.nose - 11, CY + y, 7, 2, C.hullDark);
+    rect(g, CX + p.nose - 15, CY - 13, 2, 3, C.ink); rect(g, CX + p.nose - 17, CY - 11, 6, 1, C.ink);
+    for (const x of p.guns || []) { let y = -R + 3; while (x < 0 ? -x + 9 > row(y)[0] : x + 9 > row(y)[1]) y++; deckGun(g, CX + x, CY + y + 1, x > 0 ? 1 : -1); }
+  }
+  function deckGun(g, x, deck, dir) {
+    rect(g, x - 3, deck - 3, 7, 3, C.hullDark); rect(g, x - 4, deck - 8, 9, 6, C.hull); rect(g, x - 4, deck - 8, 9, 1, C.hullLight); rect(g, x + (dir > 0 ? 3 : -4), deck - 8, 2, 6, shade(C.hull, -0.25));
+    rect(g, dir > 0 ? x + 5 : x - 18, deck - 7, 14, 2, C.hullDark); rect(g, dir > 0 ? x + 5 : x - 18, deck - 7, 14, 1, C.hullLight);
+  }
+
+  // Rumpf eines Schiffs: Deck steigt zum Bug an, scharfer Steven, Kiel hinten mit Ruder und Schraube
+  function shipHull(g, p, type, color) {
+    const { cx: CX, cy: CY } = p, side = { speedboat: '#7f918f', corvette: '#8a9b98', trawler: '#2f6a6c' }[type], light = shade(side, 0.3), dark = shade(side, -0.25), high = p.keel - p.deck, band = color || C.red;
+    const sheer = (x) => (x > 0 ? Math.round(Math.pow(x / p.nose, 2) * (type === 'speedboat' ? 5 : 9)) : x < -p.stern * 0.6 ? 2 : 0);
+    for (let x = -p.stern; x <= p.nose; x++) {
+      const bow = Math.max(0, (x - p.nose * 0.55) / (p.nose * 0.45)), aft = Math.max(0, (-x - p.stern * 0.8) / (p.stern * 0.2));
+      const top = p.deck - sheer(x), bottom = Math.round(p.keel - high * 0.95 * Math.pow(bow, type === 'speedboat' ? 1.5 : 2.6) - high * 0.42 * Math.pow(aft, 1.5));
+      for (let y = top; y < Math.max(bottom, top + 2); y++) {
+        const wl = p.water - CY, b = BAYER[((y + 64) % 4) * 4 + ((x + 400) % 4)] / 16;
+        const c = y === top ? '#d9cba6' : y < top + 3 ? light : y >= wl + 3 ? (y > p.keel - 5 && b < 0.6 ? shade(C.redDark, -0.2) : C.redDark) : y >= wl ? C.bone : y > wl - 7 && b < 0.45 ? dark : b > 0.9 && y < top + 8 ? light : side;
+        rect(g, CX + x, CY + y, 1, 1, c);
+      }
+      if (x % 22 === 0 && Math.abs(x) < p.stern - 8) rect(g, CX + x, CY + top + 3, 1, Math.max(1, p.water - CY - top - 4), dark);
+    }
+    for (let x = -Math.round(p.stern * 0.9); x < p.nose * 0.5; x += 5) rect(g, CX + x, CY + p.water - CY + 6, 1, 1, C.redLight);
+    text(g, p.label, CX + p.nose - 26, CY + p.deck + 3, C.bone); rect(g, CX + p.nose - 14, CY + p.deck + 3, 2, 5, C.ink); rect(g, CX + p.nose - 16, CY + p.deck + 6, 6, 1, C.ink);
+    const sy = CY + p.keel - 9, sx = CX - p.stern; // Ruder
+    rect(g, sx + 1, sy - 5, 5, 13, '#5f1f19'); rect(g, sx + 1, sy - 5, 1, 13, C.red); rect(g, sx + 12, sy, 8, 2, C.boneDark);
+    const d = CY + p.deck, posts = (from, to) => { rect(g, CX + from, d - 8, to - from, 1, C.bone); rect(g, CX + from, d - 4, to - from, 1, C.boneDark); for (let x = from; x <= to; x += 8) rect(g, CX + x, d - 8, 1, 8, C.boneDark); };
+    const house = (x, y, w, h, c) => { rect(g, CX + x, d - y - h, w, h, c); rect(g, CX + x, d - y - h, w, 1, shade(c, 0.4)); rect(g, CX + x + w - 4, d - y - h + 1, 4, h - 1, shade(c, -0.22)); rect(g, CX + x, d - y - 1, w, 1, shade(c, -0.3)); rect(g, CX + x, d - y - h, 1, h, shade(c, 0.3)); };
+    const pane = (x, y, w, h) => { rect(g, CX + x, d - y, w, h, C.ink); rect(g, CX + x + 1, d - y + 1, w - 2, h - 2, C.lamp); rect(g, CX + x + 1, d - y + 1, 1, h - 2, '#fff0bf'); };
+    if (type === 'corvette') {
+      posts(-118, -60); posts(74, 106);
+      for (let i = 0; i < 5; i++) barrel(g, CX - 114 + i * 7, d - 7, '#6f8180'); rect(g, CX - 116, d - 1, 38, 1, C.ink); // Ablaufbahn
+      house(-50, 0, 88, 13, '#b6c4ba'); house(2, 13, 34, 12, '#c9d3c8'); house(8, 25, 22, 9, C.bone); rect(g, CX + 5, d - 35, 29, 2, '#39484b');
+      for (let i = 0; i < 6; i++) pane(-46 + i * 9, 10, 5, 6); for (let i = 0; i < 3; i++) pane(7 + i * 9, 22, 6, 5); for (let i = 0; i < 3; i++) pane(10 + i * 7, 32, 5, 4);
+      for (let y = 0; y < 22; y++) { rect(g, CX - 26, d - 35 + y, 14, 1, y < 4 ? C.ink : y < 9 ? band : '#8a9b98'); rect(g, CX - 26, d - 35 + y, 3, 1, y < 4 ? '#39484b' : y < 9 ? shade(band, 0.35) : '#b6c4ba'); rect(g, CX - 16, d - 35 + y, 4, 1, y < 4 ? C.ink : y < 9 ? shade(band, -0.3) : '#6f8180'); }
+      rect(g, CX + 18, d - 60, 2, 25, '#39484b'); rect(g, CX + 10, d - 52, 18, 1, '#39484b'); line(g, CX + 19, d - 58, CX + 104, d - 12, '#5e7a74'); line(g, CX + 18, d - 58, CX - 96, d - 9, '#5e7a74');
+      deckGun(g, CX + 58, d - 3, 1); rect(g, CX + 50, d - 3, 18, 3, '#6f8180'); rect(g, CX - 50, d - 18, 16, 4, BOATS); rect(g, CX - 49, d - 16, 14, 1, C.redLight); rect(g, CX - 48, d - 20, 1, 6, '#39484b'); rect(g, CX - 37, d - 20, 1, 6, '#39484b');
+    } else if (type === 'speedboat') {
+      posts(-92, -52); house(-30, 0, 52, 9, '#b6c4ba'); house(-20, 9, 32, 11, band); house(-16, 20, 20, 2, '#39484b');
+      for (let i = 0; i < 4; i++) pane(-17 + i * 7, 18, 5, 5); for (let i = 0; i < 4; i++) { rect(g, CX - 26 + i * 12, d - 6, 3, 3, C.ink); rect(g, CX - 25 + i * 12, d - 5, 1, 1, C.lamp); }
+      for (const x of [-50, 30]) { rect(g, CX + x, d - 6, 34, 5, '#5e7a74'); rect(g, CX + x, d - 6, 34, 1, C.hullLight); rect(g, CX + x + 32, d - 6, 3, 5, C.red); for (const o of [6, 22]) rect(g, CX + x + o, d - 6, 1, 6, C.ink); }
+      rect(g, CX - 10, d - 40, 1, 19, '#39484b'); rect(g, CX - 14, d - 34, 9, 1, '#39484b'); rect(g, CX - 11, d - 42, 3, 2, C.lamp);
+      rect(g, CX - 74, d - 6, 8, 6, C.hull); rect(g, CX - 88, d - 7, 16, 1, C.ink); rect(g, CX - 88, d - 5, 16, 1, C.ink);
+    } else {
+      posts(-84, -66); posts(20, 82); house(-62, 0, 44, 13, '#d9cba6'); house(-52, 13, 30, 15, C.bone); rect(g, CX - 55, d - 31, 37, 3, band);
+      for (let i = 0; i < 3; i++) pane(-49 + i * 9, 25, 7, 7); for (let i = 0; i < 4; i++) pane(-58 + i * 9, 10, 5, 5);
+      for (let y = 0; y < 18; y++) { rect(g, CX - 72, d - 24 + y, 9, 1, y < 4 ? C.ink : y < 8 ? C.bone : band); rect(g, CX - 72, d - 24 + y, 2, 1, y < 4 ? '#39484b' : shade(band, 0.35)); } rect(g, CX - 74, d - 6, 13, 6, '#8a9b98');
+      rect(g, CX + 30, d - 58, 3, 58, '#6b5236'); rect(g, CX + 30, d - 58, 1, 58, '#a08a5b'); line(g, CX + 32, d - 14, CX - 2, d - 44, '#6b5236', 0, 2); line(g, CX + 31, d - 56, CX - 2, d - 44, '#4b4b4f'); line(g, CX + 32, d - 57, CX + 88, d - 12, '#4b4b4f');
+      for (let i = 0; i < 26; i++) for (let j = 0; j < 14 - Math.abs(i - 13) * 0.5; j++) if ((i + j) % 4 === 0 || (i - j + 40) % 4 === 0) rect(g, CX - 12 + i, d - 1 - j, 1, 1, '#c08a3e'); // Netz
+      for (let i = 0; i < 4; i++) disc(g, CX - 9 + i * 7, d - 2, 2, i % 2 ? C.redLight : C.lamp);
+      rect(g, CX + 44, d - 6, 16, 6, '#a08a5b'); rect(g, CX + 44, d - 6, 16, 1, '#c3b795'); deckGun(g, CX + 70, d - 4, 1);
+    }
+  }
+
+  const layers = new Map();
+  function drawn(type, color) {
+    const p = planOf(type), id = p.label + (color || '');
+    if (!layers.has(id)) {
+      const c = layer(p.w, p.h), g = c.getContext('2d');
+      p.surface ? shipHull(g, p, type, color) : submarineHull(g, p, color);
+      for (const r of p.rooms) room(g, r, p.cx, p.cy);
+      layers.set(id, c);
+    }
+    return layers.get(id);
+  }
+
+  // Schnittbild des eigenen Fahrzeugs. mast: wie weit das Periskop ausgefahren ist. alarm: 0 bis 1
+  function boat(g, ox, oy, time, spinning, mast, battery, type, color, alarm = 0) {
+    ox = Math.round(ox); oy = Math.round(oy);
+    const p = planOf(type), cx = ox + p.cx, cy = oy + p.cy;
+    if (!p.surface && mast) {
+      const x = cx + p.tower[0] + Math.round(p.tower[1] * 0.28), top = cy - p.r + 9 - p.tower[2] - mast;
+      rect(g, x, top, 4, 12 + mast, C.hullDark); rect(g, x, top, 1, 12 + mast, C.hullLight);
+      rect(g, x - 1, top - 3, 9, 5, C.hullLight); rect(g, x - 1, top + 1, 9, 1, C.hullDark); rect(g, x + 7, top - 2, 2, 3, '#8fd0c4');
+    }
+    if (p.surface && type !== 'speedboat') { // Schornsteinrauch
+      const [fx, fy] = type === 'corvette' ? [-19, 36] : [-68, 25];
+      for (let i = 0; i < 9; i++) { const k = (time * (spinning ? 0.3 : 0.15) + i / 9) % 1; g.globalAlpha = 0.45 * (1 - k); disc(g, cx + fx - k * 40, cy + p.deck - fy - k * 26 + Math.sin(i + k * 5) * 2, 2 + k * 5, '#5a566a'); }
+      g.globalAlpha = 1;
+    }
+    g.drawImage(drawn(type, color), ox, oy);
+    p.rooms.forEach(([kind, x, w, dy = 0], n) => {
+      const r = ROOMS[kind], l = cx + x + 2, y = cy + dy, iw = w - 4;
+      if (r.live) r.live(g, l, y, iw, time + n * 1.7, spinning, battery);
+      r.crew.forEach(([at, walk, shirt, hat], i) => {
+        const a = time * 0.5 + n * 2 + i * 3, going = walk > 3 && Math.abs(Math.cos(a)) > 0.3, reach = Math.min(walk, iw * 0.3) / 2;
+        sailor(g, Math.max(l, Math.min(l + iw - 6, l + at * iw - 3 + Math.sin(a) * reach)), y - 3, shirt, hat, Math.cos(a) < 0, going && Math.floor(time * 4) % 2);
+      });
+      if (alarm >= 0.4) { // Alarmlicht
+        const on = Math.floor(time * 3) % 2; rect(g, l + iw / 2 - 2, y - 9, 4, 2, on ? '#ff7a5c' : C.redDark);
+        if (on) { g.globalAlpha = 0.16; rect(g, l, y - 10, iw, 22, '#ff5a3c'); g.globalAlpha = 1; }
+      }
+    });
+    if (p.surface) { // Wache an Deck
+      const at = type === 'corvette' ? -70 : type === 'speedboat' ? -62 : 8, a = time * 0.4;
+      sailor(g, cx + at + Math.sin(a) * 4, cy + p.deck - 14, '#e8b23c', '#f3e8cf', Math.cos(a) < 0, Math.floor(time * 4) % 2);
+      const fx = cx - p.stern + 3, fy = cy + p.deck - 15; rect(g, fx, fy, 1, 15, '#6b5236'); for (let i = 0; i < 9; i++) rect(g, fx - 1 - i, fy + Math.sin(i * 0.8 - time * 5), 1, 5, i > 2 && i < 6 ? C.bone : color || C.redLight);
+    }
+    const phase = spinning ? [1, 0.57, 0.14, 0.57][Math.floor(time * 12) % 4] : 1, size = Math.round((p.surface ? 8 : p.r * 0.58) * phase), px = p.surface ? cx - p.stern + 8 : cx - p.stern - 10, py = p.surface ? cy + p.keel - 8 : cy;
+    rect(g, px, py - size, 4, size * 2, C.lamp); rect(g, px, py - size, 1, size * 2, '#fff0bf'); rect(g, px + 3, py - size, 1, size * 2, '#c08a3e'); rect(g, px - 1, py - 3, 6, 6, C.boneDark); rect(g, px - 1, py - 3, 6, 1, C.bone);
+  }
+
+  // --- Von außen ------------------------------------------------------------
+  const MODELS = {
+    standard: { length: 80, model: submarine },
+    small: { length: 55, model: (c) => ({ side: '#5e7a74', trim: '#b6c8b6', deck: 3.4, funnel: [], sub: true, rig: [[0.06, 9, 0.46, 3.5]], parts: [
+      [0.02, 0.22, 3.4, 1.4, '#8ea79b'], [0.02, 0.18, 3.4, 5.6, c, 't'], [0.02, 0.18, 5.4, 1.2, '#f3e8cf', 't'], [0.01, 0.12, 9, 1.4, '#c3cfc6', 'r'], [0.05, 0.022, 9, 5, '#39484b'], [0.06, 0.036, 13.4, 0.8, '#39484b'], [-0.42, 0.05, 3.4, 1.8, '#39484b']] }) },
+    cruiser: { length: 105, model: (c) => ({ side: '#56706c', trim: '#b6c8b6', deck: 5, funnel: [], sub: true, rig: [[0.07, 14, 0.47, 5], [-0.05, 14, -0.47, 5]], parts: [
+      [0.01, 0.3, 5, 2, '#8ea79b'], [0.01, 0.22, 5, 6, c, 't'], [0.03, 0.14, 11, 3.4, shade(c, 0.12), 't'], [0.01, 0.22, 7.2, 1.6, '#f3e8cf', 't'], [-0.05, 0.1, 11, 1.5, '#c3cfc6', 'r'], [0.03, 0.12, 14.4, 1.4, '#c3cfc6', 'r'],
+      [0.05, 0.014, 14, 6, '#39484b'], [0.055, 0.024, 19.4, 0.9, '#39484b'], [0.02, 0.012, 14, 4, '#5e7a74'], [0.23, 0.05, 5, 3, '#6f8180', 'g'], [-0.24, 0.05, 5, 3, '#6f8180', 'g'], [-0.43, 0.04, 5, 2.2, '#39484b']] }) },
+    speedboat: { length: 45, model: (c) => ({ side: '#6f8180', trim: '#dfe6da', deck: 2.8, funnel: [], fast: true, rig: [[0, 11, 0.42, 4]], parts: [
+      [0.0, 0.36, 2.8, 1.6, '#b6c4ba', 'h'], [0.02, 0.24, 4.4, 2.6, c, 'h'], [0.02, 0.28, 7, 0.5, '#39484b'], [0, 0.02, 7.5, 5, '#39484b'], [0, 0.08, 10.4, 0.4, '#39484b'], [0, 0.03, 12.4, 0.8, C.lamp],
+      [0.27, 0.22, 2.8, 1, '#4d6863'], [-0.2, 0.22, 2.8, 1, '#4d6863'], [0.385, 0.03, 2.8, 1, C.red], [-0.38, 0.08, 2.8, 1.6, '#8a9b98', 'g'], [-0.38, 0.16, 2.8, 1.4, '#c3cfc6', 'r']] }) },
+    corvette: { length: 85, model: (c) => ({ ...SHIPS.escort, parts: SHIPS.escort.parts.map((q) => (q[0] === -0.1 && q[2] === 12 ? [-0.1, 0.085, 10.5, 3.2, c, 'f'] : q)).concat([[0.14, 0.12, 15.2, 0.9, c], [-0.44, 0.09, 5, 2, '#4d5a5c', 'k']]) }) },
+    trawler: { length: 60, model: (c) => ({ side: '#2f6a6c', trim: c, deck: 4, funnel: [-0.32], rust: true, rig: [[0.18, 17, 0.47, 6], [0.18, 17, -0.02, 13], [0.18, 6, -0.02, 13], [0.18, 17, -0.2, 11]], parts: [
+      [-0.2, 0.26, 4, 3.2, '#d9cba6', 'h'], [-0.17, 0.18, 7.2, 3.4, '#f3e8cf', 'h'], [-0.17, 0.22, 10.6, 0.8, c], [-0.32, 0.06, 4, 6.5, c, 'f'], [-0.32, 0.06, 9.4, 1.4, '#2a2f30', 'f'], [0.18, 0.022, 4, 13.5, '#6b5236'],
+      [0.05, 0.16, 4, 1.8, '#c08a3e', 'k'], [0.27, 0.1, 4, 1.4, '#a08a5b', 'k'], [0.37, 0.07, 5, 2, '#8a9b98', 'g'], [-0.42, 0.12, 4, 1.4, '#c3cfc6', 'r'], [-0.17, 0.012, 11.4, 4, '#4b4b4f']] }) },
+  };
+  const modelOf = (type) => MODELS[type] || MODELS.standard;
+  const craft = (type, color) => modelOf(type).model(color);
+  // Seitenansicht für Auswahllisten. x: Mitte, y: Wasserlinie, w: Breite in Pixeln
+  function icon(g, type, color, x, y, w, time = 0) {
+    const id = `icon/${type}/${color}`, length = modelOf(type).length;
+    SHIPS[id] ||= craft(type, color);
+    ship(g, id, length, x, y, w / length, 90, time);
+  }
+  Object.assign(ART, { PLANS, BOAT: PLANS.standard, planOf, boat, craft, icon, sailor, modelLength: (type) => modelOf(type).length });
+})(globalThis);

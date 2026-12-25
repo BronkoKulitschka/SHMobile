@@ -30,7 +30,7 @@
 
   // --- Zentrale -------------------------------------------------------------
   function control(g, W, H, s, t) {
-    const water = Math.round(H * 0.36), b = s.boat, sunX = Math.round(W * 0.78);
+    const water = Math.round(H * 0.36), b = s.boat, plan = ART.planOf(b.type), sunX = Math.round(W * 0.78);
     g.drawImage(cached('control', W, H, (k) => {
       gradient(k, 0, water, C.sky);
       for (const [x, y, w, seed] of [[0.2, 0.5, 90, 1], [0.62, 0.36, 120, 2], [0.42, 0.7, 54, 3], [0.92, 0.62, 70, 4]]) cloud(k, W * x, water * y, w, seed);
@@ -46,7 +46,7 @@
     const drift = s.time * Math.abs(b.speed) * 1.4;
     const bed = SIM.clamp(SIM.depthAt(b.x, b.y), 4, 90);
     const deepest = H - water - 44, toY = (d) => water + (Math.min(d, 60) / 60) * deepest;
-    const floorY = bed < 60 ? toY(bed) + 48 : H + 60;
+    const floorY = bed < 60 ? toY(bed) + Math.max(48, plan.draft + 18) : H + 60;
     if (floorY - 20 < H) {
       const from = Math.floor(drift);
       const ground = (x) => floorY + 10 * Math.sin(x / 34) + 6 * Math.sin(x / 14) + 1.5 * Math.sin(x / 3.7);
@@ -74,18 +74,18 @@
     }
     glitter(g, sunX, water + 5, water + 40, t, C.sun, 26);
     const top = b.depth < 4, bob = Math.sin(t * 1.3) * (top ? 3 : 1.2);
-    const x0 = Math.round((W - ART.BOAT.w) / 2), y0 = Math.round(toY(b.depth) - ART.BOAT.water + bob);
+    const x0 = Math.round((W - plan.w) / 2), y0 = Math.round(toY(b.depth) - plan.water + bob);
     const moving = Math.abs(b.speed) > 0.2;
-    ART.boat(g, x0, y0, t, moving, b.depth <= 13 ? 22 : 0, b.battery);
+    ART.boat(g, x0, y0, t, moving, b.depth <= 13 ? 22 : 0, b.battery, b.type, b.color, s.suspicion || 0);
     if (!top && moving) for (let i = 0; i < 18; i++) {
-      const k = (t * 0.6 + i / 18) % 1, r = 1 + (i % 3) * 0.7, x = x0 + 8 - k * 56, y = y0 + 62 - k * 18 + Math.sin(i * 5) * 9;
+      const k = (t * 0.6 + i / 18) % 1, r = 1 + (i % 3) * 0.7, x = x0 + 8 - k * 56, y = y0 + plan.cy - k * 18 + Math.sin(i * 5) * 9;
       g.globalAlpha = 1 - k; disc(g, x, y, r, '#8fc0b2'); rect(g, x, y - r / 2, 1, 1, C.bone);
     }
     g.globalAlpha = 1;
     for (let x = 0; x < W; x++) {
       const y = water + Math.round(Math.sin((x + drift + t * 12) / 22) * 2.6 + Math.sin(x / 10 - t) * 1.2 + Math.sin(x / 4 + t * 2) * 0.4);
       rect(g, x, y, 1, 1, C.bone); rect(g, x, y + 1, 1, 1, C.foam); rect(g, x, y + 2, 1, 2, C.sea0); if (x % 2) rect(g, x, y + 4, 1, 1, C.sea0);
-      if (top && moving && x > x0 + 8 && x < x0 + 262) {
+      if (top && moving && x > x0 + 8 && x < x0 + plan.w - 2) {
         const n = (x + Math.floor(t * 18)) % 14;
         if (n < 7) rect(g, x, y - 1, 1, 1, C.foam); if (n < 3) rect(g, x, y - 2, 1, 1, C.bone);
       }
@@ -508,7 +508,7 @@
     // Vorhaltemarke für erfasste Schiffe
     if (SIM.canShoot(s)) for (const x of s.ships) {
       if (x.sunkAt !== undefined || !(s.recorded[x.id] >= 1) || SIM.dist(x, b) > range) continue;
-      const lead = SIM.leadBearing(b, x);
+      const lead = SIM.aimBearing ? SIM.aimBearing(s, x) : SIM.leadBearing(b, x);
       if (lead === null || !inFront(lead)) continue;
       const mx = Math.round(toX(lead));
       rect(g, mx - 14, horizon - 57, 29, 1, C.ink);
