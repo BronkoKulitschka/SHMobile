@@ -329,7 +329,7 @@
     known = now; toHost({ t: 'order', n: ++orders, ...JSON.parse(now) });
   }
   function news(list) {
-    for (const e of list) if (e.key in I18N.TEXTS.de) { SOUND.news(e.key); ui.say(T(e.key, { ship: e.ship ? I18N.pickText(SIM.defs[e.ship].name) : '' })); }
+    for (const e of list) if (e.key in I18N.TEXTS.de) { SOUND.news(e.key, e.ship); ui.say(T(e.key, { ship: e.ship ? I18N.pickText(SIM.defs[e.ship].name) : '' })); }
   }
   // Wird in jedem Bild aufgerufen. bearing: Blickrichtung oder null
   function tick(seconds, bearing) {

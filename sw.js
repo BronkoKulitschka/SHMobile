@@ -1,9 +1,9 @@
 // Offline-Betrieb: Eine Fassung wird immer als Ganzes gespeichert und als Ganzes ausgeliefert.
 // So treffen nie Dateien aus zwei Versionen aufeinander. Eine neue Fassung gilt ab dem nächsten Start.
 const PREFIX = 'nebelsund-';
-const VERSION = '80e3238c19'; // setzt tools/stamp.js
+const VERSION = '0379843caf'; // setzt tools/stamp.js
 const CACHE = PREFIX + VERSION;
-const APP = ['style.css', 'arcade.css', 'i18n.js', 'world.js', 'drills.js', 'sim.js', 'art.js', 'fleet.js', 'views.js', 'sound.js', 'net.js', 'meet.js', 'arena.js', 'arcade.js', 'main.js'].map((f) => `app/${f}?v=${VERSION}`);
+const APP = ['style.css', 'arcade.css', 'i18n.js', 'world.js', 'drills.js', 'sim.js', 'art.js', 'views.js', 'soundscape.js', 'sound.js', 'net.js', 'meet.js', 'arena.js', 'arcade.js', 'main.js'].map((f) => `app/${f}?v=${VERSION}`);
 const VENDOR = ['jsqr.js', 'qrcode.js'].map((f) => `vendor/${f}?v=${VERSION}`);
 const FILES = [...APP, ...VENDOR, 'manifest.webmanifest', 'fonts/vt323.woff2', 'fonts/pixelify-sans.woff2', 'icons/icon-192.png', 'icons/icon-512.png'];
 

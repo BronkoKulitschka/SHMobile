@@ -343,7 +343,7 @@
       const hadWaypoint = !!game.waypoint;
       for (const ev of SIM.step(game, dt, looking ? { bearing: VIEWS.scope.bearing } : null)) {
         if (ev.type === 'end') { finish(); break; }
-        SOUND.news(ev.key);
+        SOUND.news(ev.key, ev.ship);
         say(T(ev.key, { ship: ev.ship && I18N.pickText(SIM.defs[ev.ship].name) }));
         if (rate > 1) { rate = 1; left = 0; }
       }
@@ -362,7 +362,7 @@
   let last = 0;
   function frame(now) {
     const real = Math.min(0.1, (now - last) / 1000 || 0); last = now;
-    advance(real); SOUND.follow(running || game.arcade ? game : null); refresh(); draw();
+    advance(real); SOUND.follow(running || game.arcade ? game : null, { station, bearing: VIEWS.scope.bearing, menu: !$('menu').hidden }); refresh(); draw();
     requestAnimationFrame(frame);
   }
 

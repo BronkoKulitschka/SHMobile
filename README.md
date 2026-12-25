@@ -44,6 +44,8 @@ Auf iPhone und iPad zeigt derselbe Knopf eine Anleitung, weil iOS Webseiten kein
 | `app/arena.js` | Regeln der Arcade-Runde |
 | `app/arcade.js`, `app/arcade.css` | Arcade: QR-Codes, Lobby, Abgleich der Runde |
 | `vendor/` | Fremde Bibliotheken: QR-Codes lesen und zeichnen |
+| `app/soundscape.js` | Was wann zu hören ist, abgeleitet aus dem Spielzustand |
+| `app/sound.js` | Klangerzeugung im Browser, ohne Tondateien |
 | `app/main.js` | Eingabe, Anzeige, Spielstand, Spielschleife |
 | `sw.js`, `manifest.webmanifest` | Installation und Offline-Betrieb |
 | `tools/stamp.js` | Vergibt die Versionskennung |
