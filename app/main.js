@@ -131,7 +131,7 @@
     const box = view.getBoundingClientRect();
     const p = VIEWS.unproject((e.clientX - box.left) / scale, (e.clientY - box.top) / scale, W, H);
     if (planeAim) { planeAim = false; ARCADE.plane(p); return refresh(); }
-    if (game.zone) Object.assign(p, ARENA.inZone(p, 60));
+    if (game.zone) Object.assign(p, ARENA.inZone(p, game.zone, 60));
     p.x = SIM.clamp(p.x, 60, WORLD.size - 60); p.y = SIM.clamp(p.y, 60, WORLD.size - 60);
     if (SIM.depthAt(p.x, p.y) < 6) return say(T('noWater'));
     game.waypoint = p;

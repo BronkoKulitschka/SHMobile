@@ -31,7 +31,7 @@
     evAlert: 'warn', evBattery: 'power', evAground: 'scrape', arcEdge: 'warn', evRefill: 'loaded', evWaypoint: 'done', evStep: 'done',
     arcNewBoat: 'done', arcGo: 'horn', arcEcho: 'echo', arcPinged: 'pinged', arcGone: 'away',
     arcHurt: 'hurt', arcDamage: 'strike', arcSplash: 'splash',
-    arcPlaneGo: 'takeoff', arcPlaneSpot: 'radio', arcPlaneBack: 'landing', arcPlaneNear: 'warn',
+    arcPlaneGo: 'takeoff', arcPlaneSpot: 'radio', arcPlaneBack: 'landing', arcPlaneNear: 'warn', arcPlaneSlow: 'warn',
   };
 
   // Regeln der Fahrzeuge stehen in craft.js, falls vorhanden

@@ -9,6 +9,7 @@ const { RULES } = ARENA;
 // Platz 0 fährt type 0, Platz 1 liegt north Meter nördlich davon
 function duel(types, north = 800, depth = 0) {
   const a = ARENA.newArena([0, 1], { goal: 3, random: () => 0, crafts: { ...types } }), [p, o] = a.players;
+  a.zone = RULES.zone; // die Orte unten liegen im großen Revier
   for (const [q, y] of [[p, 7000], [o, 7000 - north]]) { Object.assign(q.boat, { x: 5000, y, heading: 90, targetHeading: 90 }); q.safeUntil = 0; }
   Object.assign(o.boat, { depth, depthOrder: depth > 13 ? 2 : depth ? 1 : 0 });
   return a;

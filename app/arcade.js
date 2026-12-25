@@ -325,7 +325,7 @@
   const wishes = () => ({ throttle: game.boat.throttle, depthOrder: game.boat.depthOrder, targetHeading: Math.round(game.boat.targetHeading * 10) / 10, waypoint: game.waypoint });
   function begin(view) {
     orders = 0; lookSent = null; lookAt = 0;
-    game = { zone: ARENA.RULES.zone, status: 'playing', ...view };
+    game = { status: 'playing', ...view };
     heardAt = performance.now(); known = JSON.stringify(wishes());
     hide(); ui.play(game);
     SOUND.news('arcGo'); ui.say(T('arcGo'));

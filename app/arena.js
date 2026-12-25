@@ -12,7 +12,9 @@
     goal: 1, // so viele Treffer gewinnen die Runde
     finale: 14, // Bordzeit nach dem entscheidenden Treffer, damit man ihn noch sieht
     pace: 4, // so viel schneller als im Einsatz vergeht die Zeit
-    zone: { x: 5000, y: 4600, r: 2600 },
+    // Reviere: start = Abstand der Startplätze von der Mitte
+    zone: { x: 5000, y: 4600, r: 2600, start: 1900 },
+    duel: { x: 3000, y: 4200, r: 2000, start: 1600 }, // zu zweit kleiner und ohne Insel in der Mitte, damit man sich schnell findet
     down: 24, safe: 12, // Bordzeit bis zum neuen Boot und Schonzeit danach
     drain: 5, charge: 3, // Batterie leert und lädt sich im Arcade-Modus schneller
     // Sichtweite [Beobachter][Ziel]: aufgetaucht oder nur mit Periskop über Wasser
@@ -45,18 +47,22 @@
   BOATS.forEach((_, i) => outfit(i, 'standard'));
 
   const alive = (p) => p.sunkAt === null;
-  const spawns = [];
-  for (let a = 0; a < 360; a += 15) {
-    const p = { x: RULES.zone.x + Math.sin(a * RAD) * 1900, y: RULES.zone.y - Math.cos(a * RAD) * 1900 };
-    if (SIM.depthAt(p.x, p.y) > 40) spawns.push(p);
+  // Startplätze im tiefen Wasser
+  function spawnsIn(zone) {
+    const spawns = [], r = zone.start;
+    for (let a = 0; a < 360; a += 15) {
+      const p = { x: zone.x + Math.sin(a * RAD) * r, y: zone.y - Math.cos(a * RAD) * r };
+      if (SIM.depthAt(p.x, p.y) > 40) spawns.push(p);
+    }
+    return spawns;
   }
   // Möglichst weit weg von allen anderen
   function place(arena, p) {
     const others = arena.players.filter((o) => o !== p && o.boat && alive(o));
     const room = (q) => Math.min(1e6, ...others.map((o) => SIM.dist(q, o.boat)));
-    const best = Math.max(...spawns.map(room));
-    const free = spawns.filter((q) => room(q) >= best - 1), at = free[Math.floor(arena.random() * free.length)];
-    const heading = Math.round(SIM.norm(SIM.bearing(at, RULES.zone) + 90));
+    const best = Math.max(...arena.spawns.map(room));
+    const free = arena.spawns.filter((q) => room(q) >= best - 1), at = free[Math.floor(arena.random() * free.length)];
+    const heading = Math.round(SIM.norm(SIM.bearing(at, arena.zone) + 90));
     p.boat = { x: at.x, y: at.y, heading, targetHeading: heading, speed: 0, throttle: 1, depth: 0, depthOrder: 0, battery: 1, scopeUp: false, type: p.type, hull: CRAFT.of(p.type).hull, maxHull: CRAFT.of(p.type).hull };
     Object.assign(p, { waypoint: null, aground: false, sunkAt: null, sunkBy: null, safeUntil: arena.time + RULES.safe, ammo: CRAFT.of(p.type).arcadeAmmo, reload: 0, refill: 0,
       bombs: CRAFT.of(p.type).bombs, bombReload: 0, bombRefill: 0, warned: -1e6,
@@ -66,7 +72,8 @@
 
   // crafts: { Platz: Typ }, ohne Angabe fährt ein Platz das Standardboot
   function newArena(slots, { goal = RULES.goal, random = Math.random, crafts = {} } = {}) {
-    const arena = { time: 0, goal, endAt: null, over: false, random, torpedoes: [], shells: [], charges: [], blasts: [],
+    const zone = slots.length > 2 ? RULES.zone : RULES.duel;
+    const arena = { time: 0, goal, zone, spawns: spawnsIn(zone), endAt: null, over: false, random, torpedoes: [], shells: [], charges: [], blasts: [],
       players: slots.map((slot) => ({ slot, id: boatId(slot), type: CRAFT.has(crafts[slot]) ? crafts[slot] : 'standard', score: 0, order: 0, events: [] })) };
     for (const p of arena.players) { outfit(p.slot, p.type); place(arena, p); }
     return arena;
@@ -86,7 +93,7 @@
     if (depth !== null && !CRAFT.of(p.type).surface) p.boat.depthOrder = Math.round(depth);
     if (heading !== null) p.boat.targetHeading = SIM.norm(heading);
     const x = number(o.waypoint?.x, 0, WORLD.size), y = number(o.waypoint?.y, 0, WORLD.size);
-    p.waypoint = x === null || y === null ? null : inZone({ x, y }, 60);
+    p.waypoint = x === null || y === null ? null : inZone({ x, y }, arena.zone, 60);
   }
   // look: Blickrichtung durch Periskop oder von der Brücke, sonst null
   function look(arena, slot, bearing) {
@@ -137,7 +144,7 @@
     const p = player(arena, slot), P = RULES.plane, x = number(to?.x, 0, WORLD.size), y = number(to?.y, 0, WORLD.size);
     if (!p || x === null || y === null || arena.over || arena.endAt !== null || !alive(p) || !CRAFT.of(p.type).plane || p.plane || p.planeWait > 0) return false;
     if (Math.abs(p.boat.speed) > P.slow) { tell(p, 'arcPlaneSlow'); return false; }
-    const goal = inZone({ x, y }), far = SIM.dist(p.boat, goal), k = Math.min(1, P.reach / Math.max(1, far));
+    const goal = inZone({ x, y }, arena.zone), far = SIM.dist(p.boat, goal), k = Math.min(1, P.reach / Math.max(1, far));
     p.plane = { x: p.boat.x, y: p.boat.y, heading: SIM.bearing(p.boat, goal), goal: { x: p.boat.x + (goal.x - p.boat.x) * k, y: p.boat.y + (goal.y - p.boat.y) * k }, phase: 'out', left: P.search, look: P.look };
     p.safeUntil = 0; tell(p, 'arcPlaneGo');
     return true;
@@ -174,8 +181,8 @@
     if (arena.players.length < 2) arena.over = true;
   }
 
-  function inZone(p, margin = 0) {
-    const z = RULES.zone, d = SIM.dist(p, z), max = z.r - margin;
+  function inZone(p, z, margin = 0) {
+    const d = SIM.dist(p, z), max = z.r - margin;
     return d <= max ? { x: p.x, y: p.y } : { x: z.x + ((p.x - z.x) / d) * max, y: z.y + ((p.y - z.y) / d) * max };
   }
 
@@ -187,12 +194,12 @@
     for (const e of events) tell(p, e.key);
     const change = b.battery - before;
     b.battery = SIM.clamp(before + change * (change < 0 ? RULES.drain : RULES.charge), 0, 1);
-    const inside = inZone(b);
+    const inside = inZone(b, arena.zone);
     if (inside.x !== b.x || inside.y !== b.y) {
       Object.assign(b, inside);
       if (!p.edge) tell(p, 'arcEdge');
       p.edge = true;
-    } else if (SIM.dist(b, RULES.zone) < RULES.zone.r - 60) p.edge = false;
+    } else if (SIM.dist(b, arena.zone) < arena.zone.r - 60) p.edge = false;
     p.reload = Math.max(0, p.reload - dt);
     p.sonar = Math.max(0, p.sonar - dt);
     p.bombReload = Math.max(0, p.bombReload - dt);
@@ -339,7 +346,7 @@
       .map((t) => ({ x: r1(t.x), y: r1(t.y), heading: r1(t.heading), run: r1(t.run) }));
     const near = (list, range) => list.filter((q) => q.owner === slot || SIM.dist(q, b) < range);
     return {
-      time: r3(arena.time), order: p.order,
+      time: r3(arena.time), order: p.order, zone: arena.zone,
       boat: { ...b, color: BOATS[slot].color, x: r1(b.x), y: r1(b.y), heading: r1(b.heading), targetHeading: r1(b.targetHeading), speed: r3(b.speed), depth: r1(b.depth), battery: r3(b.battery) },
       waypoint: p.waypoint && { x: Math.round(p.waypoint.x), y: Math.round(p.waypoint.y) }, aground: p.aground,
       ships, contacts, torpedoes,
