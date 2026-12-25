@@ -7,12 +7,15 @@ Vorbild für den Spielablauf. Name, Welt, Grafik, Texte und Regeln sind neu.
 
 `index.html` im Browser öffnen. Es gibt keinen Build-Schritt und keine Abhängigkeiten.
 
-Ziel: die drei Schiffe des Geleitzugs durch das Periskop erfassen, unentdeckt bleiben und in den
-Hafen zurückkehren.
+Ziel: möglichst viele Schiffe des Geleitzugs versenken, dem Wachboot entkommen und in den Hafen
+zurückkehren. Dort gibt es auch neue Torpedos.
 
 - **Zentrale:** Boot und Besatzung im Schnittbild.
 - **Karte:** Tippen setzt einen Wegpunkt, Wischen verschiebt den Ausschnitt.
 - **Periskop oder Brücke:** Wischen dreht den Blick. Erfasst wird ein Schiff im Fadenkreuz bis 1.800 m.
+  Danach zeigt eine gelbe Marke den Vorhalt: Fadenkreuz darauf und „Feuer“.
+- **Tutorial:** Führt Schritt für Schritt durch alle Anzeigen und Befehle bis zum ersten Treffer.
+- **Übungsplatz:** Steuern, Tauchen, Periskop, Schießen und Ausweichen einzeln üben, ohne die laufende Fahrt zu gefährden.
 - **Kompass, Fahrt, Tiefe:** in jeder Ansicht bedienbar. Getaucht leert sich die Batterie, oben lädt sie.
 
 Die Sprache (Deutsch oder Englisch) folgt der Gerätesprache und lässt sich im Hauptmenü umstellen.
@@ -29,6 +32,7 @@ Auf iPhone und iPad zeigt derselbe Knopf eine Anleitung, weil iOS Webseiten kein
 | --- | --- |
 | `app/i18n.js` | Alle Texte auf Deutsch und Englisch |
 | `app/world.js` | Alle Namen, Orte, Schiffe und die Route |
+| `app/drills.js` | Übungen für den Übungsplatz |
 | `app/sim.js` | Spielregeln ohne Darstellung |
 | `app/art.js` | Palette und im Code gezeichnete Pixelgrafik |
 | `app/views.js` | Zentrale, Karte, Periskop |

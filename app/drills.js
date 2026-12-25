@@ -1,0 +1,74 @@
+// Übungen für den Übungsplatz. Reihenfolge = Reihenfolge im Menü.
+// Neue Übung: Eintrag hier, Texte drill_<id> und drill_<id>_<Schritt> in i18n.js. Mehr ist nicht nötig.
+// start: Abweichungen vom normalen Startzustand, ships: Kreisbahnen um die Mitte (angle in Grad),
+// steps: Bedingungen, die nacheinander erfüllt werden. Statt einer Funktion geht auch ein Objekt:
+//   done: Bedingung (fehlt sie, geht es mit dem Knopf „Weiter“ voran), mark: hervorgehobenes Element,
+//   spawn: Schiffe, die mit diesem Schritt erscheinen, remove: Schiffe, die verschwinden, suspicion: neuer Wert
+// safe: Man kann nicht gestellt werden,
+// torpedoes: Schießen erlaubt, der Vorrat füllt sich von selbst auf,
+// respawn: versenkte Schiffe tauchen wieder auf.
+(function (root) {
+  const CENTRE = { x: 2600, y: 4100 };
+  const near = (s, p) => Math.hypot(s.boat.x - p.x, s.boat.y - p.y) < 90;
+  const BUOYS = [{ x: 2600, y: 3750, step: 0 }, { x: 2950, y: 3500, step: 1 }, { x: 3250, y: 3900, step: 2 }];
+  const MARK = { x: 3200, y: 3900, step: 6 };
+  const turned = (a, b) => Math.abs(((a - b + 540) % 360 + 360) % 360 - 180);
+
+  const DRILLS = {
+    steer: { view: 'sea', zoom: 2, start: {}, ships: [], buoys: BUOYS, steps: BUOYS.map((p) => (s) => near(s, p)) },
+    dive: { view: 'control', start: { throttle: 3 }, ships: [], steps: [
+      (s) => s.boat.depth >= 11.5 && s.boat.depth <= 13,
+      (s) => s.boat.depth >= 44,
+      (s) => s.boat.depth >= 40 && Math.abs(s.boat.speed) < 0.2,
+      (s) => s.boat.depth < 0.5,
+    ] },
+    scope: { view: 'control', start: { depth: 12, depthOrder: 1 },
+      ships: [{ id: 'tanker', angle: 60, radius: 800 }, { id: 'frachter', angle: 250, radius: 1100 }],
+      steps: [(s) => s.recorded.tanker >= 1 || s.recorded.frachter >= 1, (s) => s.recorded.tanker >= 1 && s.recorded.frachter >= 1] },
+    shoot: { view: 'control', torpedoes: true, start: { depth: 12, depthOrder: 1 }, ships: [{ id: 'tanker', angle: 60, radius: 800 }], steps: [
+      (s) => s.recorded.tanker >= 1, (s) => s.fired > 0, (s) => s.sunk > 0,
+    ] },
+    evade: { view: 'sea', zoom: 2, start: { depth: 12, depthOrder: 1 }, suspicion: 0.65,
+      ships: [{ id: 'wachboot', angle: 90, radius: 600 }],
+      steps: [(s) => s.boat.depth >= 40, (s) => s.suspicion <= 0] },
+    free: { view: 'control', safe: true, respawn: true, torpedoes: true, start: { depth: 12, depthOrder: 1 },
+      ships: [{ id: 'frachter', angle: 20, radius: 900 }, { id: 'tanker', angle: 140, radius: 1100 }, { id: 'dampfer', angle: 260, radius: 1000 }, { id: 'wachboot', angle: 320, radius: 1150 }],
+      steps: [] },
+  };
+  // Das Tutorial führt einmal durch alles, was man für einen Einsatz braucht
+  DRILLS.tutorial = { view: 'control', zoom: 1, safe: true, torpedoes: true, start: {}, buoys: [MARK],
+    ships: [{ id: 'tanker', angle: 20, radius: 1000, later: true }, { id: 'wachboot', angle: 200, radius: 700, later: true }],
+    steps: [
+      {},
+      { mark: '#battery' },
+      { mark: '#alert' },
+      { mark: '#throttle', done: (s) => s.boat.throttle === 3 && s.boat.speed > 1.5 },
+      { mark: '#dial', done: (s) => turned(s.boat.targetHeading, 90) <= 20 && turned(s.boat.heading, 90) <= 25 },
+      { mark: '#tabs button:nth-child(2)', done: (s) => s.drill.view === 'sea' },
+      { mark: '#view', done: (s) => near(s, MARK) || (s.waypoint && Math.hypot(s.waypoint.x - MARK.x, s.waypoint.y - MARK.y) < 200) },
+      { mark: '#time', done: (s) => !s.waypoint },
+      { mark: '#depth button:nth-child(2)', done: (s) => s.boat.depth >= 11.5 && s.boat.depth <= 13 },
+      { mark: '#view', spawn: ['tanker'] },
+      { mark: '#tabs button:nth-child(1)', done: (s) => s.drill.view === 'control' },
+      { mark: '#readout' },
+      { mark: '#tabs button:nth-child(3)', done: (s) => s.drill.view === 'look' && s.boat.depth <= 13 },
+      { mark: '#tools button[data-value=zoom]', done: (s) => s.drill.zoom > 1 },
+      { mark: '#tools button[data-value=target]', done: (s) => s.recorded.tanker >= 1 },
+      { mark: '#tools button[data-value=fire]', done: (s) => s.fired > 0 },
+      { mark: '#tools button[data-value=fire]', done: (s) => s.sunk > 0 },
+      { mark: '#depth button:nth-child(3)', spawn: ['wachboot'], suspicion: 0.7, done: (s) => s.boat.depth >= 40 },
+      { mark: '#throttle', done: (s) => s.suspicion <= 0 },
+      { mark: '#depth button:nth-child(1)', remove: ['wachboot'], done: (s) => s.boat.depth < 0.5 },
+      {},
+    ] };
+  // Einheitliche Form für alle Schritte
+  for (const d of Object.values(DRILLS)) d.steps = d.steps.map((x) => (typeof x === 'function' ? { done: x } : x));
+
+  // Position auf der Kreisbahn, im Uhrzeigersinn mit normaler Fahrt
+  function orbit(entry, time, speed) {
+    const a = entry.angle * Math.PI / 180 + (time * speed) / entry.radius;
+    return { x: CENTRE.x + Math.sin(a) * entry.radius, y: CENTRE.y - Math.cos(a) * entry.radius, heading: ((a * 180 / Math.PI + 90) % 360 + 360) % 360 };
+  }
+  root.DRILLS = { DRILLS, CENTRE, orbit };
+  if (typeof module !== 'undefined') module.exports = root.DRILLS;
+})(globalThis);

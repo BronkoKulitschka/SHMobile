@@ -75,6 +75,18 @@
     rect(g, x - w / 2 - 2 * scale, y - 1, w + 4 * scale, 1, C.foam);
   }
 
+  // Treffer: erst Wassersäule, dann Schaum, Rauch und zwei Rettungsboote
+  function sinking(g, x, y, scale, age) {
+    if (age < 4) {
+      const h = Math.sin((age / 4) * Math.PI) * 45 * scale;
+      for (let i = -3; i <= 3; i++) rect(g, x + i * 3 * scale, y - h * (1 - Math.abs(i) * 0.22), 3 * scale, h * (1 - Math.abs(i) * 0.22), i % 2 ? C.foam : C.bone);
+    }
+    for (let i = 0; i < 9; i++) rect(g, x + Math.sin(i * 7) * 55 * scale, y + (i % 3), 5 * scale, 1, C.foam);
+    for (let i = 0; i < 7; i++) { const k = (age * 0.12 + i / 7) % 1, r = (4 + k * 9) * scale; g.globalAlpha = 0.6 * (1 - k); rect(g, x + (i - 3) * 6 * scale - k * 20 * scale, y - k * 60 * scale - r, r, r, '#4c4a5e'); }
+    g.globalAlpha = 1;
+    if (age > 5) for (const side of [-1, 1]) { const bx = x + side * (45 + age * 1.5) * scale; rect(g, bx - 5 * scale, y - 2 * scale, 10 * scale, 2 * scale, C.redLight); rect(g, bx - 3 * scale, y - 4 * scale, 6 * scale, 2 * scale, C.bone); }
+  }
+
   // Schnittbild des eigenen Boots, 132 × 46 Pixel, Wasserlinie aufgetaucht bei y = 27
   const BOAT = { w: 132, h: 46, water: 27 };
   function boat(g, ox, oy, time, spinning, mast, battery) {
@@ -110,5 +122,5 @@
     const blade = spinning ? [7, 3, 1, 3][Math.floor(time * 12) % 4] : 7;
     rect(g, ox + 7, cy - 1, 4, 2, C.boneDark); rect(g, ox + 5, cy - blade, 2, blade * 2 + 1, C.lamp);
   }
-  root.ART = { C, BAYER, BOAT, layer, rect, gradient, line, ship, boat };
+  root.ART = { C, BAYER, BOAT, layer, rect, gradient, line, ship, sinking, boat };
 })(globalThis);

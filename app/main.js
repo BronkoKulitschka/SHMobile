@@ -2,7 +2,7 @@
 (function () {
   const $ = (id) => document.getElementById(id);
   const view = $('view'), g = view.getContext('2d'), dialG = $('dial').getContext('2d');
-  const SAVE = 'nebelsund-spielstand-1', LOG = 'nebelsund-logbuch-1', LANG = 'nebelsund-sprache';
+  const SAVE = 'nebelsund-spielstand-1', LOG = 'nebelsund-logbuch-1', LANG = 'nebelsund-sprache', DONE = 'nebelsund-uebungen';
   const { T } = I18N;
   const deg = (a) => String(Math.round(SIM.norm(a)) % 360).padStart(3, '0') + '°';
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
@@ -13,16 +13,17 @@
   // Speichern ist nur Komfort: Ohne Speicher läuft das Spiel trotzdem.
   function write(key, value) { try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* kein Speicher */ } }
   function readLog() {
-    try { return { trips: 0, wins: 0, best: 0, ...JSON.parse(localStorage.getItem(LOG)) }; } catch { return { trips: 0, wins: 0, best: 0 }; }
+    try { return { trips: 0, wins: 0, best: 0, sunk: 0, ...JSON.parse(localStorage.getItem(LOG)) }; } catch { return { trips: 0, wins: 0, best: 0, sunk: 0 }; }
   }
   function load() {
-    try { const s = JSON.parse(localStorage.getItem(SAVE)); return s && s.version === 1 && s.status === 'playing' ? s : null; } catch { return null; }
+    try { const s = JSON.parse(localStorage.getItem(SAVE)); return s && s.version === 1 && s.status === 'playing' ? SIM.upgrade(s) : null; } catch { return null; }
   }
   function save() {
+    if (game.drill) return; // Übungen lassen die gespeicherte Fahrt unberührt
     if (game.status === 'playing' && game.time > 0) return write(SAVE, game);
     try { localStorage.removeItem(SAVE); } catch { /* kein Speicher */ }
   }
-  function say(text) { $('message').textContent = text; messageUntil = performance.now() + 5000; }
+  function say(text) { $('message').textContent = text; messageUntil = performance.now() + (game.drill ? 1800 : 5000); }
 
   // --- Knöpfe ---
   function buttons(host, items, act) {
@@ -61,10 +62,10 @@
     station = name;
     tools();
   }
-  // Beim Öffnen gleich zum nächsten noch nicht erfassten Schiff schauen
+  // Beim Öffnen gleich zum nächsten lohnenden Schiff schauen
   function nearestContact() {
-    const known = game.ships.filter((x) => { const c = game.contacts[x.id]; return c && (c.seen || c.heard); });
-    const done = (x) => Number(x.id === WORLD.escort.id || game.recorded[x.id] >= 1);
+    const known = game.ships.filter((x) => { const c = game.contacts[x.id]; return c && x.sunkAt === undefined && (c.seen || c.heard); });
+    const done = (x) => Number(x.id === WORLD.escort.id || (!SIM.canShoot(game) && game.recorded[x.id] >= 1));
     known.sort((a, b) => done(a) - done(b) || SIM.dist(a, game.boat) - SIM.dist(b, game.boat));
     return known.length ? SIM.bearing(game.boat, known[0]) : null;
   }
@@ -73,7 +74,7 @@
     const sets = {
       control: [],
       sea: [['+', 'in', T('zoomIn')], ['−', 'out', T('zoomOut')], [T('boat'), 'boat']].concat(game.waypoint ? [[T('clearWaypoint'), 'clear']] : []),
-      look: [[scope.zoom > 1 ? '1×' : '4×', 'zoom', T('zoom')], [T('toTarget'), 'target'], [T('bow'), 'bow']],
+      look: [[scope.zoom > 1 ? '1×' : '4×', 'zoom', T('zoom')], [T('toTarget'), 'target'], [T('bow'), 'bow']].concat(!game.drill || SIM.drillOf(game).torpedoes ? [[T('fire'), 'fire']] : []),
     };
     buttons($('tools'), sets[station], (v) => {
       if (v === 'in') map.zoom = Math.min(2, map.zoom + 1);
@@ -81,11 +82,14 @@
       if (v === 'boat') map.follow = true;
       if (v === 'clear') { game.waypoint = null; game.boat.targetHeading = game.boat.heading; }
       if (v === 'zoom') scope.zoom = scope.zoom > 1 ? 1 : 4;
+      if (v === 'fire') return shoot();
       if (v === 'bow') scope.bearing = game.boat.heading;
       if (v === 'target') { const n = nearestContact(); if (n === null) say(T('noShip')); else scope.bearing = n; }
       tools();
     });
   }
+
+  function shoot() { if (station === 'look') SIM.fire(game, VIEWS.scope.bearing); }
 
   // --- Wischen und Tippen in der Ansicht ---
   let drag = null;
@@ -129,6 +133,7 @@
     else if (e.key === 'ArrowRight') station === 'look' ? (VIEWS.scope.bearing += 2) : steer(b.targetHeading + 5);
     else if (e.key === 'ArrowUp') b.throttle = Math.min(4, b.throttle + 1);
     else if (e.key === 'ArrowDown') b.throttle = Math.max(0, b.throttle - 1);
+    else if (e.key === ' ' && station === 'look' && e.target.tagName !== 'BUTTON') shoot();
     else return;
     e.preventDefault(); refresh();
   });
@@ -151,15 +156,48 @@
     T('guide1', { isle: WORLD.islands[3].name, n: WORLD.ships.length, harbour: WORLD.harbour.name }),
     T('guide2'), T('guide3', { range: I18N.number(SIM.RANGE.record) }), T('guide4'), T('guide5'),
   ], [[T('back'), back]]);
+  // --- Übungsplatz ---
+  const drillIds = Object.keys(DRILLS.DRILLS).filter((id) => id !== 'tutorial'), drillName = (id) => T('drill_' + id);
+  function drillsDone() { try { const d = JSON.parse(localStorage.getItem(DONE)); return Array.isArray(d) ? d : []; } catch { return []; } }
+  function startDrill(id) {
+    game = SIM.newDrill(id); rate = 1; messageUntil = 0;
+    const d = SIM.drillOf(game);
+    VIEWS.map.follow = true; VIEWS.map.zoom = d.zoom ?? 1; VIEWS.scope.zoom = 1;
+    open(d.view); resume();
+  }
+  function drillMenu() {
+    const done = drillsDone();
+    sheet(T('drills'), [T('drillsText')], [...drillIds.map((id) => [done.includes(id) ? T('drillDone', { name: drillName(id) }) : drillName(id), () => startDrill(id)]), [T('back'), showMenu]]);
+  }
+  function finishDrill() {
+    const id = game.drill.id, name = drillName(id), next = drillIds[drillIds.indexOf(id) + 1];
+    const again = [T('drillAgain'), () => startDrill(id)], back = [T('drills'), drillMenu];
+    if (game.status !== 'won') return sheet(T('lostTitle'), [T('drillLost')], [again, back]);
+    write(DONE, [...new Set([...drillsDone(), id])]);
+    if (id === 'tutorial') return sheet(T('wonTitle'), [T('tutorialWon')], [back, [T('mainMenu'), showMenu]]);
+    sheet(T('wonTitle'), [T('drillWon', { name })], [...(next ? [[T('drillNext', { name: drillName(next) }), () => startDrill(next)]] : []), again, back]);
+  }
+  // Aktueller Schritt: hervorheben und bei reinen Erklärungen den Knopf „Weiter“ zeigen
+  let marked = null;
+  function guideStep() {
+    const step = running && game.drill && game.status === 'playing' ? SIM.drillOf(game).steps[game.drill.step] : null;
+    $('next').hidden = !step || !!step.done;
+    let el = step && step.mark ? document.querySelector(step.mark) : null;
+    if (el && el.closest('.stat')) el = el.closest('.stat');
+    if (el === marked) return;
+    marked?.classList.remove('mark'); el?.classList.add('mark'); marked = el;
+  }
+  $('next').addEventListener('click', () => { if (running && game.drill && !SIM.nextStep(game)) finish(); messageUntil = 0; refresh(); });
   function finish() {
+    if (game.drill) return finishDrill();
     save();
     const min = Math.round(game.time / 60), won = game.status === 'won', log = readLog();
-    log.trips++;
+    log.trips++; log.sunk += game.sunk;
     if (won) { log.wins++; log.best = log.best ? Math.min(log.best, min) : min; }
     write(LOG, log);
     const after = [[T(won ? 'wonAgain' : 'lostAgain'), restart], [T('mainMenu'), showMenu]];
-    if (won) sheet(T('wonTitle'), [T('wonText', { n: WORLD.ships.length, min, harbour: WORLD.harbour.name })], after);
-    else sheet(T('lostTitle'), [T('lostText'), T('lostTip', { have: SIM.recordedCount(game), n: WORLD.ships.length })], after);
+    if (won) sheet(T('wonTitle'), [T('wonText', { sunk: game.sunk, n: WORLD.ships.length, min, harbour: WORLD.harbour.name })], after);
+    else sheet(T('lostTitle'), [T('lostText'), T('lostTip', { have: game.sunk, n: WORLD.ships.length })], after);
   }
 
   // --- Haupt- und Pausenmenü ---
@@ -178,10 +216,13 @@
       ? sheet(T('replaceTitle'), [T('replaceText')], [[T('replaceOk'), restart], [T('cancel'), showMenu]])
       : restart())]];
     if (old) items.unshift([T('resume'), () => { game = old; rate = 1; VIEWS.map.follow = true; open('control'); resume(); }]);
-    items.push([T('guide'), () => guide(showMenu)], [T('log'), () => {
+    // Wer noch nie gespielt hat, bekommt das Tutorial zuerst angeboten
+    const isNew = !old && !readLog().trips && !drillsDone().includes('tutorial');
+    items[isNew ? 'unshift' : 'push']([T('drill_tutorial'), () => startDrill('tutorial')]);
+    items.push([T('drills'), drillMenu], [T('guide'), () => guide(showMenu)], [T('log'), () => {
       const log = readLog();
       sheet(T('log'), log.trips
-        ? [T('logTrips', { n: log.trips }), T('logWins', { n: log.wins }), log.best ? T('logBest', { n: log.best }) : T('logNoWin')]
+        ? [T('logTrips', { n: log.trips }), T('logWins', { n: log.wins }), T('logSunk', { n: log.sunk }), log.best ? T('logBest', { n: log.best }) : T('logNoWin')]
         : [T('logEmpty')], [[T('back'), showMenu]]);
     }]);
     if (installPrompt) items.push([T('install'), async () => { const p = installPrompt; installPrompt = null; try { await p.prompt(); } catch { /* Der Browser hat abgelehnt */ } showMenu(); }]);
@@ -190,6 +231,10 @@
     $('menu').hidden = false;
   }
   function pause() {
+    if (game.drill) {
+      const id = game.drill.id;
+      return sheet(T('pause'), [T('drillPause', { name: drillName(id) })], [[T('continue'), resume], [T('restartDrill'), () => startDrill(id)], [T('drills'), drillMenu], [T('mainMenu'), showMenu]]);
+    }
     save();
     sheet(T('pause'), [T('pauseText')], [[T('continue'), resume], [T('guide'), () => guide(pause)], [T('mainMenu'), showMenu]]);
   }
@@ -224,7 +269,15 @@
     const b = game.boat;
     press($('time'), rate); press($('tabs'), station); press($('throttle'), b.throttle); press($('depth'), b.depthOrder);
     $('tabs').children[2].textContent = T(SIM.isSurfaced(game) ? 'bridge' : 'periscope');
-    set('goal', `${SIM.recordedCount(game)}/${WORLD.ships.length}`);
+    const steps = game.drill && SIM.drillOf(game).steps.length;
+    set('goalName', T(steps ? 'drill' : 'sunk'));
+    set('goal', steps ? `${Math.min(game.drill.step + 1, steps)}/${steps}` : game.drill ? String(game.sunk) : `${game.sunk}/${SIM.targetCount(game)}`);
+    const fire = $('tools').querySelector('[data-value=fire]');
+    if (fire) {
+      const text = game.reload > 0 ? T('reload', { n: Math.ceil(game.reload) }) : game.ammo ? `${T('fire')} ${game.ammo}` : T('noTorpedo');
+      if (fire.textContent !== text) fire.textContent = text;
+      fire.disabled = game.reload > 0 || !game.ammo || !SIM.canShoot(game);
+    }
     $('battery').style.width = b.battery * 100 + '%';
     $('alert').style.width = game.suspicion * 100 + '%'; $('alert').className = game.suspicion >= 0.4 ? 'hot' : '';
     set('course', T('course', { a: deg(b.targetHeading) })); $('dial').setAttribute('aria-valuenow', Math.round(b.targetHeading) % 360);
@@ -232,14 +285,16 @@
     set('depthText', T('depth', { d: Math.round(b.depth) }));
     let text = '';
     if (station === 'control') text = T('underKeel', { d: Math.max(0, Math.round(SIM.depthAt(b.x, b.y) - b.depth)) });
-    if (station === 'sea' && !game.waypoint) text = T('tapHint');
+    if (station === 'sea' && !game.waypoint && !game.drill) text = T('tapHint');
     if (station === 'look' && SIM.canLook(game)) {
       text = T('bearing', { a: deg(VIEWS.scope.bearing) });
       const aim = game.aim;
       if (aim) text += `, ${aim.close ? I18N.pickText(SIM.defs[aim.id].name) : T('ship')}, ${I18N.number(Math.round(aim.range / 50) * 50)} m` + (game.recorded[aim.id] >= 1 ? `, ${T('done')}` : aim.close ? '' : `, ${T('tooFar')}`);
     }
     set('readout', text);
-    if (performance.now() > messageUntil) set('message', '');
+    // In Übungen steht unten die aktuelle Aufgabe, kurz überdeckt von Meldungen
+    guideStep();
+    if (performance.now() > messageUntil) set('message', game.drill && game.status === 'playing' ? T(`drill_${game.drill.id}_${game.drill.step}`) : '');
   }
   function draw() {
     const t = reduced.matches ? 0 : clock;
@@ -256,13 +311,14 @@
     game.boat.scopeUp = looking && !SIM.isSurfaced(game);
     // Mit Schiffen in Sicht läuft der Blick durchs Periskop immer in Echtzeit
     if (looking && rate > 1 && game.ships.some((x) => game.contacts[x.id]?.seen)) rate = 1;
+    if (game.drill) { game.drill.view = station; game.drill.zoom = VIEWS.scope.zoom; }
     let left = real * rate;
     while (left > 0 && running) {
       const dt = Math.min(0.25, left); left -= dt;
       const hadWaypoint = !!game.waypoint;
       for (const ev of SIM.step(game, dt, looking ? { bearing: VIEWS.scope.bearing } : null)) {
         if (ev.type === 'end') { finish(); break; }
-        say(T(ev.key, { ship: ev.ship && I18N.pickText(SIM.defs[ev.ship].name), n: ev.n, harbour: WORLD.harbour.name }));
+        say(T(ev.key, { ship: ev.ship && I18N.pickText(SIM.defs[ev.ship].name) }));
         if (rate > 1) { rate = 1; left = 0; }
       }
       if (hadWaypoint && !game.waypoint) tools();
