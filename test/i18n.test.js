@@ -1,0 +1,36 @@
+const test = require('node:test');
+const assert = require('node:assert');
+const fs = require('node:fs');
+const path = require('node:path');
+const I18N = require('../js/i18n.js');
+const WORLD = require('../js/world.js');
+
+const marks = (s) => (s.match(/\{\w+\}/g) || []).sort();
+
+test('Beide Sprachen haben dieselben Schlüssel und Platzhalter', () => {
+  const { de, en } = I18N.TEXTS;
+  assert.deepEqual(Object.keys(en).sort(), Object.keys(de).sort());
+  for (const k of Object.keys(de)) {
+    assert.ok(de[k] && en[k], k);
+    assert.deepEqual(marks(en[k]), marks(de[k]), k);
+  }
+});
+
+test('Jeder im Code benutzte Schlüssel ist vorhanden', () => {
+  const read = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
+  const code = ['js/main.js', 'js/views.js', 'js/sim.js'].map(read).join('\n');
+  const keys = [...code.matchAll(/\bT\('(\w+)'(?! \+)/g), ...code.matchAll(/'(ev[A-Z]\w+)'/g), ...read('index.html').matchAll(/data-(?:text|aria)="(\w+)"/g)].map((m) => m[1]);
+  assert.ok(keys.length > 40);
+  for (const k of keys) assert.ok(k in I18N.TEXTS.de, k);
+});
+
+test('Schiffsnamen gibt es in beiden Sprachen', () => {
+  for (const s of [...WORLD.ships, WORLD.escort]) for (const f of [s.name, s.short]) assert.ok(typeof f === 'string' || (f.de && f.en), s.id);
+});
+
+test('Sprachwahl: gespeichert vor Gerätesprache, sonst Englisch', () => {
+  assert.equal(I18N.pick('en', 'de-DE'), 'en');
+  assert.equal(I18N.pick(null, 'de-AT'), 'de');
+  assert.equal(I18N.pick(null, 'fr-FR'), 'en');
+  assert.equal(I18N.pick('xx', undefined), 'en');
+});

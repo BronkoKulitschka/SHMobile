@@ -2,7 +2,8 @@
 (function () {
   const $ = (id) => document.getElementById(id);
   const view = $('view'), g = view.getContext('2d'), dialG = $('dial').getContext('2d');
-  const SAVE = 'nebelsund-spielstand-1', LOG = 'nebelsund-logbuch-1';
+  const SAVE = 'nebelsund-spielstand-1', LOG = 'nebelsund-logbuch-1', LANG = 'nebelsund-sprache';
+  const { T } = I18N;
   const deg = (a) => String(Math.round(SIM.norm(a)) % 360).padStart(3, '0') + '°';
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 
@@ -36,9 +37,24 @@
   const press = (host, value) => { for (const el of host.children) el.setAttribute('aria-pressed', String(el.dataset.value === String(value))); };
 
   buttons($('time'), [['1×', 1], ['5×', 5], ['20×', 20]], (v) => { rate = v; });
-  buttons($('tabs'), [['Zentrale', 'control'], ['Karte', 'sea'], ['Periskop', 'look']], open);
-  buttons($('throttle'), SIM.THROTTLE.map((t, i) => [['−', '0', '1', '2', '3'][i], i, t.label]), (v) => { game.boat.throttle = v; });
-  buttons($('depth'), SIM.DEPTHS.map((d, i) => [d.label, i]), (v) => { game.boat.depthOrder = v; });
+
+  // --- Sprache ---
+  // Setzt alle festen Texte neu. Wechselnde Texte holen sich refresh(), tools() und die Menüs selbst.
+  function setLanguage(lang) {
+    I18N.lang = lang;
+    document.documentElement.lang = lang;
+    for (const el of document.querySelectorAll('[data-text]')) el.textContent = T(el.dataset.text);
+    for (const el of document.querySelectorAll('[data-aria]')) el.setAttribute('aria-label', T(el.dataset.aria));
+    buttons($('tabs'), [[T('control'), 'control'], [T('map'), 'sea'], [T('periscope'), 'look']], open);
+    buttons($('throttle'), SIM.THROTTLE.map((_, i) => [['−', '0', '1', '2', '3'][i], i, T('throttle' + i)]), (v) => { game.boat.throttle = v; });
+    buttons($('depth'), SIM.DEPTHS.map((_, i) => [T('depth' + i), i]), (v) => { game.boat.depthOrder = v; });
+    press($('language'), lang);
+    messageUntil = 0;
+    tools();
+  }
+  buttons($('language'), I18N.LANGUAGES.map(([id, label]) => [label, id]), (id) => { write(LANG, id); setLanguage(id); showMenu(); });
+  for (const el of $('language').children) el.lang = el.dataset.value;
+  function savedLanguage() { try { return JSON.parse(localStorage.getItem(LANG)); } catch { return null; } }
 
   function open(name) {
     if (name === 'look' && station !== 'look') VIEWS.scope.bearing = nearestContact() ?? game.boat.heading;
@@ -56,8 +72,8 @@
     const { map, scope } = VIEWS;
     const sets = {
       control: [],
-      sea: [['+', 'in', 'Näher heran'], ['−', 'out', 'Weiter weg'], ['Boot', 'boat']].concat(game.waypoint ? [['Ziel löschen', 'clear']] : []),
-      look: [[scope.zoom > 1 ? '1×' : '4×', 'zoom', 'Vergrößerung'], ['Zum Ziel', 'target'], ['Bug', 'bow']],
+      sea: [['+', 'in', T('zoomIn')], ['−', 'out', T('zoomOut')], [T('boat'), 'boat']].concat(game.waypoint ? [[T('clearWaypoint'), 'clear']] : []),
+      look: [[scope.zoom > 1 ? '1×' : '4×', 'zoom', T('zoom')], [T('toTarget'), 'target'], [T('bow'), 'bow']],
     };
     buttons($('tools'), sets[station], (v) => {
       if (v === 'in') map.zoom = Math.min(2, map.zoom + 1);
@@ -66,7 +82,7 @@
       if (v === 'clear') { game.waypoint = null; game.boat.targetHeading = game.boat.heading; }
       if (v === 'zoom') scope.zoom = scope.zoom > 1 ? 1 : 4;
       if (v === 'bow') scope.bearing = game.boat.heading;
-      if (v === 'target') { const n = nearestContact(); if (n === null) say('Noch kein Schiff bekannt.'); else scope.bearing = n; }
+      if (v === 'target') { const n = nearestContact(); if (n === null) say(T('noShip')); else scope.bearing = n; }
       tools();
     });
   }
@@ -91,10 +107,10 @@
     const box = view.getBoundingClientRect();
     const p = VIEWS.unproject((e.clientX - box.left) / scale, (e.clientY - box.top) / scale, W, H);
     p.x = SIM.clamp(p.x, 60, WORLD.size - 60); p.y = SIM.clamp(p.y, 60, WORLD.size - 60);
-    if (SIM.depthAt(p.x, p.y) < 6) return say('Da ist Land oder es ist zu flach.');
+    if (SIM.depthAt(p.x, p.y) < 6) return say(T('noWater'));
     game.waypoint = p;
     if (game.boat.throttle < 2) game.boat.throttle = 3;
-    say(SIM.pathClear(game.boat, p) ? 'Kurs auf den Wegpunkt.' : 'Achtung, der direkte Weg führt über Land!');
+    say(SIM.pathClear(game.boat, p) ? T('courseSet') : T('courseBlocked'));
     tools(); refresh();
   });
   view.addEventListener('pointercancel', () => { drag = null; });
@@ -129,24 +145,21 @@
   function resume() { $('menu').hidden = true; running = true; }
   function restart() {
     game = SIM.newGame(); rate = 1; VIEWS.map.follow = true; VIEWS.map.zoom = 0;
-    open('sea'); say(`Tippe auf die Karte und fahr Richtung ${WORLD.islands[3].name}.`); save(); resume();
+    open('sea'); say(T('startHint', { isle: WORLD.islands[3].name })); save(); resume();
   }
-  const guide = (back) => sheet('Anleitung', [
-    `Ein Geleitzug umrundet ${WORLD.islands[3].name}. Erfasse seine ${WORLD.ships.length} Schiffe und kehr nach ${WORLD.harbour.name} zurück.`,
-    'Karte: Tippen setzt einen Wegpunkt, Wischen verschiebt sie. Der Zeitraffer oben verkürzt lange Wege.',
-    'Periskop: Wischen dreht den Blick. Halte das Fadenkreuz aus höchstens 1.800 m auf ein Schiff, bis der Balken voll ist.',
-    'Das Wachboot darf dich nicht stellen. Tauche rechtzeitig, fahr langsam und zeig das Periskop nur kurz.',
-    'Getaucht leert sich die Batterie, aufgetaucht lädt sie wieder.',
-  ], [['Zurück', back]]);
+  const guide = (back) => sheet(T('guide'), [
+    T('guide1', { isle: WORLD.islands[3].name, n: WORLD.ships.length, harbour: WORLD.harbour.name }),
+    T('guide2'), T('guide3', { range: I18N.number(SIM.RANGE.record) }), T('guide4'), T('guide5'),
+  ], [[T('back'), back]]);
   function finish() {
     save();
     const min = Math.round(game.time / 60), won = game.status === 'won', log = readLog();
     log.trips++;
     if (won) { log.wins++; log.best = log.best ? Math.min(log.best, min) : min; }
     write(LOG, log);
-    const after = [[won ? 'Noch eine Fahrt' : 'Neu versuchen', restart], ['Hauptmenü', showMenu]];
-    if (won) sheet('Geschafft!', [`Alle ${WORLD.ships.length} Schiffe erfasst und nach ${min} Minuten Bordzeit wieder in ${WORLD.harbour.name}.`], after);
-    else sheet('Gestellt', [game.reason, `Erfasst: ${SIM.recordedCount(game)} von ${WORLD.ships.length}. Tipp: Bleib auf Periskoptiefe, warte gestoppt neben der Route und fahr das Periskop nur kurz aus.`], after);
+    const after = [[T(won ? 'wonAgain' : 'lostAgain'), restart], [T('mainMenu'), showMenu]];
+    if (won) sheet(T('wonTitle'), [T('wonText', { n: WORLD.ships.length, min, harbour: WORLD.harbour.name })], after);
+    else sheet(T('lostTitle'), [T('lostText'), T('lostTip', { have: SIM.recordedCount(game), n: WORLD.ships.length })], after);
   }
 
   // --- Haupt- und Pausenmenü ---
@@ -155,23 +168,23 @@
     running = false;
     const old = load();
     $('menuTitle').textContent = WORLD.title;
-    const items = [['Neue Fahrt', () => (old
-      ? sheet('Neue Fahrt?', ['Deine laufende Fahrt wird dabei ersetzt.'], [['Neu beginnen', restart], ['Abbrechen', showMenu]])
+    const items = [[T('newTrip'), () => (old
+      ? sheet(T('replaceTitle'), [T('replaceText')], [[T('replaceOk'), restart], [T('cancel'), showMenu]])
       : restart())]];
-    if (old) items.unshift(['Weiterfahren', () => { game = old; rate = 1; VIEWS.map.follow = true; open('control'); resume(); }]);
-    items.push(['Anleitung', () => guide(showMenu)], ['Logbuch', () => {
+    if (old) items.unshift([T('resume'), () => { game = old; rate = 1; VIEWS.map.follow = true; open('control'); resume(); }]);
+    items.push([T('guide'), () => guide(showMenu)], [T('log'), () => {
       const log = readLog();
-      sheet('Logbuch', log.trips
-        ? [`Beendete Fahrten: ${log.trips}`, `Davon geschafft: ${log.wins}`, log.best ? `Schnellste Fahrt: ${log.best} Minuten Bordzeit` : 'Noch keine Fahrt geschafft.']
-        : ['Hier stehen deine Fahrten, sobald du die erste beendet hast.'], [['Zurück', showMenu]]);
+      sheet(T('log'), log.trips
+        ? [T('logTrips', { n: log.trips }), T('logWins', { n: log.wins }), log.best ? T('logBest', { n: log.best }) : T('logNoWin')]
+        : [T('logEmpty')], [[T('back'), showMenu]]);
     }]);
-    if (installPrompt) items.push(['App installieren', async () => { const p = installPrompt; installPrompt = null; try { await p.prompt(); } catch { /* Der Browser hat abgelehnt */ } showMenu(); }]);
+    if (installPrompt) items.push([T('install'), async () => { const p = installPrompt; installPrompt = null; try { await p.prompt(); } catch { /* Der Browser hat abgelehnt */ } showMenu(); }]);
     buttons($('menuButtons'), items.map(([text], i) => [text, i]), (i) => items[i][1]());
     $('menu').hidden = false;
   }
   function pause() {
     save();
-    sheet('Pause', ['Deine Fahrt ist gespeichert.'], [['Weiter', resume], ['Anleitung', () => guide(pause)], ['Hauptmenü', showMenu]]);
+    sheet(T('pause'), [T('pauseText')], [[T('continue'), resume], [T('guide'), () => guide(pause)], [T('mainMenu'), showMenu]]);
   }
   $('pause').addEventListener('click', pause);
   addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installPrompt = e; if (!$('menu').hidden && $('sheet').hidden) showMenu(); });
@@ -203,20 +216,20 @@
   function refresh() {
     const b = game.boat;
     press($('time'), rate); press($('tabs'), station); press($('throttle'), b.throttle); press($('depth'), b.depthOrder);
-    $('tabs').children[2].textContent = SIM.isSurfaced(game) ? 'Brücke' : 'Periskop';
+    $('tabs').children[2].textContent = T(SIM.isSurfaced(game) ? 'bridge' : 'periscope');
     set('goal', `${SIM.recordedCount(game)}/${WORLD.ships.length}`);
     $('battery').style.width = b.battery * 100 + '%';
     $('alert').style.width = game.suspicion * 100 + '%'; $('alert').className = game.suspicion >= 0.4 ? 'hot' : '';
-    set('course', `Kurs ${deg(b.targetHeading)}`); $('dial').setAttribute('aria-valuenow', Math.round(b.targetHeading) % 360);
-    set('speedText', `Fahrt: ${SIM.THROTTLE[b.throttle].label}, ${Math.abs(b.speed).toFixed(1).replace('.', ',')} m/s`);
-    set('depthText', `Tiefe: ${Math.round(b.depth)} m`);
+    set('course', T('course', { a: deg(b.targetHeading) })); $('dial').setAttribute('aria-valuenow', Math.round(b.targetHeading) % 360);
+    set('speedText', T('speed', { order: T('throttle' + b.throttle), v: I18N.number(Math.abs(b.speed), 1) }));
+    set('depthText', T('depth', { d: Math.round(b.depth) }));
     let text = '';
-    if (station === 'control') text = `Wasser unter dem Kiel: ${Math.max(0, Math.round(SIM.depthAt(b.x, b.y) - b.depth))} m`;
-    if (station === 'sea' && !game.waypoint) text = 'Tippen setzt einen Wegpunkt';
+    if (station === 'control') text = T('underKeel', { d: Math.max(0, Math.round(SIM.depthAt(b.x, b.y) - b.depth)) });
+    if (station === 'sea' && !game.waypoint) text = T('tapHint');
     if (station === 'look' && SIM.canLook(game)) {
-      text = `Peilung ${deg(VIEWS.scope.bearing)}`;
+      text = T('bearing', { a: deg(VIEWS.scope.bearing) });
       const aim = game.aim;
-      if (aim) text += `, ${aim.close ? SIM.defs[aim.id].name : 'Schiff'}, ${(Math.round(aim.range / 50) * 50).toLocaleString('de-DE')} m` + (game.recorded[aim.id] >= 1 ? ', erfasst' : aim.close ? '' : ', zu weit');
+      if (aim) text += `, ${aim.close ? I18N.pickText(SIM.defs[aim.id].name) : T('ship')}, ${I18N.number(Math.round(aim.range / 50) * 50)} m` + (game.recorded[aim.id] >= 1 ? `, ${T('done')}` : aim.close ? '' : `, ${T('tooFar')}`);
     }
     set('readout', text);
     if (performance.now() > messageUntil) set('message', '');
@@ -242,7 +255,7 @@
       const hadWaypoint = !!game.waypoint;
       for (const ev of SIM.step(game, dt, looking ? { bearing: VIEWS.scope.bearing } : null)) {
         if (ev.type === 'end') { finish(); break; }
-        say(ev.text);
+        say(T(ev.key, { ship: ev.ship && I18N.pickText(SIM.defs[ev.ship].name), n: ev.n, harbour: WORLD.harbour.name }));
         if (rate > 1) { rate = 1; left = 0; }
       }
       if (hadWaypoint && !game.waypoint) tools();
@@ -259,7 +272,7 @@
   new ResizeObserver(resizeMenu).observe($('game'));
   setInterval(() => { if (running) save(); }, 5000);
   addEventListener('visibilitychange', () => { if (document.hidden && running) save(); });
-  $('sheet').hidden = true; resize(); resizeMenu(); open('control'); showMenu(); refresh();
+  $('sheet').hidden = true; resize(); resizeMenu(); open('control'); setLanguage(I18N.pick(savedLanguage(), navigator.language)); showMenu(); refresh();
   requestAnimationFrame(frame);
   // Nur auf einer eigenen Adresse, nicht eingebettet oder als lokale Datei
   if ('serviceWorker' in navigator && window.top === window && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});

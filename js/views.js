@@ -140,7 +140,7 @@
         g.globalAlpha = c.seen ? 1 : 0.5;
         marker(g, p.x, p.y, c.heading, ship.id === WORLD.escort.id ? C.red : C.sea2, map.zoom + 2);
         g.globalAlpha = 1;
-        if (map.zoom === 2) label(p.x, p.y - 9, SIM.defs[ship.id].name.split(' ')[0], 'paper' + (ship.id === WORLD.escort.id ? ' mark' : ''));
+        if (map.zoom === 2) label(p.x, p.y - 9, I18N.pickText(SIM.defs[ship.id].short), 'paper' + (ship.id === WORLD.escort.id ? ' mark' : ''));
       }
     }
     const a = s.boat.heading * RAD;
@@ -156,7 +156,7 @@
     if (!SIM.canLook(s)) {
       gradientDeep(g, W, H);
       for (let i = 0; i < 30; i++) rect(g, (i * 47 + t * 3) % W, (i * 31 + t * (2 + (i % 3))) % H, 1, 1, '#3f7674');
-      label(W / 2, H / 2, 'Zu tief für das Periskop', '');
+      label(W / 2, H / 2, I18N.T('tooDeep'), '');
       return;
     }
     const f = focal(W), horizon = Math.round(H / 2 + Math.sin(t * 0.9) * (surfaced ? 2.5 : 1));

@@ -20,11 +20,11 @@
     convoySpeed: 2.5,
     convoyStart: 1500,
     ships: [
-      { id: 'frachter', name: 'Frachter „Alma“', kind: 'cargo', length: 110, offset: 0 },
-      { id: 'tanker', name: 'Tanker „Bernstein“', kind: 'tanker', length: 130, offset: -330 },
-      { id: 'dampfer', name: 'Dampfer „Kormoran“', kind: 'liner', length: 120, offset: -660 },
+      { id: 'frachter', name: { de: 'Frachter „Alma“', en: 'Freighter “Alma”' }, short: { de: 'Frachter', en: 'Freighter' }, kind: 'cargo', length: 110, offset: 0 },
+      { id: 'tanker', name: { de: 'Tanker „Bernstein“', en: 'Tanker “Bernstein”' }, short: 'Tanker', kind: 'tanker', length: 130, offset: -330 },
+      { id: 'dampfer', name: { de: 'Dampfer „Kormoran“', en: 'Steamer “Kormoran”' }, short: { de: 'Dampfer', en: 'Steamer' }, kind: 'liner', length: 120, offset: -660 },
     ],
-    escort: { id: 'wachboot', name: 'Wachboot', kind: 'escort', length: 70 },
+    escort: { id: 'wachboot', name: { de: 'Wachboot', en: 'Patrol boat' }, short: { de: 'Wachboot', en: 'Patrol boat' }, kind: 'escort', length: 70 },
   };
   root.WORLD = WORLD;
   if (typeof module !== 'undefined') module.exports = WORLD;

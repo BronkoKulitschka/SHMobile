@@ -15,6 +15,8 @@ Hafen zurückkehren.
 - **Periskop oder Brücke:** Wischen dreht den Blick. Erfasst wird ein Schiff im Fadenkreuz bis 1.800 m.
 - **Kompass, Fahrt, Tiefe:** in jeder Ansicht bedienbar. Getaucht leert sich die Batterie, oben lädt sie.
 
+Die Sprache (Deutsch oder Englisch) folgt der Gerätesprache und lässt sich im Hauptmenü umstellen.
+
 ## Als App installieren
 
 Das Spiel ist eine PWA: Über eine `https`-Adresse geöffnet, lässt es sich installieren und läuft danach
@@ -24,6 +26,7 @@ auch offline. In Chrome auf Android erscheint dafür „App installieren“ im H
 
 | Datei | Inhalt |
 | --- | --- |
+| `js/i18n.js` | Alle Texte auf Deutsch und Englisch |
 | `js/world.js` | Alle Namen, Orte, Schiffe und die Route |
 | `js/sim.js` | Spielregeln ohne Darstellung |
 | `js/art.js` | Palette und im Code gezeichnete Pixelgrafik |

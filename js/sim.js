@@ -1,20 +1,22 @@
 // Spielregeln ohne Darstellung. Der Zustand ist reines JSON und lässt sich direkt speichern.
-// Alle Zahlen sind erfundene Spielwerte.
+// Alle Zahlen sind erfundene Spielwerte. Texte gibt es hier nicht, Ereignisse nennen nur ihren Schlüssel aus i18n.js.
 (function (root) {
   const WORLD = root.WORLD || require('./world.js');
   const RAD = Math.PI / 180;
 
+  // Zurück, Stopp, Klein, Halbe, Voll
   const THROTTLE = [
-    { label: 'Zurück', surface: -2, submerged: -1 },
-    { label: 'Stopp', surface: 0, submerged: 0 },
-    { label: 'Klein', surface: 2.5, submerged: 1.2 },
-    { label: 'Halbe', surface: 5, submerged: 2.3 },
-    { label: 'Voll', surface: 8, submerged: 3.5 },
+    { surface: -2, submerged: -1 },
+    { surface: 0, submerged: 0 },
+    { surface: 2.5, submerged: 1.2 },
+    { surface: 5, submerged: 2.3 },
+    { surface: 8, submerged: 3.5 },
   ];
+  // Oben, Periskop, Tief
   const DEPTHS = [
-    { label: 'Oben', depth: 0 },
-    { label: 'Periskop', depth: 12 },
-    { label: 'Tief', depth: 45 },
+    { depth: 0 },
+    { depth: 12 },
+    { depth: 45 },
   ];
   const RANGE = { bridge: 4500, scope: 3000, listen: 6000, record: 1800 };
   const RECORD_SECONDS = 4;
@@ -73,7 +75,7 @@
 
   function newGame() {
     const s = {
-      version: 1, time: 0, status: 'playing', reason: '',
+      version: 1, time: 0, status: 'playing',
       boat: { x: WORLD.start.x, y: WORLD.start.y, heading: WORLD.start.heading, targetHeading: WORLD.start.heading,
         speed: 0, throttle: 1, depth: 0, depthOrder: 0, battery: 1, scopeUp: false },
       waypoint: null, convoy: WORLD.convoyStart, ships: [], contacts: {}, recorded: {}, suspicion: 0,
@@ -96,7 +98,7 @@
     if (s.waypoint) {
       if (dist(b, s.waypoint) < 80) {
         s.waypoint = null; b.throttle = 1; b.targetHeading = b.heading;
-        events.push({ type: 'waypoint', text: 'Wegpunkt erreicht.' });
+        events.push({ type: 'waypoint', key: 'evWaypoint' });
       } else b.targetHeading = bearing(b, s.waypoint);
     }
     const surfaced = isSurfaced(s);
@@ -110,7 +112,7 @@
     const ny = b.y - Math.cos(b.heading * RAD) * b.speed * dt;
     const water = depthAt(nx, ny);
     if (water < 5 && water <= depthAt(b.x, b.y)) {
-      if (!s.aground) events.push({ type: 'aground', text: 'Zu flach! Dreh ab oder fahr zurück.' });
+      if (!s.aground) events.push({ type: 'aground', key: 'evAground' });
       s.aground = true; b.speed = 0; b.throttle = 1; s.waypoint = null;
     } else {
       if (water > 8) s.aground = false;
@@ -124,7 +126,7 @@
     const drain = 0.00008 + 0.000035 * b.speed * b.speed;
     const before = b.battery;
     b.battery = clamp(b.battery + (isSurfaced(s) ? 0.0015 : -drain) * dt, 0, 1);
-    if (before >= 0.2 && b.battery < 0.2) events.push({ type: 'battery', text: 'Batterie fast leer. Oben lädt sie wieder.' });
+    if (before >= 0.2 && b.battery < 0.2) events.push({ type: 'battery', key: 'evBattery' });
   }
 
   function stepShips(s, dt) {
@@ -166,8 +168,8 @@
     }
     s.suspicion = clamp(s.suspicion + (rise || -0.01) * dt, 0, 1);
     if (rise) s.lastKnown = { x: s.boat.x, y: s.boat.y };
-    if (before < 0.4 && s.suspicion >= 0.4) events.push({ type: 'alert', text: 'Das Wachboot sucht dich. Tief und langsam weg!' });
-    if (s.suspicion >= 1) { s.status = 'lost'; s.reason = 'Das Wachboot hat dich gestellt.'; events.push({ type: 'end' }); }
+    if (before < 0.4 && s.suspicion >= 0.4) events.push({ type: 'alert', key: 'evAlert' });
+    if (s.suspicion >= 1) { s.status = 'lost'; events.push({ type: 'end' }); }
   }
 
   function stepContacts(s, events) {
@@ -186,7 +188,7 @@
         s.contacts[ship.id] = { time: -1e9, seen: false, heard: true, x: 0, y: 0, heading: 0 };
       } else if (c) { c.seen = false; c.heard = heard; }
     }
-    if (fresh) events.push({ type: 'contact', text: see ? 'Schiffe in Sicht!' : 'Geräusche im Horchgerät.' });
+    if (fresh) events.push({ type: 'contact', key: see ? 'evSeen' : 'evHeard' });
   }
 
   // view: { bearing } bei Blick durch Periskop oder von der Brücke, sonst null
@@ -207,7 +209,7 @@
     s.recorded[best.id] = Math.min(1, have + dt / RECORD_SECONDS);
     if (s.recorded[best.id] >= 1) {
       const left = WORLD.ships.length - recordedCount(s);
-      events.push({ type: 'recorded', text: `${defs[best.id].name} erfasst. ` + (left ? `Noch ${left}.` : `Zurück nach ${WORLD.harbour.name}!`) });
+      events.push({ type: 'recorded', key: left ? 'evRecorded' : 'evAllRecorded', ship: best.id, n: left });
     }
   }
   const recordedCount = (s) => WORLD.ships.filter((d) => s.recorded[d.id] >= 1).length;
