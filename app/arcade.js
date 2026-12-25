@@ -120,19 +120,21 @@
     lobby();
   }
   // Ein Handy klopft mit dem Raumcode an
-  async function admit(mine, text, reply) {
-    if (room !== mine) return;
-    if (mine.arena) return reply({ no: 'arcBusy' });
-    if (mine.players.length + mine.knocking >= ARENA.RULES.players) return reply({ no: 'arcFull' });
-    let offer;
-    try { offer = NET.decode(String(text)); } catch (e) { return reply({ no: e.message === 'version' ? 'arcVersion' : 'arcNoWay' }); }
-    if (offer.type !== 'offer') return reply({ no: 'arcNoWay' });
+  async function admit(mine, offer, reply) {
+    if (room !== mine || mine.knocking > 8) return;
     const link = NET.createLink();
     mine.knocking++;
     const settle = () => { clearTimeout(timer); mine.knocking--; }, timer = setTimeout(() => link.close(), 20000);
     link.onclose = settle;
-    link.onopen = () => { settle(); if (room === mine && !mine.arena) enroll(mine, link); else { link.onclose = () => {}; link.close(); } };
-    try { reply({ answer: await link.accept(offer) }); } catch { link.close(); reply({ no: 'arcNoWay' }); }
+    link.onopen = () => {
+      settle(); link.onclose = () => {};
+      // Absagen gehen schon über die direkte Leitung
+      const why = offer.v !== NET.PROTOCOL ? 'arcVersion' : mine.arena ? 'arcBusy' : mine.players.length >= ARENA.RULES.players ? 'arcFull' : null;
+      if (room !== mine) return link.close();
+      if (!why) return enroll(mine, link);
+      link.send({ t: 'no', why }); setTimeout(link.close, 1000);
+    };
+    try { await link.accept({ id: 0, sdp: offer.sdp }); reply({ sdp: link.pc.localDescription.sdp, v: NET.PROTOCOL }); } catch { link.close(); }
   }
   function enroll(mine, link) {
     const slot = ARENA.BOATS.findIndex((_, i) => !mine.players.includes(i));
@@ -250,10 +252,11 @@
     link.onmessage = (m) => fromHost(mine, m);
     link.onopen = () => { clearTimeout(timer); if (!current()) return link.close(); mine.pending = null; mine.links.set(-1, link); };
     try {
-      const r = await MEET.join(code, await link.invite(0));
+      await link.invite(0);
+      const answer = await MEET.join(code, { sdp: link.pc.localDescription.sdp, v: NET.PROTOCOL });
       if (!current()) return;
-      if (r.no) return giveUp(r.no in I18N.TEXTS.de ? r.no : 'arcNoWay');
-      await link.complete(NET.decode(String(r.answer)));
+      if (answer.v !== NET.PROTOCOL) return giveUp('arcVersion');
+      await link.complete(answer);
     } catch (e) { giveUp({ offline: 'arcNoCode', missing: 'arcNoRoom', 'no-address': 'arcNoWlan' }[e.message] || 'arcNoWay'); }
   }
   async function scanInvite() {
@@ -288,6 +291,7 @@
   function fromHost(mine, m) {
     if (room !== mine) return;
     if (m.t === 'room') { mine.me = m.you; mine.players = m.players; mine.scores = m.scores; lobby(); }
+    if (m.t === 'no') { closeRoom(); return fail(m.why in I18N.TEXTS.de ? m.why : 'arcNoWay', enterCode); }
     if (m.t === 'start') begin(m.view);
     if (m.t === 'view' && game && m.view.time >= game.time - 4) receive(m.view);
     if (m.t === 'news') news(m.list);

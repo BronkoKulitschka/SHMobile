@@ -7,6 +7,11 @@
   const pickLetters = (n) => Array.from(crypto.getRandomValues(new Uint32Array(n)), (v) => LETTERS[v % LETTERS.length]).join('');
   const clean = (text) => [...String(text).toUpperCase()].filter((c) => LETTERS.includes(c)).join('').slice(0, LENGTH);
 
+  // Der Dienst reicht nur echte Verbindungsangebote im Format von PeerJS weiter und trennt sonst die Leitung.
+  // offer und answer sind { sdp, v }: Verbindungsbeschreibung und Fassung des Spiels.
+  const wrap = (type, { sdp, v }, connectionId) => ({ sdp: { type, sdp }, type: 'data', connectionId, label: 'nebelsund', reliable: true, serialization: 'json', metadata: { v } });
+  const unwrap = (p) => (typeof p?.sdp?.sdp === 'string' ? { sdp: p.sdp.sdp, v: p.metadata?.v } : null);
+
   // Meldet sich unter einem Namen beim Vermittler an. on: { message(m), closed() }
   function connect(id, token, on) {
     const ws = new WebSocket(`${MEET.server}?key=peerjs&id=${id}&token=${token}&version=1.5.5`);
@@ -38,7 +43,8 @@
           if (m.type === 'OPEN') events.onopen(code);
           if (m.type === 'ID-TAKEN') { line.close(); code = pickLetters(LENGTH); start(); }
           if (m.type === 'ERROR') { line.close(); again(); }
-          if (m.type === 'OFFER' && m.src && m.payload) { const via = line; events.onguest(m.payload.code, (payload) => via.send({ type: 'ANSWER', dst: m.src, payload })); }
+          const offer = m.type === 'OFFER' && m.src ? unwrap(m.payload) : null, via = line;
+          if (offer) events.onguest(offer, (answer) => via.send({ type: 'ANSWER', dst: m.src, payload: wrap('answer', answer, m.payload.connectionId) }));
         },
         closed: again,
       });
@@ -56,8 +62,8 @@
       const end = (act, value) => { clearTimeout(timer); line.close(); act(value); };
       const line = connect(PREFIX + 'gast-' + pickLetters(12), pickLetters(12), {
         message(m) {
-          if (m.type === 'OPEN') { line.send({ type: 'OFFER', dst: room, payload: { code: offer } }); timer = setTimeout(() => end(failed, new Error('missing')), PATIENCE); }
-          if (m.type === 'ANSWER' && m.src === room && m.payload) end(done, m.payload);
+          if (m.type === 'OPEN') { line.send({ type: 'OFFER', dst: room, payload: wrap('offer', offer, 'dc_' + pickLetters(10)) }); timer = setTimeout(() => end(failed, new Error('missing')), PATIENCE); }
+          if (m.type === 'ANSWER' && m.src === room && unwrap(m.payload)) end(done, unwrap(m.payload));
           if (m.type === 'EXPIRE' || m.type === 'LEAVE') end(failed, new Error('missing'));
           if (m.type === 'ERROR' || m.type === 'ID-TAKEN') end(failed, new Error('offline'));
         },
