@@ -68,6 +68,9 @@ QR-Inhalt, muss `PROTOCOL` in `app/net.js` erhöht werden. Die Kamera funktionie
 Zum Lesen und Zeichnen der QR-Codes dienen [jsQR](https://github.com/cozmo/jsQR) 1.4.0 (Apache-2.0, `vendor/LICENSE-jsqr.txt`) und
 [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) 2.0.4 (MIT, `vendor/LICENSE-qrcode.txt`).
 
+Die Ansichten sind etwa 360 Bildpunkte breit. Jeder Bildpunkt ist eine ganze Zahl echter Bildschirmpixel groß,
+damit alle Kanten scharf bleiben (`pixelSize` in `app/main.js`).
+
 Alle Zahlen sind erfundene Spielwerte.
 
 Tests: `npm test` (Node 18 oder neuer)
