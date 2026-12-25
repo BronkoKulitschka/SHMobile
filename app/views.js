@@ -422,7 +422,7 @@
       if (c.echo) {
         // Sonar-Echo: nur ein Kreis, irgendwo darin war das Boot
         if (age > ARENA.RULES.sonar.fresh) continue;
-        const p = project(c, W, H), r = Math.max(8, ARENA.RULES.sonar.error * k);
+        const p = project(c, W, H), r = Math.max(8, (c.r || ARENA.RULES.sonar.error) * k);
         g.globalAlpha = 1 - (age / ARENA.RULES.sonar.fresh) * 0.7;
         ring(g, p.x, p.y, r, C.red, 10, 3); ring(g, p.x, p.y, r * 0.7, C.red, 20, 1);
         rect(g, p.x - 2, p.y - 2, 4, 4, C.red); g.globalAlpha = 1;
@@ -678,7 +678,9 @@
     for (const [x, y, k, c] of lights) { const r = SIM.clamp(k * 0.7, 1, 4); g.globalAlpha = 0.3; disc(g, x, y, r * 2.4 + 1, c); g.globalAlpha = 1; disc(g, x, y, r - 0.5, c); }
     rain(g, W, H, t, day.rain);
     // Vorhaltemarke für erfasste Schiffe
+    const gun = globalThis.CRAFT && CRAFT.of(b.type).weapon === 'gun';
     if (SIM.canShoot(s)) for (const x of s.ships) {
+      if (gun && x.low) continue; // Granaten treffen keine getauchten Boote
       if (x.sunkAt !== undefined || !(s.recorded[x.id] >= 1) || SIM.dist(x, b) > range) continue;
       const lead = SIM.aimBearing ? SIM.aimBearing(s, x) : SIM.leadBearing(b, x);
       if (lead === null || !inFront(lead)) continue;
