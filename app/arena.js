@@ -94,7 +94,7 @@
       if (o === p || !alive(o)) continue;
       const d = SIM.dist(p.boat, o.boat);
       if (d < S.heard) { o.pinged[p.id] = arena.time + S.trace; tell(o, 'arcPinged'); }
-      if (p.contacts[o.id]?.seen || d > (SIM.canLook(o) ? S.range : S.deep) || !lineClear(p.boat, o.boat)) continue;
+      if (p.contacts[o.id]?.seen || d > (SIM.canLook(o) ? S.range : S.deep) || !SIM.lineClear(p.boat, o.boat)) continue;
       const a = arena.random() * 2 * Math.PI, off = Math.sqrt(arena.random()) * S.error;
       p.contacts[o.id] = { x: o.boat.x + Math.sin(a) * off, y: o.boat.y + Math.cos(a) * off, heading: 0, time: arena.time, seen: false, heard: false, echo: true };
       echo = true;
@@ -163,13 +163,7 @@
 
   function sees(a, b) {
     const eye = SIM.isSurfaced(a) ? 'surface' : a.boat.scopeUp ? 'scope' : null, target = SIM.isSurfaced(b) ? 'surface' : b.boat.scopeUp ? 'scope' : null;
-    return !!eye && !!target && SIM.dist(a.boat, b.boat) < RULES.sight[eye][target] && lineClear(a.boat, b.boat);
-  }
-  // Inseln verdecken die Sicht
-  function lineClear(a, b) {
-    const n = Math.ceil(SIM.dist(a, b) / 100);
-    for (let i = 1; i < n; i++) if (SIM.depthAt(a.x + ((b.x - a.x) * i) / n, a.y + ((b.y - a.y) * i) / n) < 0) return false;
-    return true;
+    return !!eye && !!target && SIM.dist(a.boat, b.boat) < RULES.sight[eye][target] && SIM.lineClear(a.boat, b.boat);
   }
   const hears = (a, b) => !SIM.isSurfaced(a) && Math.abs(a.boat.speed) < 2 && SIM.dist(a.boat, b.boat) < 300 + Math.abs(b.boat.speed) * 650;
 

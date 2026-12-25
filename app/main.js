@@ -16,7 +16,7 @@
     try { return { trips: 0, wins: 0, best: 0, sunk: 0, ...JSON.parse(localStorage.getItem(LOG)) }; } catch { return { trips: 0, wins: 0, best: 0, sunk: 0 }; }
   }
   function load() {
-    try { const s = JSON.parse(localStorage.getItem(SAVE)); return s && s.version === 1 && s.status === 'playing' ? SIM.upgrade(s) : null; } catch { return null; }
+    try { const s = JSON.parse(localStorage.getItem(SAVE)); return SIM.usable(s) ? SIM.upgrade(s) : null; } catch { return null; }
   }
   function save() {
     if (game.drill || game.arcade) return; // Übungen und Arcade lassen die gespeicherte Fahrt unberührt
@@ -237,6 +237,7 @@
     else if (isIOS && !embedded && !installed()) items.push([T('install'), iosGuide]);
     buttons($('menuButtons'), items.map(([text], i) => [text, i]), (i) => items[i][1]());
     $('menu').hidden = false;
+    freshen();
   }
   function pause() {
     // Die anderen spielen weiter, deshalb hält hier nichts an
@@ -312,7 +313,7 @@
     if (station === 'look' && SIM.canLook(game)) {
       text = T('bearing', { a: deg(VIEWS.scope.bearing) });
       const aim = game.aim;
-      if (aim) text += `, ${aim.close ? I18N.pickText(SIM.defs[aim.id].name) : T('ship')}, ${I18N.number(Math.round(aim.range / 50) * 50)} m` + (game.recorded[aim.id] >= 1 ? `, ${T('done')}` : aim.close ? '' : `, ${T('tooFar')}`);
+      if (aim) text += `, ${aim.close ? I18N.pickText(SIM.defs[aim.id].name) : T('ship')}, ${I18N.number(Math.round(aim.range / 50) * 50)}\u00a0m` + (game.recorded[aim.id] >= 1 ? `, ${T('done')}` : aim.close ? '' : `, ${T('tooFar')}`);
     }
     set('readout', text);
     // In Übungen steht unten die aktuelle Aufgabe, kurz überdeckt von Meldungen
@@ -349,6 +350,15 @@
       if (hadWaypoint && !game.waypoint) tools();
     }
   }
+  // Sucht beim Start sofort nach einer neuen Fassung. Ist sie fertig geladen, startet sie im Hauptmenü von selbst,
+  // sonst beim nächsten Öffnen des Hauptmenüs. Eine laufende Fahrt oder Arcade-Runde wird nie unterbrochen.
+  let updated = false;
+  function freshen() { if (updated && !running && !ARCADE.room && !$('menu').hidden && $('sheet').hidden && $('arcade').hidden) { updated = false; location.reload(); } }
+  function keepFresh() {
+    const sw = navigator.serviceWorker, had = !!sw.controller;
+    sw.addEventListener('controllerchange', () => { if (had) { updated = true; freshen(); } });
+    sw.register('sw.js').then((r) => { if (had) return r.update(); }).catch(() => {});
+  }
   let last = 0;
   function frame(now) {
     const real = Math.min(0.1, (now - last) / 1000 || 0); last = now;
@@ -368,6 +378,6 @@
   $('sheet').hidden = true; resize(); resizeMenu(); open('control'); setLanguage(I18N.pick(savedLanguage(), navigator.language)); showMenu(); ARCADE.init(arcadeHooks); refresh();
   requestAnimationFrame(frame);
   // Nur auf einer eigenen Adresse, nicht eingebettet oder als lokale Datei
-  if ('serviceWorker' in navigator && !embedded && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
+  if ('serviceWorker' in navigator && !embedded && location.protocol.startsWith('http')) keepFresh();
   window.NEBELSUND = { get game() { return game; }, open, advance };
 })();

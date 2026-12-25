@@ -99,7 +99,8 @@ header { display: flex; gap: 10px; align-items: center; padding: 6px 8px; }
 
 @media (orientation: landscape) and (max-height: 560px) {
   #game { max-width: none; grid-template: auto auto minmax(0, 1fr) / minmax(0, 1fr) 330px; }
-  header { grid-area: 1 / 2; }
+  header { grid-area: 1 / 2; gap: 6px; }
+  .stat { font-size: 15px; }
   #stage { grid-area: 1 / 1 / 4 / 2; }
   #tabs { grid-area: 2 / 2; }
   #controls { grid-area: 3 / 2; align-content: start; }

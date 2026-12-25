@@ -162,3 +162,22 @@ test('Torpedo-Funktionen arbeiten mit beliebigen Startpunkten und Zielen', () =>
   }
   assert.ok(hit);
 });
+
+test('Inseln verdecken die Sicht: kein Erfassen und kein Entdecken durch Land', () => {
+  const s = SIM.newGame(), isle = WORLD.islands.find((i) => i.name === 'Langskär');
+  const ship = s.ships.find((x) => x.id === 'tanker');
+  while (Math.abs(ship.x - isle.x) > 150) SIM.step(s, 0.25, null);
+  place(s, isle.x, isle.y + 1300);
+  assert.ok(SIM.dist(s.boat, ship) < SIM.RANGE.bridge);
+  s.contacts = {};
+  assert.equal(SIM.lineClear(s.boat, ship), false);
+  const events = SIM.step(s, 0.01, { bearing: SIM.bearing(s.boat, ship) });
+  assert.equal(s.contacts.tanker?.seen ?? false, false);
+  assert.equal(s.aim, null);
+  assert.ok(!events.some((e) => e.type === 'recorded'));
+});
+
+test('Beschädigte Spielstände werden erkannt', () => {
+  assert.equal(SIM.usable(JSON.parse(JSON.stringify(SIM.newGame()))), true);
+  for (const bad of [null, 7, {}, { version: 1, status: 'playing' }, { ...SIM.newGame(), ships: [{ id: 'unbekannt' }] }, { ...SIM.newGame(), boat: null }, { ...SIM.newGame(), status: 'won' }]) assert.equal(SIM.usable(bad), false);
+});

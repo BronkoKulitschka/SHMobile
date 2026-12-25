@@ -1,7 +1,7 @@
 // Offline-Betrieb: Eine Fassung wird immer als Ganzes gespeichert und als Ganzes ausgeliefert.
 // So treffen nie Dateien aus zwei Versionen aufeinander. Eine neue Fassung gilt ab dem nächsten Start.
 const PREFIX = 'nebelsund-';
-const VERSION = 'b337848280'; // setzt tools/stamp.js
+const VERSION = 'cf51844f24'; // setzt tools/stamp.js
 const CACHE = PREFIX + VERSION;
 const APP = ['style.css', 'arcade.css', 'i18n.js', 'world.js', 'drills.js', 'sim.js', 'art.js', 'views.js', 'sound.js', 'net.js', 'meet.js', 'arena.js', 'arcade.js', 'main.js'].map((f) => `app/${f}?v=${VERSION}`);
 const VENDOR = ['jsqr.js', 'qrcode.js'].map((f) => `vendor/${f}?v=${VERSION}`);
@@ -13,7 +13,8 @@ async function store() {
   // Der Server kann kurz nach einem Update noch die alte Startseite liefern. Dann später erneut versuchen.
   if (!start.ok || !html.includes(`data-version="${VERSION}"`)) throw new Error('Startseite passt nicht zur Version');
   const cache = await caches.open(CACHE);
-  await cache.addAll(FILES.map((f) => new Request(f, { cache: 'reload' })));
+  // Schon geladene Dateien dieser Fassung bleiben liegen, wenn das Laden beim letzten Mal abgebrochen ist
+  await Promise.all(FILES.map(async (f) => { if (!(await cache.match(f))) await cache.add(new Request(f, { cache: 'reload' })); }));
   await cache.put('./', start);
 }
 self.addEventListener('install', (e) => { e.waitUntil(store().then(() => self.skipWaiting())); });

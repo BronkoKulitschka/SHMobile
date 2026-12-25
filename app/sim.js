@@ -53,6 +53,13 @@
     return true;
   }
 
+  // Inseln verdecken die Sicht
+  function lineClear(a, b) {
+    const n = Math.ceil(dist(a, b) / 100);
+    for (let i = 1; i < n; i++) if (depthAt(a.x + ((b.x - a.x) * i) / n, a.y + ((b.y - a.y) * i) / n) < 0) return false;
+    return true;
+  }
+
   const legs = WORLD.route.map((p, i) => {
     const q = WORLD.route[(i + 1) % WORLD.route.length];
     const a = { x: p[0], y: p[1] }, b = { x: q[0], y: q[1] };
@@ -105,6 +112,9 @@
   }
   // Ergänzt Spielstände aus der Zeit vor den Torpedos
   function upgrade(s) { return { torpedoes: [], ammo: TORPEDO.count, reload: 0, fired: 0, sunk: 0, ...s }; }
+  // Ein beschädigter Spielstand soll den Start nicht verhindern
+  const usable = (s) => !!s && s.version === 1 && s.status === 'playing' && Number.isFinite(s.time) && Number.isFinite(s.boat?.x) && Number.isFinite(s.boat?.y)
+    && Array.isArray(s.ships) && s.ships.length > 0 && s.ships.every((x) => defs[x?.id]) && !!s.contacts && !!s.recorded;
   const drillOf = (s) => (s.drill ? DRILLS[s.drill.id] : null);
   function stepDrill(s, events) {
     const d = drillOf(s);
@@ -256,7 +266,7 @@
     for (const ship of s.ships) {
       if (ship.sunkAt !== undefined) continue;
       const r = noticeRange(s, defs[ship.id].kind), d = dist(ship, s.boat);
-      if (d < r) rise = Math.max(rise, 0.012 + 0.06 * (1 - d / r));
+      if (d < r && (rise < 0.012 + 0.06 * (1 - d / r)) && (!canLook(s) || lineClear(ship, s.boat))) rise = Math.max(rise, 0.012 + 0.06 * (1 - d / r));
     }
     s.suspicion = clamp(s.suspicion + (rise || -0.01) * dt, 0, s.drill && drillOf(s).safe ? 0.99 : 1);
     if (rise) s.lastKnown = { x: s.boat.x, y: s.boat.y };
@@ -272,7 +282,7 @@
     for (const ship of s.ships) {
       if (ship.sunkAt !== undefined) continue;
       const d = dist(ship, b), c = s.contacts[ship.id];
-      const seen = d < see, heard = !seen && d < hear;
+      const seen = d < see && lineClear(b, ship), heard = !seen && d < hear;
       if (seen) {
         if (!c || s.time - c.time > 240) fresh = true;
         s.contacts[ship.id] = { x: ship.x, y: ship.y, heading: ship.heading, time: s.time, seen, heard: false };
@@ -294,7 +304,7 @@
       if (!ship || ship.sunkAt !== undefined) continue;
       const off = Math.abs(angleDiff(bearing(s.boat, ship), view.bearing)), range = dist(ship, s.boat);
       const see = isSurfaced(s) ? RANGE.bridge : RANGE.scope;
-      if (off < RECORD_ANGLE && range < see && (!best || off < best.off)) best = { id: d.id, off, range };
+      if (off < RECORD_ANGLE && range < see && (!best || off < best.off) && lineClear(s.boat, ship)) best = { id: d.id, off, range };
     }
     if (!best) return;
     s.aim = { id: best.id, range: best.range, close: best.range < RANGE.record };
@@ -325,7 +335,7 @@
     return events;
   }
 
-  const SIM = { THROTTLE, DEPTHS, RANGE, TORPEDO, SINK_SECONDS, defs, legs, routeLength, clamp, norm, angleDiff, dist, bearing, coastRadius, depthAt, pathClear,
+  const SIM = { THROTTLE, DEPTHS, RANGE, TORPEDO, SINK_SECONDS, defs, legs, routeLength, clamp, norm, angleDiff, dist, bearing, coastRadius, depthAt, pathClear, lineClear, usable,
     routePoint, escortStation, newGame, newDrill, drillOf, nextStep, targetCount, upgrade, canShoot, fire, launch, moveTorpedo, torpedoHits, leadBearing, step, stepBoat, isSurfaced, canLook, noticeRange };
   root.SIM = SIM;
   if (typeof module !== 'undefined') module.exports = SIM;

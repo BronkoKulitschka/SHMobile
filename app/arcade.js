@@ -217,7 +217,8 @@
     if (room !== mine) return;
     mine.links.delete(slot); mine.players = mine.players.filter((s) => s !== slot);
     if (mine.arena) ARENA.leave(mine.arena, slot);
-    if (mine.scores) mine.scores = mine.scores.filter((s) => s.slot !== slot);
+    // Geht der Sieger, gilt das Ergebnis nicht mehr. Sonst stünde dort fälschlich „Unentschieden“.
+    if (mine.scores) { const top = mine.scores[0]; mine.scores = top && top.score && top.slot === slot ? null : mine.scores.filter((s) => s.slot !== slot); }
     tellRoom(); if (screen === 'lobby') lobby();
   }
   function startRound() {
@@ -237,7 +238,7 @@
   function enterCode() {
     const input = el('input', { type: 'text', maxLength: MEET.LENGTH, autocomplete: 'off', spellcheck: false, enterKeyHint: 'go' });
     input.setAttribute('autocapitalize', 'characters'); input.setAttribute('aria-label', T('arcCode'));
-    const go = () => { const code = MEET.clean(input.value); if (code.length === MEET.LENGTH) joinCode(code); else input.focus(); };
+    const go = () => { const code = MEET.clean(input.value); if (code.length === MEET.LENGTH) joinCode(code); else if (input.value.trim()) fail('arcNoRoom', enterCode); else input.focus(); };
     input.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') go(); });
     show('code', T('arcJoin'), [paragraph(T('arcEnter')), input], [[T('arcEnterRoom'), go], [T('arcUseQr'), scanInvite], [T('back'), open]]);
     input.focus();
