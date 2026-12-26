@@ -1,0 +1,91 @@
+// Testspieler: spielt Einsätze ohne Oberfläche durch, für test/missions.test.js und zum Abstimmen der Schwierigkeit.
+// Aufruf: node tools/autoplay.js [Einsatz] [Bootstyp] [Läufe]
+const WORLD = require('../app/world.js');
+const SIM = require('../app/sim.js');
+const { MISSIONS } = require('../app/missions.js');
+const CAREER = require('../app/career.js');
+
+// Wegsuche auf einem groben Raster, damit der Testspieler Inseln umfährt
+const CELL = 250, N = WORLD.size / CELL, open = [];
+for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) open.push(SIM.depthAt((x + 0.5) * CELL, (y + 0.5) * CELL) > 35);
+const cell = (p) => Math.min(N - 1, Math.max(0, Math.floor(p.y / CELL))) * N + Math.min(N - 1, Math.max(0, Math.floor(p.x / CELL)));
+const middle = (i) => ({ x: ((i % N) + 0.5) * CELL, y: (Math.floor(i / N) + 0.5) * CELL });
+function search(from, to) {
+  const start = cell(from), goal = cell(to), prev = new Map([[goal, null]]), queue = [goal];
+  while (queue.length && !prev.has(start)) {
+    const i = queue.shift(), x = i % N, y = Math.floor(i / N);
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]]) {
+      const a = x + dx, b = y + dy, j = b * N + a;
+      if (a >= 0 && b >= 0 && a < N && b < N && (open[j] || j === start) && !prev.has(j)) { prev.set(j, i); queue.push(j); }
+    }
+  }
+  let i = start, best = null;
+  for (let n = 0; n < 200 && i !== undefined && i !== null; n++) { i = prev.get(i); if (i != null && SIM.pathClear(from, middle(i))) best = middle(i); }
+  return best || to;
+}
+
+// Nur alle paar Sekunden neu planen, das hält die Tests schnell
+function planner() {
+  let until = -1, key = '', point = null;
+  return (s, to) => {
+    const k = `${cell(to)}`;
+    if (s.time >= until || k !== key || SIM.dist(s.boat, point) < 60) { point = SIM.pathClear(s.boat, to) ? to : search(s.boat, to); until = s.time + 10; key = k; }
+    return point;
+  };
+}
+
+// Spielt wie ein geübter Mensch: oben anfahren, getaucht lauern, schießen, tief weg, nach Hause.
+function play(s, limit = 9000) {
+  const b = s.boat, end = s.time + limit;
+  let evade = false;
+  const way = planner();
+  while (s.status === 'playing' && s.time < end) {
+    let view = null;
+    const goal = s.plan.goals.find((q) => !SIM.met(s, q)), escorts = s.ships.filter((x) => SIM.isEscort(x.id) && x.sunkAt === undefined);
+    const guard = Math.min(1e9, ...escorts.map((x) => SIM.dist(x, b)));
+    if (s.suspicion > 0.4 && guard < 2500) evade = true;
+    if (s.suspicion <= 0.05 || guard > 3000) evade = false;
+    b.scopeUp = false;
+    const go = (p, depthOrder, throttle) => { b.targetHeading = SIM.bearing(b, way(s, p)); b.depthOrder = depthOrder; b.throttle = throttle; };
+    if (evade) {
+      const from = escorts.sort((p, q) => SIM.dist(p, b) - SIM.dist(q, b))[0];
+      // Weg vom Verfolger, aber nur ins tiefe Wasser
+      const away = SIM.bearing(from, b), turns = [0, 30, -30, 60, -60, 90, -90, 130, -130];
+      const spot = (a) => ({ x: b.x + Math.sin((a * Math.PI) / 180) * 500, y: b.y - Math.cos((a * Math.PI) / 180) * 500 });
+      const free = turns.map((k) => spot(away + k)).find((p) => p.x > 200 && p.y > 200 && p.x < 9800 && p.y < 9800 && SIM.depthAt(p.x, p.y) > 50 && SIM.pathClear(b, p));
+      go(free || WORLD.harbour, 2, guard < 85 ? 4 : guard < 500 ? 2 : 3);
+      if (guard < 400) SIM.dropDecoy(s);
+    } else if (!goal || (s.ammo < 1 && goal.type === 'sink')) {
+      if (SIM.dist(b, WORLD.harbour) < 300) b.throttle = 1; else go(WORLD.harbour, guard < 2200 ? 1 : 0, guard < 2200 ? 3 : 4);
+    } else if (goal.type === 'visit') {
+      const d = SIM.dist(b, goal);
+      if (d < 150) { b.throttle = 1; b.depthOrder = guard > 1500 || s.visited ? 0 : 1; } else go(goal, d < 2500 ? 1 : 0, d < 2500 ? 3 : 4);
+    } else {
+      const want = (x) => !SIM.isEscort(x.id) && x.sunkAt === undefined && (!goal.ids || goal.ids.includes(x.id)) && !(goal.type === 'scan' && s.recorded[x.id] >= 1);
+      const ship = s.ships.filter(want).sort((p, q) => SIM.dist(p, b) - SIM.dist(q, b))[0];
+      const d = SIM.dist(ship, b), lead = SIM.dist(ship, b) / 5, a = ship.heading * Math.PI / 180, q = s.plan.groups[ship.group];
+      const ahead = q.speed ? SIM.pathPoint(SIM.pathOf(q), s.convoy[ship.group] + ship.offset + Math.min(lead, 700) * (ship.v || 0)) : { x: ship.x + Math.cos(a) * 900, y: ship.y + Math.sin(a) * 900 };
+      if (d > 2300 && guard > 2200) go(ahead, 0, 4);
+      else if (d > 1100) go(ahead, 1, 3);
+      else { b.depthOrder = 1; b.throttle = 1; }
+      if (d < 1300 && SIM.canLook(s) && SIM.lineClear(b, ship)) {
+        b.scopeUp = !SIM.isSurfaced(s);
+        const aim = s.recorded[ship.id] >= 1 ? SIM.aimBearing(s, ship) : null;
+        if (aim !== null && goal.type === 'sink' && !s.torpedoes.length) SIM.fire(s, aim);
+        view = { bearing: aim ?? SIM.bearing(b, ship) };
+      }
+    }
+    SIM.step(s, 0.25, view);
+  }
+  return s;
+}
+
+module.exports = { play };
+
+if (require.main === module) {
+  const [only, type = 'standard', runs = 3] = process.argv.slice(2);
+  for (const m of MISSIONS) if (!only || only === m.id) for (let seed = 1; seed <= runs; seed++) {
+    const s = play(SIM.newGame(type, { ...m, seed }));
+    console.log(m.id, type, s.status, s.reason || '', `${Math.round((s.time - s.began) / 60)} min, versenkt ${s.sunk}, Schüsse ${s.fired}, Rumpf ${s.boat.hull}/${s.boat.maxHull}, Alarm ${s.alerts}, Sterne ${CAREER.score(s).list.map(Number).join('')}, Ort ${Math.round(s.boat.x)}/${Math.round(s.boat.y)}`);
+  }
+}

@@ -122,7 +122,7 @@
       const kind = craftOf(s), quiet = kind.screw === 'sub' ? 0.6 : 1, gain = near(at.range, up ? 1600 : 6000) * ears * quiet;
       if (gain > 0.004) m.screws.push({ id: s.id, loop: kind.screw, rate: clamp(kind.turns * (0.8 + 0.06 * (s.v || 3)), 0.4, 2.2), gain, pan: at.pan });
       // Das suchende Wachboot horcht hörbar: je näher, desto schneller
-      if (!game.arcade && !up && SIM.defs[s.id]?.kind === 'escort' && game.suspicion >= 0.4 && at.range < 3000) {
+      if (!game.arcade && !up && SIM.isEscort(s.id) && game.suspicion >= 0.4 && at.range < 3000) {
         ambient.push({ name: 'search', every: 1.4 + at.range / 700, steady: true, opts: outside(game, where, s, 3000) });
       }
     }
