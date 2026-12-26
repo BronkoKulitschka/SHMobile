@@ -89,7 +89,8 @@ test('Flaches Wasser begrenzt die Tauchtiefe', () => {
 
 test('Aufgetaucht neben dem Wachboot wird man gestellt, tief und still nicht', () => {
   const loud = SIM.newGame();
-  run(loud, 120, null, (s) => { const e = s.ships[3]; place(s, e.x + 500, e.y); });
+  place(loud, loud.ships[3].x + 500, loud.ships[3].y);
+  run(loud, 240);
   assert.equal(loud.status, 'lost');
   const quiet = SIM.newGame();
   quiet.boat.depth = 45; quiet.boat.depthOrder = 2;

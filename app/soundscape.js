@@ -18,6 +18,10 @@
     tanker: { screw: 'cargo', turns: 0.8 },
     liner: { screw: 'cargo', turns: 1.2 },
     escort: { screw: 'escort', turns: 1 },
+    ore: { screw: 'cargo', turns: 0.75 },
+    ferry: { screw: 'cargo', turns: 1.3 },
+    reefer: { screw: 'cargo', turns: 1.1 },
+    destroyer: { screw: 'escort', turns: 1.2 },
   };
   const own = (game) => (CRAFT[game.boat.type]?.engine ? CRAFT[game.boat.type] : CRAFT.standard);
   function craftOf(ship) {
@@ -27,11 +31,13 @@
 
   // Welche Meldung wie klingt. Schlüssel aus i18n.js
   const NEWS = {
-    evHit: 'boom', arcSunk: 'wreck', arcOther: 'boom', evMiss: 'miss', evSeen: 'contact', arcSeen: 'contact', evHeard: 'hear',
+    evHit: 'boom', evHurtShip: 'strike', evEscape: 'away', evSplash: 'splash', evHurt: 'hurt', evReport: 'radio', evGoal: 'done', evHome: 'done', evVisit: 'contact',
+    evFixed_engine: 'done', evFixed_battery: 'done', evFixed_scope: 'done', evFixed_tubes: 'done',
+    arcSunk: 'wreck', arcOther: 'boom', evMiss: 'miss', evSeen: 'contact', arcSeen: 'contact', evHeard: 'hear',
     evAlert: 'warn', evBattery: 'power', evAground: 'scrape', arcEdge: 'warn', evRefill: 'loaded', evWaypoint: 'done', evStep: 'done',
     arcNewBoat: 'done', arcGo: 'horn', arcEcho: 'echo', arcPinged: 'pinged', arcGone: 'away',
     arcHurt: 'hurt', arcDamage: 'strike', arcSplash: 'splash',
-    arcPlaneGo: 'takeoff', arcPlaneSpot: 'radio', arcPlaneBack: 'landing', arcPlaneNear: 'warn', arcPlaneSlow: 'warn',
+    arcPlaneGo: 'takeoff', arcPlaneSpot: 'radio', arcPlaneBack: 'landing', arcPlaneNear: 'warn', arcPlaneSlow: 'warn', evDecoy: 'bubbles',
   };
 
   // Regeln der Fahrzeuge stehen in craft.js, falls vorhanden
@@ -122,7 +128,7 @@
       const kind = craftOf(s), quiet = kind.screw === 'sub' ? 0.6 : 1, gain = near(at.range, up ? 1600 : 6000) * ears * quiet;
       if (gain > 0.004) m.screws.push({ id: s.id, loop: kind.screw, rate: clamp(kind.turns * (0.8 + 0.06 * (s.v || 3)), 0.4, 2.2), gain, pan: at.pan });
       // Das suchende Wachboot horcht hörbar: je näher, desto schneller
-      if (!game.arcade && !up && SIM.defs[s.id]?.kind === 'escort' && game.suspicion >= 0.4 && at.range < 3000) {
+      if (!game.arcade && !up && SIM.isEscort(s.id) && game.suspicion >= 0.4 && at.range < 3000) {
         ambient.push({ name: 'search', every: 1.4 + at.range / 700, steady: true, opts: outside(game, where, s, 3000) });
       }
     }

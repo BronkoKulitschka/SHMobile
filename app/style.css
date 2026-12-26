@@ -49,14 +49,19 @@ header { display: flex; gap: 10px; align-items: center; padding: 6px 8px; }
 #tools button { min-width: 44px; background: var(--petrol); padding-inline: 10px; }
 
 #tools button[data-value=fire] { background: var(--red); min-width: 96px; }
-#tools button[data-value=sonar] { min-width: 96px; }
+#tools button[data-value=sonar], #tools button[data-value=course] { min-width: 96px; }
 #tools button:disabled { background: var(--ink); color: #c3b795; }
 
 /* Kleine Handys: Knöpfe auf beide Seiten verteilen, damit das Fadenkreuz frei bleibt */
-@container (max-height: 340px) {
+@container (max-height: 380px) {
   #tools { left: 8px; grid-template-columns: auto auto; justify-content: space-between; grid-auto-flow: dense; pointer-events: none; }
   #tools button { grid-column: 2; pointer-events: auto; }
-  #tools button:is([data-value=fire], [data-value=sonar], [data-value=clear], [data-value=plane]) { grid-column: 1; justify-self: start; }
+  #tools button:is([data-value=course], [data-value=fire], [data-value=sonar], [data-value=clear], [data-value=plane]) { grid-column: 1; justify-self: start; }
+}
+/* Durchs Fernglas liegen die Knöpfe im dunklen Rand über dem Bild, damit nichts das Ziel verdeckt */
+@container (min-height: 480px) {
+  .glass #tools { left: 8px; top: 60px; display: flex; flex-flow: row-reverse wrap; pointer-events: none; }
+  .glass #tools button { pointer-events: auto; }
 }
 @media (max-width: 345px) {
   header { gap: 6px; }
@@ -140,3 +145,27 @@ button { box-shadow: inset 0 -4px 0 #0003, inset 0 2px 0 #fff3, inset 2px 0 0 #f
 @media (max-width: 345px) { .craftGrid button { font-size: 16px; } }
 #tools button[data-value=plane] { min-width: 96px; }
 #tools button[data-value=plane][aria-pressed=true] { background: var(--sun); color: var(--ink); }
+/* Symbole auf Knöpfen, gezeichnet in scenes.js */
+#tabs button::before, #tools button[data-value=fire]::before, #tools button[data-value=sonar]::before, #tools button[data-value=plane]::before, #depth button[data-value=bomb]::before { content: ''; display: inline-block; width: 18px; height: 18px; margin-right: 6px; vertical-align: -3px; background: currentColor; -webkit-mask: var(--icon) 0 0 / 100% 100% no-repeat; mask: var(--icon) 0 0 / 100% 100% no-repeat; image-rendering: pixelated; }
+#tabs button[data-value=control] { --icon: var(--icon-control); }
+#tabs button[data-value=sea] { --icon: var(--icon-sea); }
+#tabs button[data-value=look] { --icon: var(--icon-look); }
+#tools button[data-value=fire] { --icon: var(--icon-fire); }
+#tools button[data-value=sonar] { --icon: var(--icon-sonar); }
+#tools button[data-value=plane] { --icon: var(--icon-plane); }
+#depth button[data-value=bomb] { --icon: var(--icon-bomb); }
+@media (max-width: 370px), (orientation: landscape) and (max-width: 900px) { #tabs button::before { display: none; } }
+/* Karriere, Einsätze und Werft */
+.scene { width: 100%; height: auto; margin-bottom: 10px; }
+.rankRow { display: flex; align-items: center; gap: 10px; font-size: 26px; margin-bottom: 8px; }
+.badge { width: 48px; height: 32px; } .medal { width: 16px; height: 28px; }
+.medals { display: flex; gap: 2px; margin-left: auto; }
+.missionList { display: grid; gap: 4px; margin-top: 10px; }
+.missionList button { display: flex; justify-content: space-between; align-items: center; gap: 8px; text-align: left; padding: 4px 10px; background: var(--petrol); }
+.missionList button:disabled { background: var(--ink); color: #c3b795; }
+.stars { white-space: nowrap; color: var(--sun); font-family: ui-monospace, monospace; }
+.result .stars { font-size: 40px; line-height: 1; }
+.order { padding-left: 1.2em; text-indent: -1.2em; } .order.done { color: var(--sun); }
+.levels { margin-top: 6px; } .levels button { background: var(--petrol); } .levels button[aria-pressed=true] { background: var(--bone); }
+#tools button[data-value=decoy], #tools button[data-value^=fix_] { min-width: 96px; }
+#tools button[data-value^=fix_] { background: var(--red-dark); } #tools button[aria-pressed=true][data-value^=fix_] { background: var(--sun); color: var(--ink); }
