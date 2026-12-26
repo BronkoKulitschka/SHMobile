@@ -87,20 +87,21 @@
   const scouting = () => !!game.plan?.goals.some((q) => q.type === 'scan' && !SIM.met(game, q));
   let planeAim = false; // das nächste Tippen auf die Karte schickt das Flugzeug los
   let toolsFor = '';
-  const damaged = () => (game.damage ? SIM.SYSTEMS.filter((k) => game.damage[k] > 0).join() : '');
+  // Ändert sich davon etwas, bekommt die Ansicht neue Knöpfe
+  const toolState = () => (game.damage ? SIM.SYSTEMS.filter((k) => game.damage[k] > 0).join() : '') + (station === 'look' && SIM.isSurfaced(game) ? '/bridge' : '');
   function tools() {
     const { map, scope } = VIEWS;
     const sets = {
       control: [],
       sea: [['+', 'in', T('zoomIn')], ['−', 'out', T('zoomOut')], [T('boat'), 'boat']].concat(game.waypoint ? [[T('clearWaypoint'), 'clear']] : []),
-      look: [[scope.zoom > 1 ? '1×' : '4×', 'zoom', T('zoom')], [T('toTarget'), 'target'], [T('bow'), 'bow']].concat(!game.drill || SIM.drillOf(game).torpedoes ? [[T('fire'), 'fire']] : []),
+      look: [SIM.isSurfaced(game) ? [T(scope.zoom > 1 ? 'nakedEye' : 'binoculars'), 'zoom'] : [scope.zoom > 1 ? '1×' : '4×', 'zoom', T('zoom')], [T('toTarget'), 'target'], [T('bow'), 'bow'], [T('setCourse'), 'course', T('setCourseHint')]].concat(!game.drill || SIM.drillOf(game).torpedoes ? [[T('fire'), 'fire']] : []),
     };
     if (game.arcade) sets[station].push([T('sonar'), 'sonar']);
     if (!game.arcade && !game.drill) {
       sets.sea.push([T('decoy'), 'decoy']);
       sets.control = [...SIM.SYSTEMS.filter((k) => game.damage[k] > 0).map((k) => [T('sys_' + k), 'fix_' + k, T('repairHint', { name: T('sys_' + k) })]), [T('decoy'), 'decoy']];
     }
-    toolsFor = damaged();
+    toolsFor = toolState();
     planeAim = false;
     if (game.arcade && CRAFT.of(game.boat.type).plane) sets.sea.push([T('plane'), 'plane']);
     buttons($('tools'), sets[station], (v) => {
@@ -114,10 +115,20 @@
       if (v === 'clear') { game.waypoint = null; game.boat.targetHeading = game.boat.heading; }
       if (v === 'zoom') scope.zoom = scope.zoom > 1 ? 1 : 4;
       if (v === 'fire') return shoot();
+      if (v === 'course') return courseTo(scope.bearing);
       if (v === 'bow') scope.bearing = game.boat.heading;
       if (v === 'target') { const n = nearestContact(); if (n === null) say(T('noShip')); else scope.bearing = n; }
       tools();
     });
+  }
+
+  // Kurs auf eine Peilung, gesetzt von Brücke oder Periskop aus. Aus dem Stand geht es mit kleiner Fahrt los.
+  function courseTo(brg) {
+    if (!SIM.canLook(game) || game.arcade?.down) return;
+    const b = game.boat, a = SIM.norm(brg), ahead = { x: b.x + Math.sin(a / 57.2958) * 1200, y: b.y - Math.cos(a / 57.2958) * 1200 };
+    if (b.throttle < 2) b.throttle = 2;
+    steer(a);
+    say(T(SIM.pathClear(b, ahead) ? 'courseTo' : 'courseLand', { a: deg(a) }));
   }
 
   function shoot() { if (station === 'look') game.arcade ? ARCADE.fire(VIEWS.scope.bearing) : SIM.fire(game, VIEWS.scope.bearing); }
@@ -138,8 +149,9 @@
   view.addEventListener('pointerup', (e) => {
     if (!drag || e.pointerId !== drag.id) return;
     const tap = drag.moved <= 8; drag = null;
-    if (!tap || station !== 'sea') return;
+    if (!tap || station === 'control') return;
     const box = view.getBoundingClientRect();
+    if (station === 'look') return courseTo(VIEWS.scope.bearing + Math.atan(((e.clientX - box.left) / scale - W / 2) / VIEWS.focal(W)) * 57.2958);
     const p = VIEWS.unproject((e.clientX - box.left) / scale, (e.clientY - box.top) / scale, W, H);
     if (planeAim) { planeAim = false; ARCADE.plane(p); return refresh(); }
     if (game.zone) Object.assign(p, ARENA.inZone(p, game.zone, 60));
@@ -320,9 +332,10 @@
     $('tabs').children[0].textContent = T(ordersFor ? 'ship' : 'control');
     $('tabs').children[2].textContent = T(SIM.isSurfaced(game) ? 'bridge' : 'periscope');
     $('game').classList.toggle('arcade', !!game.arcade);
+    $('game').classList.toggle('glass', station === 'look' && VIEWS.scope.zoom > 1 && SIM.isSurfaced(game));
     if (game.arcade) { const n = game.arcade.clock; set('leftTime', `${Math.floor(n / 60)}:${String(n % 60).padStart(2, '0')}`); set('rank', T('arcRank', { n: game.arcade.rank, of: game.arcade.of })); }
     const steps = game.drill && SIM.drillOf(game).steps.length;
-    if (toolsFor !== damaged()) tools();
+    if (toolsFor !== toolState()) tools();
     const task = !steps && !game.arcade && !game.drill ? BOARD.task(game) : null;
     set('goalName', task ? task.name : T(steps ? 'drill' : 'sunk'));
     set('goal', task ? task.value : steps ? `${Math.min(game.drill.step + 1, steps)}/${steps}` : game.arcade ? `${game.sunk}/${game.arcade.goal}` : game.drill ? String(game.sunk) : `${game.sunk}/${SIM.targetCount(game)}`);
@@ -332,6 +345,8 @@
       if (fire.textContent !== text) fire.textContent = text;
       fire.disabled = game.reload > 0 || !game.ammo || !SIM.canShoot(game) || !!game.arcade?.down;
     }
+    const course = $('tools').querySelector('[data-value=course]');
+    if (course) course.disabled = !SIM.canLook(game) || !!game.arcade?.down;
     const bait = $('tools').querySelector('[data-value=decoy]');
     if (bait) {
       const text = `${T('decoy')} ${game.decoys}`;

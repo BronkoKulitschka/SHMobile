@@ -54,57 +54,6 @@
     g.globalAlpha = 1;
   }
 
-  // --- Bewegte See --------------------------------------------------------------
-  // Die Wellen laufen in einer Schleife. Jedes Einzelbild wird einmal als Helligkeitsstufen berechnet,
-  // danach kostet ein Bild nur noch das Einfärben passend zur Tageszeit.
-  const SEA_FRAMES = 24, SEA_LOOP = 3.4, SINE = Float32Array.from({ length: 1024 }, (_, i) => Math.sin(i / 1024 * Math.PI * 2)), wave = (a) => SINE[Math.floor(a * 162.97466) & 1023];
-  const seas = {};
-  function seaRows(out, W, h, zoom, n, from, to) {
-    const p = n / SEA_FRAMES * Math.PI * 2, blend = W / 3 | 0, z = zoom > 1 ? 1.7 : 1;
-    const at = (x, u, v, near) => {
-      const patch = 0.55 + 0.45 * wave(u * 0.23 + v * 0.19 + 40) * wave(v * 0.31 - u * 0.11 + 70);
-      return wave(v * 1.15 - p + 1.5 * wave(u * 0.37 + p + 90) + 0.9 * wave(u * 0.83 - v * 0.4 - p + 90)) * patch + near * (0.3 * wave(u * 1.9 + v * 2.3 + 2 * p + 60) + 0.22 * wave(u * 3.7 - v * 3.1 - 2 * p + 80));
-    };
-    for (let y = from; y < to; y++) {
-      const wide = (2.6 + y * 0.066) * z, tall = 0.021 / z, v = Math.log(1 + y * tall) / (tall * 1.25) + 50, near = Math.min(1, y / 60), base = y / h * 12;
-      for (let x = 0; x < W; x++) {
-        // Zur Naht hin in den Anfang überblenden
-        const b = BAYER[(y & 3) * 4 + (x & 3)] / 16, k = Math.max(0, (x - W + blend) / blend); let f = at(x, x / wide + 60, v, near);
-        if (k) f = (f * (1 - k) + at(x, (x - W) / wide + 60, v, near) * k) / Math.sqrt(k * k + (1 - k) * (1 - k)) * 0.95;
-        const level = base - f * (0.9 + near * 1.3) + b - 0.5;
-        out[y * W + x] = f > 1.16 && y > 14 ? 15 : f > 1.0 && y > 5 ? 14 : f > 0.82 && y > 3 ? 13 : Math.max(0, Math.min(12, Math.round(level)));
-      }
-    }
-  }
-  // Die Bilder der Schleife entstehen nach und nach, höchstens etwa 3 ms je Bildschirmbild, damit nichts ruckelt
-  const SEA_ORDER = Array.from({ length: SEA_FRAMES }, (_, i) => i).sort((a, b) => rough(a) - rough(b) || a - b);
-  function rough(n) { return n % 12 === 0 ? 0 : n % 6 === 0 ? 1 : n % 3 === 0 ? 2 : 3; }
-  function growSea(q, W, h, zoom) {
-    const whole = !q.done, end = performance.now() + 3;
-    while (q.done < SEA_FRAMES && (whole ? !q.done : performance.now() < end)) {
-      const n = SEA_ORDER[q.done], to = Math.min(h, q.row + 8);
-      q.part ||= new Uint8Array(W * h);
-      seaRows(q.part, W, h, zoom, n, q.row, to); q.row = to;
-      if (to === h) { q.frames[n] = q.part; q.part = null; q.row = 0; q.done++; }
-    }
-  }
-  function sea3(g, slot, W, h, y, t, colors, key, zoom, shift) {
-    const id = W + 'x' + h; let n = Math.floor(((t / SEA_LOOP) % 1 + 1) % 1 * SEA_FRAMES);
-    slot += zoom > 1 ? '+' : '';
-    let q = seas[slot];
-    if (!q || q.id !== id) { const c = layer(W, h), k = c.getContext('2d'); q = seas[slot] = { id, c, k, img: k.createImageData(W, h), frames: [], done: 0, row: 0, part: null, shown: '' }; }
-    growSea(q, W, h, zoom);
-    while (!q.frames[n]) n = (n + SEA_FRAMES - 1) % SEA_FRAMES;
-    if (q.shown !== n + '/' + key) {
-      const frame = q.frames[n], px = new Uint32Array(q.img.data.buffer);
-      const lut = Uint32Array.from({ length: 16 }, (_, i) => { const c = ART.rgb(i > 12 ? mix(colors[1], C.foam, [0.3, 0.5, 0.85][i - 13]) : mix(colors[Math.floor(i / 3)], colors[Math.min(4, Math.floor(i / 3) + 1)], (i % 3) / 3)); return (255 << 24) | (c[2] << 16) | (c[1] << 8) | c[0]; });
-      for (let i = 0; i < px.length; i++) px[i] = lut[frame[i]];
-      q.k.putImageData(q.img, 0, 0); q.shown = n + '/' + key;
-    }
-    const x = Math.round(((shift % W) + W) % W);
-    g.drawImage(q.c, x, y); if (x) g.drawImage(q.c, x - W, y);
-  }
-
   // Ferne Hügelkette mit hellem Kamm, unten im Dunst gerastert
   function hills(k, W, water, height, color, seed) {
     const crest = shade(color, 0.16), haze = shade(color, 0.3);
@@ -135,12 +84,8 @@
       for (const [x, y, w, seed] of [[0.2, 0.5, 90, 1], [0.62, 0.36, 120, 2], [0.42, 0.7, 54, 3], [0.92, 0.62, 70, 4]]) cloud(k, W * x, water * y, w, seed, day.clouds);
       hills(k, W, water, 22, mix('#9c7088', day.sky[1], 0.45 + day.stars * 0.4), 4); hills(k, W, water, 14, mix('#7a5a78', day.sky[0], 0.4 + day.stars * 0.4), 1);
       gradient(k, water, H - water, [C.sea1, C.sea2, C.sea3, C.sea4, C.sea4].map(deep));
-      // Lichtbahnen
-      for (let i = 0; i < 6; i++) for (let y = 0; y < H * 0.38; y++) {
-        const wide = 13 - y / 18, left = Math.round(W * (0.08 + i * 0.17) - y * 0.5), fade = y / (H * 0.38);
-        for (let x = 0; x < wide; x++) if (BAYER[(y % 4) * 4 + ((left + x + 400) % 4)] / 16 > 0.35 + fade * 0.65) rect(k, left + x, water + y, 1, 1, deep(i % 2 ? '#2f6a6c' : '#3b7675'));
-      }
     }, day.step), 0, 0);
+    shafts(g, W, H, water, t, day, deep);
     const drift = s.time * Math.abs(b.speed) * 1.4;
     for (let i = 0; i < 4 && day.stars < 0.5; i++) { // Möwen
       const x = W + 30 - ((t * (12 + i * 2) + i * 97) % (W + 60)), y = water * (0.42 + i * 0.08) + Math.sin(t * 0.8 + i) * 6, up = Math.floor(t * 4 + i * 1.3) % 3;
@@ -220,6 +165,26 @@
     rain(g, W, water, t, day.rain);
     if (day.rain) for (let i = 0; i < 30 * day.rain; i++) { const n = Math.floor(t * 6 + i * 0.37), x = hash(n * 13 + i) * W; rect(g, x - 1, water - 1, 3, 1, C.bone); }
   }
+  // Unter Wasser: Lichtbahnen, die langsam wandern, und das Lichtnetz dicht unter der Oberfläche
+  function shafts(g, W, H, water, t, day, deep) {
+    const low = Math.round(H * 0.45);
+    for (let n = 0; n < 2; n++) {
+      const c = cached('shafts' + n, W + 80, low, (k) => {
+        for (let i = n; i < 8; i += 2) for (let y = 0; y < low; y++) {
+          const wide = 9 + hash(i) * 12 + y / 14, left = Math.round((W + 80) * (0.1 + i * 0.13) - y * 0.5);
+          for (let x = 0; x < wide; x++) if (BAYER[(y & 3) * 4 + ((left + x + 400) & 3)] / 16 > 0.25 + 0.75 * y / low) rect(k, left + x, y, 1, 1, deep(n ? '#357173' : '#43827e'));
+        }
+      }, day.step);
+      g.globalAlpha = 0.55 + 0.4 * Math.sin(t * 0.5 + n * 2.6); g.drawImage(c, Math.round(-40 + Math.sin(t * 0.17 + n * 2) * 26), water);
+    }
+    g.globalAlpha = 1;
+    const tones = ['#79b3a6', '#569690', '#3f7f7c'].map(deep);
+    for (let y = 5; y < 34; y += 2) for (let x = 0, run = 0; x <= W; x += 3) {
+      const v = Math.sin(x / 13 + y * 0.35 + t * 0.9 + 1.8 * Math.sin(x / 31 - y * 0.16 - t * 0.4)) + Math.sin(x / 9 - y * 0.42 - t * 0.7 + 1.5 * Math.sin(x / 23 + t * 0.3));
+      if (x < W && Math.abs(v) < 0.34 - y * 0.008) run += 3;
+      else if (run) { rect(g, x - run, water + y, run, 1, tones[y < 12 ? 0 : y < 22 ? 1 : 2]); run = 0; }
+    }
+  }
   function wreck(g, x, y) {
     const c = '#1c3a3a', l = '#3a5f58';
     for (let i = 0; i < 74; i++) { const h = Math.round(20 - Math.abs(i - 30) * 0.24 + Math.sin(i / 3) * 1.5 + i * 0.1); if (hash(i + 5) > 0.1) { rect(g, x - 37 + i, y - h + 4, 1, h, c); rect(g, x - 37 + i, y - h + 4, 1, 1, l); } }
@@ -246,7 +211,7 @@
       hills(k, W, water, 18, '#7f6688', 2); hills(k, W, water, 11, '#5f5075', 5);
       gradient(k, water, H - water, [C.sea1, C.sea2, C.sea3, C.sea4, C.sea4]);
     }), 0, 0);
-    sea3(g, 'menu', W, H - water, water, t * 0.7, ['#8a7f8c', C.sea1, C.sea2, C.sea3, C.sea4], 0, 1, 0);
+    WATER.sea(g, 'menu', W, H - water, water, t * 0.7, ['#8a7f8c', C.sea1, C.sea2, C.sea3, C.sea4], 0, 1, 0);
     for (let i = 0; i < 9; i++) if (Math.sin(t * 1.7 + i * 2.4) > 0.2) { // Funkeln
       const x = Math.round(hash(i + 60) * W), y = Math.round(hash(i + 90) * water * 0.45);
       rect(g, x - 1, y, 3, 1, '#a9b0c4'); rect(g, x, y - 1, 1, 3, '#a9b0c4'); rect(g, x, y, 1, 1, C.sun);
@@ -616,7 +581,7 @@
       label(W / 2, H * 0.68, I18N.T('tooDeep'), '');
       return;
     }
-    const day = sky(s.time), f = focal(W), horizon = Math.round(H / 2 + Math.sin(t * 0.9) * (surfaced ? 5 : 2));
+    const day = sky(s.time), glass = surfaced && scope.zoom > 1, f = focal(W), horizon = Math.round(H / 2 + Math.sin(t * 0.9) * (glass ? 3 : surfaced ? 5 : 2));
     const toX = (brg) => W / 2 + Math.tan(SIM.clamp(SIM.angleDiff(brg, scope.bearing), -80, 80) * RAD) * f;
     const inFront = (brg, margin = 0) => Math.abs(SIM.angleDiff(brg, scope.bearing)) < 40 + margin;
     rect(g, 0, 0, W, 8, day.sky[0]); // Beim Wiegen rutscht der Himmel etwas nach unten
@@ -645,7 +610,7 @@
       const brg = i * 71 + t * (1.5 + i * 0.3), x = toX(brg), y = horizon - H * (0.07 + 0.03 * i) + Math.sin(t + i) * 5, z = scope.zoom > 1 ? 2 : 1, up = Math.floor(t * 4 + i) % 3;
       if (inFront(brg)) { rect(g, x - 5 * z, y - up * z, 3 * z, z, C.bone); rect(g, x - 2 * z, y + (up ? 0 : z), 4 * z, z, C.bone); rect(g, x + 2 * z, y - up * z, 3 * z, z, C.bone); }
     }
-    sea3(g, 'look', W, Math.ceil(H / 2) + 8, horizon, t, day.sea, day.step, scope.zoom, -scope.bearing * RAD * f);
+    WATER.sea(g, 'look', W, Math.ceil(H / 2) + 8, horizon, t, day.sea, day.step, scope.zoom, -scope.bearing * RAD * f);
     if (day.sun > -0.3 && inFront(70)) glitter(g, toX(70), horizon + 2, horizon + H * 0.24, t, C.sun, 46);
     if (day.moon && inFront(110)) glitter(g, toX(110), horizon + 2, horizon + H * 0.24, t, '#dfe6f0', 34);
     // Delfine springen ab und zu vorbei
@@ -769,8 +734,10 @@
       rect(g, mx - 1, horizon - 42, 3, 38, C.ink); rect(g, mx, horizon - 42, 1, 37, C.lamp);
     }
 
-    if (surfaced) {
-      if (scope.zoom === 1) foredeck(g, W, H, toX, inFront, b, t);
+    courseMark(g, H, horizon, toX, inFront, s, t);
+    if (glass) g.drawImage(cached('glasses', W, H, binoculars), 0, 0);
+    else if (surfaced) {
+      foredeck(g, W, H, toX, inFront, b, t);
       // Reling, Rettungsring und Deck
       const y = H - 40 + Math.round(Math.sin(t * 0.9) * 4);
       for (let x = 16; x < W; x += 52) { rect(g, x, y - 2, 4, 40, C.boneDark); rect(g, x, y - 2, 1, 40, C.bone); rect(g, x + 3, y - 2, 1, 40, '#8f8569'); rect(g, x - 1, y - 3, 6, 3, C.bone); }
@@ -794,11 +761,15 @@
     }
     const mx = Math.round(W / 2), my = Math.round(H / 2), aim = s.aim, ok = aim && aim.close;
     const ink = ok ? C.lamp : day.stars > 0.3 ? C.bone : C.ink;
-    // Fadenkreuz mit Strichteilung
-    rect(g, mx - 90, my - 1, 54, 2, ink); rect(g, mx + 36, my - 1, 54, 2, ink); rect(g, mx - 1, my - 62, 2, 44, ink); rect(g, mx - 1, my + 18, 2, 44, ink);
-    for (let i = 1; i < 10; i++) { const d = 36 + i * 6 - 2, h = i % 2 ? 3 : 6; for (const x of [mx - d, mx + d - 1]) rect(g, x, my - h, 1, h * 2, ink); }
-    for (let i = 1; i < 7; i++) { const h = i % 2 ? 2 : 4; for (const y of [my - 18 - i * 6, my + 17 + i * 6]) rect(g, mx - h, y, h * 2, 1, ink); }
-    rect(g, mx - 1, my - 1, 2, 2, ink);
+    if (surfaced && !glass) { // Mit bloßem Auge nur vier kleine Striche in der Blickmitte
+      for (const d of [-13, 6]) { rect(g, mx + d, my - 1, 8, 2, ink); rect(g, mx - 1, my + d, 2, 8, ink); }
+    } else {
+      // Fadenkreuz mit Strichteilung
+      rect(g, mx - 90, my - 1, 54, 2, ink); rect(g, mx + 36, my - 1, 54, 2, ink); rect(g, mx - 1, my - 62, 2, 44, ink); rect(g, mx - 1, my + 18, 2, 44, ink);
+      for (let i = 1; i < 10; i++) { const d = 36 + i * 6 - 2, h = i % 2 ? 3 : 6; for (const x of [mx - d, mx + d - 1]) rect(g, x, my - h, 1, h * 2, ink); }
+      for (let i = 1; i < 7; i++) { const h = i % 2 ? 2 : 4; for (const y of [my - 18 - i * 6, my + 17 + i * 6]) rect(g, mx - h, y, h * 2, 1, ink); }
+      rect(g, mx - 1, my - 1, 2, 2, ink);
+    }
     if (aim) {
       const have = s.recorded[aim.id] || 0;
       rect(g, mx - 42, my + 68, 84, 10, C.ink); rect(g, mx - 40, my + 70, 80, 6, '#23393a'); if (have) { rect(g, mx - 40, my + 70, 80 * have, 6, C.lamp); rect(g, mx - 40, my + 70, 80 * have, 1, '#fff0bf'); }
@@ -806,6 +777,26 @@
     // Peilskala: Dreieck zeigt den eigenen Bug
     for (let a = 0; a < 360; a++) if (inFront(a)) { const x = toX(a), h = a % 45 ? (a % 5 ? 4 : 10) : 18; rect(g, x - (a % 5 ? 0 : 1), H - h, a % 5 ? 1 : 2, h, C.bone); if (a % 10 === 0 && a % 45) text(g, String(a / 10).padStart(2, '0'), x, H - 17, C.bone); }
     if (inFront(b.heading)) { const x = toX(b.heading); for (let i = 0; i < 10; i++) rect(g, x - i, H - 30 + i, i * 2 + 1, 1, i < 2 ? '#e88a6c' : C.redLight); }
+  }
+  // Fernglas: zwei überlappende Kreise mit weichem, gerastertem Rand
+  function binoculars(k, W, H) {
+    const r = Math.min(W * 0.37, H / 2 - 5), off = Math.min(r * 0.62, W / 2 - 3 - r), img = k.createImageData(W, H), tones = [C.ink, '#0b181b', '#1c3a3f'].map(ART.rgb);
+    for (let y = 0, o = 0; y < H; y++) for (let x = 0; x < W; x++, o += 4) {
+      const out = Math.hypot(Math.abs(x + 0.5 - W / 2) - off, y + 0.5 - H / 2) - r, b = BAYER[(y & 3) * 4 + (x & 3)] / 16;
+      if (out < 0 && b >= (out + 9) / 10) continue;
+      const c = out < 1.5 ? tones[1] : out < 3 ? tones[2] : out < 5 ? tones[1] : tones[0];
+      img.data[o] = c[0]; img.data[o + 1] = c[1]; img.data[o + 2] = c[2]; img.data[o + 3] = 255;
+    }
+    k.putImageData(img, 0, 0);
+  }
+  // Roter Wimpel am Horizont: Dorthin soll das Boot fahren
+  function courseMark(g, H, horizon, toX, inFront, s, t) {
+    const to = s.boat.targetHeading;
+    if (!inFront(to) || (!s.waypoint && Math.abs(SIM.angleDiff(to, s.boat.heading)) < 1.5)) return;
+    const x = Math.round(toX(to));
+    rect(g, x - 1, horizon - 27, 3, 29, C.ink); rect(g, x, horizon - 26, 1, 27, C.bone);
+    for (let i = 0; i < 13; i++) { const h = 9 - Math.round(i * 0.6), y = horizon - 26 + Math.round(i * 0.3 + Math.sin(t * 5 - i * 0.6) * i * 0.09); rect(g, x + 1 + i, y - 1, 1, h + 2, C.ink); rect(g, x + 1 + i, y, 1, h, i % 5 < 3 ? C.red : C.redLight); }
+    for (let y = horizon + 5, n = 0; y < H - 44; y += 6 + n++) rect(g, x - 1, y, 3, 2, C.redLight);
   }
   function gradientDeep(g, W, H) { g.drawImage(cached('deep', W, H, (k) => gradient(k, 0, H, [C.sea2, C.sea3, C.sea4, C.sea4])), 0, 0); }
 

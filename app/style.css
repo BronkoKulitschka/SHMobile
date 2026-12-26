@@ -49,14 +49,19 @@ header { display: flex; gap: 10px; align-items: center; padding: 6px 8px; }
 #tools button { min-width: 44px; background: var(--petrol); padding-inline: 10px; }
 
 #tools button[data-value=fire] { background: var(--red); min-width: 96px; }
-#tools button[data-value=sonar] { min-width: 96px; }
+#tools button[data-value=sonar], #tools button[data-value=course] { min-width: 96px; }
 #tools button:disabled { background: var(--ink); color: #c3b795; }
 
 /* Kleine Handys: Knöpfe auf beide Seiten verteilen, damit das Fadenkreuz frei bleibt */
-@container (max-height: 340px) {
+@container (max-height: 380px) {
   #tools { left: 8px; grid-template-columns: auto auto; justify-content: space-between; grid-auto-flow: dense; pointer-events: none; }
   #tools button { grid-column: 2; pointer-events: auto; }
-  #tools button:is([data-value=fire], [data-value=sonar], [data-value=clear], [data-value=plane]) { grid-column: 1; justify-self: start; }
+  #tools button:is([data-value=course], [data-value=fire], [data-value=sonar], [data-value=clear], [data-value=plane]) { grid-column: 1; justify-self: start; }
+}
+/* Durchs Fernglas liegen die Knöpfe im dunklen Rand über dem Bild, damit nichts das Ziel verdeckt */
+@container (min-height: 480px) {
+  .glass #tools { left: 8px; top: 60px; display: flex; flex-flow: row-reverse wrap; pointer-events: none; }
+  .glass #tools button { pointer-events: auto; }
 }
 @media (max-width: 345px) {
   header { gap: 6px; }
