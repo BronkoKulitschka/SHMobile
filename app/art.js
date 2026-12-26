@@ -67,26 +67,31 @@
       x += (wide[n] + 1) * size;
     });
   }
-  // Abendwolke: unten flach und kühl, oben bauschig und vom Licht gefärbt
+  // Quellwolke aus Kugeln: flache Unterseite im Schatten, runde Köpfe mit Licht von links oben
   const clouds = new Map();
   const EVENING = ['#f6cfae', '#e2ab9c', '#c48f98', '#a87c90'];
   function cloud(g, x, y, w, seed, tones = EVENING) {
-    w = Math.round(w); const id = `${w}/${seed}/${tones[0]}`, h = Math.ceil(w * 0.24) + 3;
+    w = Math.round(w); const id = `${w}/${seed}/${tones[0]}`, h = Math.ceil(w * 0.4) + 4;
     if (!clouds.has(id)) {
-      if (clouds.size > 60) clouds.clear();
-      const c = layer(w, h), k = c.getContext('2d');
-      for (let i = 0; i < w; i++) {
-        const u = (i / w) * 2 - 1, puff = 0.62 + 0.25 * Math.abs(Math.sin(u * 5 + seed)) + 0.13 * Math.abs(Math.sin(u * 13 + seed * 3));
-        const top = Math.round((h - 3) * Math.pow(1 - u * u, 0.8) * puff);
-        for (let j = 0; j < top; j++) {
-          const v = 1 - j / Math.max(1, top) + (BAYER[(j % 4) * 4 + (i % 4)] / 16 - 0.5) * 0.5;
-          rect(k, i, h - 3 - top + j, 1, 1, tones[v > 0.72 ? 0 : v > 0.42 ? 1 : v > 0.16 ? 2 : 3]);
-        }
-        if (Math.abs(u) < 0.8 && hash(Math.floor(i / 5) + seed * 17) > 0.45) rect(k, i, h - 2, 1, 1, tones[3]);
+      if (clouds.size > 70) clouds.clear();
+      const c = layer(w, h), k = c.getContext('2d'), base = h - 4, puffs = [], top = shade(tones[0], 0.45);
+      const n = 7 + Math.floor(hash(seed + 3) * 5), peak = 0.3 + hash(seed) * 0.4;
+      for (let i = 0; i < n; i++) { const u = (i + 0.5) / n, lift = Math.max(0, 1 - Math.abs(u - peak) * 1.9), r = w * (0.075 + 0.1 * lift + 0.035 * hash(seed * 7 + i)); puffs.push([u * (w - r * 1.4) + r * 0.7, base - r * 0.55 - lift * w * 0.09 * hash(seed * 5 + i), r]); }
+      for (let i = 0; i < 4; i++) { const r = w * (0.05 + 0.04 * hash(seed + i * 3)); puffs.push([w * (peak - 0.2 + i * 0.13), base - w * (0.13 + 0.09 * hash(seed + i)), r]); }
+      for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+        let best = -1, light = 0;
+        for (const [px, py, r] of puffs) { const dx = (i - px) / r, dy = (j - py) / r, q = dx * dx + dy * dy; if (q >= 1) continue; const z = Math.sqrt(1 - q), front = z * r + py * 0.5; if (front > best) { best = front; light = -dx * 0.45 - dy * 0.72 + z * 0.35; } }
+        const edge = base + (hash(Math.floor(i / 6) + seed * 9) > 0.5 ? 1 : 0); if (best < 0 || j > edge) continue;
+        const v = light * 0.75 + 0.2 - Math.pow(j / base, 3) * 0.55 + (BAYER[(j & 3) * 4 + (i & 3)] / 16 - 0.5) * 0.28;
+        rect(k, i, j, 1, 1, v > 0.72 ? top : tones[v > 0.46 ? 0 : v > 0.2 ? 1 : v > -0.08 ? 2 : 3]);
       }
       clouds.set(id, c);
     }
     g.drawImage(clouds.get(id), Math.round(x - w / 2), Math.round(y - h / 2));
+  }
+  // Schleierwolke: lange, dünne Streifen
+  function streak(g, x, y, w, seed, color) {
+    for (let i = 0; i < 5; i++) { const long = w * (0.35 + 0.65 * hash(seed + i)), at = x + (hash(seed * 3 + i) - 0.5) * w * 0.5; rect(g, at - long / 2, y + i * 2, long, 1, color); if (hash(seed + i * 2) > 0.4) rect(g, at - long * 0.3, y + i * 2 + 1, long * 0.5, 1, color); }
   }
 
   // Aufbauten in Schiffslängen-Anteilen: [Mitte x (-0.5 Heck … 0.5 Bug), Breite, Unterkante m, Höhe m, Farbe, Art]
@@ -116,6 +121,20 @@
         [0.1, 0.048, 17, 13, '#e59d3c', 'f'], [-0.1, 0.048, 17, 13, '#e59d3c', 'f'], [0.1, 0.048, 24, 1.4, '#f3e8cf', 'f'], [-0.1, 0.048, 24, 1.4, '#f3e8cf', 'f'], [0.1, 0.048, 27, 3, '#1d2b2e', 'f'], [-0.1, 0.048, 27, 3, '#1d2b2e', 'f'],
         ...[0.12, 0.05, -0.02, -0.09, -0.16, -0.23].map((x) => [x, 0.042, 17.2, 2, BOATS, 'b']),
         [0.38, 0.01, 9, 20, WOOD], [-0.38, 0.01, 9, 20, WOOD], [0.38, 0.05, 23, 0.7, WOOD], [-0.38, 0.05, 23, 0.7, WOOD], [0.41, 0.06, 9, 1.4, '#a08a5b', 'k'], [-0.41, 0.06, 9, 1.4, '#a08a5b', 'k'], [-0.43, 0.12, 10.4, 1.4, '#c3b795', 'r']] },
+    ore: { side: '#5a4038', trim: '#c08a3e', deck: 8, funnel: [-0.4], rust: true, rig: [[0.43, 19, 0.49, 11], [0.43, 19, 0.02, 21], [0.02, 21, -0.33, 24]], parts: [
+      ...[0.32, 0.22, 0.12, -0.08, -0.18, -0.28].map((x) => [x, 0.078, 8, 2.4, '#8f7a5c', 'k']), ...[0.32, 0.12, -0.18].map((x) => [x, 0.05, 10.4, 1.4, '#a5573c']),
+      [0.02, 0.05, 8, 5, '#ead9b0', 'h'], [0.02, 0.01, 13, 9, WOOD], [0.02, 0.07, 19, 0.7, WOOD], [0.43, 0.01, 10, 10, WOOD],
+      [-0.4, 0.14, 8, 4.5, '#ead9b0', 'h'], [-0.4, 0.125, 12.5, 4.2, '#f3e3bd', 'h'], [-0.385, 0.09, 16.7, 4, '#fff3d0', 'h'], [-0.385, 0.11, 20.7, 0.7, '#8a5a3c'], [-0.43, 0.036, 16, 11, '#3d4a4c', 'f'], [-0.43, 0.036, 22, 2, C.lamp, 'f'], [-0.43, 0.036, 25, 2, '#2a2f30', 'f'], [-0.46, 0.035, 12.8, 2, BOATS, 'b']] },
+    ferry: { side: '#dfe0cc', trim: '#a5382b', deck: 10, funnel: [-0.12], rig: [[0.3, 27, 0.48, 12], [0.3, 27, -0.12, 30], [-0.12, 30, -0.46, 12]], parts: [
+      [0, 0.84, 10, 3.8, '#f3e8cf', 'h'], [0, 0.86, 13.6, 0.6, '#c9553f'], [0.02, 0.72, 14, 3.6, '#fff3d0', 'h'], [0.02, 0.74, 17.4, 0.6, '#c9553f'], [0.28, 0.14, 18, 3.6, '#fff8e2', 'h'], [0.28, 0.17, 21.4, 0.7, '#1d4f55'],
+      [-0.12, 0.09, 18, 10, '#c9553f', 'f'], [-0.12, 0.09, 22, 2, '#f3e8cf', 'f'], [-0.12, 0.09, 26, 2.4, '#2a2f30', 'f'], ...[0.14, 0.05, -0.24, -0.32].map((x) => [x, 0.055, 18.2, 2, C.redLight, 'b']), [0.3, 0.012, 21, 7, '#4b4b4f'], [-0.41, 0.1, 14, 1.5, '#c3b795', 'r'], [0.44, 0.08, 14, 1.5, '#c3b795', 'r']] },
+    reefer: { side: '#e6e4d2', trim: '#2f6a6c', deck: 8, funnel: [-0.16], rig: [[0.34, 25, 0.48, 11], [0.34, 25, 0.2, 14], [0.18, 25, 0.04, 14], [-0.36, 25, -0.2, 14], [-0.36, 25, -0.48, 10]], parts: [
+      ...[0.4, 0.26, 0.11, -0.29, -0.42].map((x) => [x, 0.08, 8, 2.2, '#8fb0a6', 'k']), ...[0.34, 0.18, -0.36].flatMap((x) => [[x, 0.012, 8, 17, '#c9a35c'], [x, 0.09, 23, 0.7, '#c9a35c'], [x, 0.022, 8, 3, '#7b8a85', 'k']]),
+      [-0.1, 0.22, 8, 4.4, '#f3e8cf', 'h'], [-0.09, 0.19, 12.4, 4, '#fff3d0', 'h'], [-0.06, 0.12, 16.4, 4, '#fff8e2', 'h'], [-0.06, 0.14, 20.4, 0.7, '#2f6a6c'], [-0.16, 0.05, 16, 12, '#2f6a6c', 'f'], [-0.16, 0.05, 22, 2, '#f3e8cf', 'f'], [-0.16, 0.05, 26, 2, '#2a2f30', 'f'], [-0.2, 0.05, 12.6, 2, BOATS, 'b'], [-0.05, 0.008, 21, 8, '#4b4b4f']] },
+    destroyer: { side: '#566870', trim: '#39484b', deck: 6, funnel: [0.03, -0.13], rig: [[0.12, 30, 0.48, 9], [0.12, 30, -0.2, 14], [-0.24, 18, -0.48, 7]], parts: [
+      [0.18, 0.13, 6, 3.6, '#82949a', 'h'], [0.17, 0.11, 9.6, 3.6, '#93a4a6', 'h'], [0.17, 0.08, 13.2, 3.2, '#aebbb8', 'h'], [0.17, 0.095, 16.4, 0.7, '#39484b'], [0.12, 0.01, 13, 18, '#39484b'], [0.12, 0.07, 23, 0.8, '#39484b'], [0.12, 0.028, 26, 1.6, '#8a9b98'], [0.17, 0.022, 17, 2, C.lamp],
+      [0.03, 0.055, 6, 11, '#6d7f84', 'f'], [0.03, 0.055, 13, 1.2, C.bone, 'f'], [0.03, 0.055, 15, 2, '#2a2f30', 'f'], [-0.13, 0.055, 6, 10, '#6d7f84', 'f'], [-0.13, 0.055, 12, 1.2, C.bone, 'f'], [-0.13, 0.055, 14, 2, '#2a2f30', 'f'],
+      [0.37, 0.05, 6, 3.4, '#82949a', 'g'], [0.29, 0.05, 6, 6, '#82949a', 'g'], [-0.33, 0.05, 6, 3.4, '#82949a', 'g'], [-0.05, 0.07, 6, 2.4, '#4d6066', 'k'], [-0.24, 0.07, 6, 3.6, '#82949a', 'h'], [-0.24, 0.008, 9, 9, '#39484b'], [-0.2, 0.04, 9.8, 1.8, BOATS, 'b'], [-0.45, 0.06, 6, 1.7, '#39484b', 'k'], [0.43, 0.1, 8, 1.5, '#c3cfc6', 'r'], [-0.41, 0.12, 6, 1.6, '#c3cfc6', 'r']] },
     escort: { side: '#5d6f72', trim: '#39484b', deck: 5, funnel: [-0.1],
       rig: [[0.08, 27, 0.47, 8], [0.08, 27, -0.3, 9], [0.08, 27, -0.48, 6]], parts: [
         [0.13, 0.17, 5, 3.5, '#8a9b98', 'h'], [0.13, 0.14, 8.5, 3.5, '#9aaaa4', 'h'], [0.14, 0.1, 12, 3.4, '#b6c4ba', 'h'], [0.14, 0.12, 15.2, 0.7, '#39484b'], [0.12, 0.08, 16, 1.2, '#8a9b98', 'r'],
@@ -277,5 +296,5 @@
     }
   }
 
-  root.ART = { C, BAYER, SHIPS, submarine, layer, rgb, hash, shade, mix, rect, gradient, line, disc, text, cloud, ship, sinking, splash, burst, smoke };
+  root.ART = { C, BAYER, SHIPS, submarine, layer, rgb, hash, shade, mix, rect, gradient, line, disc, text, cloud, streak, ship, sinking, splash, burst, smoke };
 })(globalThis);
