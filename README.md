@@ -17,6 +17,9 @@ zurückkehren. Dort gibt es auch neue Torpedos.
 - **Tutorial:** Führt Schritt für Schritt durch alle Anzeigen und Befehle bis zum ersten Treffer.
 - **Übungsplatz:** Steuern, Tauchen, Periskop, Schießen und Ausweichen einzeln üben, ohne die laufende Fahrt zu gefährden.
 - **Arcade:** 2 bis 6 Spieler jagen sich, jeder an seinem eigenen Handy im selben WLAN. Der erste Treffer gewinnt die Runde (`goal` in `app/arena.js`). Das Sonar zeigt Boote in der Nähe ungefähr und verrät dafür die eigene Richtung.
+- **Fahrzeuge:** Vor jeder Fahrt wählst du Küstenboot, Standardboot oder U-Kreuzer. In der Arcade-Lobby kommen
+  Schnellboot, Korvette und Fischkutter dazu. Sie tauchen nicht und haben Wasserbomben.
+  Korvette und Kutter schicken außerdem ein Suchflugzeug los, das U-Boote ungefähr meldet.
 - **Kompass, Fahrt, Tiefe:** in jeder Ansicht bedienbar. Getaucht leert sich die Batterie, oben lädt sie.
 
 Die Sprache (Deutsch oder Englisch) folgt der Gerätesprache und lässt sich im Hauptmenü umstellen.
@@ -33,9 +36,11 @@ Auf iPhone und iPad zeigt derselbe Knopf eine Anleitung, weil iOS Webseiten kein
 | --- | --- |
 | `app/i18n.js` | Alle Texte auf Deutsch und Englisch |
 | `app/world.js` | Alle Namen, Orte, Schiffe und die Route |
+| `app/craft.js` | Alle steuerbaren Boote und Schiffe mit ihren Spielwerten |
 | `app/drills.js` | Übungen für den Übungsplatz |
 | `app/sim.js` | Spielregeln ohne Darstellung |
 | `app/art.js` | Palette und im Code gezeichnete Pixelgrafik |
+| `app/fleet.js` | Schnittbilder und Modelle aller spielbaren Boote und Schiffe |
 | `app/views.js` | Zentrale, Karte, Periskop |
 | `app/sound.js` | Alle Geräusche, im Code erzeugt |
 | `app/net.js` | Direkte Verbindung zwischen Handys, Inhalt der QR-Codes |
@@ -43,6 +48,9 @@ Auf iPhone und iPad zeigt derselbe Knopf eine Anleitung, weil iOS Webseiten kein
 | `app/arena.js` | Regeln der Arcade-Runde |
 | `app/arcade.js`, `app/arcade.css` | Arcade: QR-Codes, Lobby, Abgleich der Runde |
 | `vendor/` | Fremde Bibliotheken: QR-Codes lesen und zeichnen |
+| `app/soundscape.js` | Was wann zu hören ist, abgeleitet aus dem Spielzustand |
+| `app/sound.js` | Klangerzeugung im Browser, ohne Tondateien |
+| `app/picker.js` | Auswahl des Fahrzeugs |
 | `app/main.js` | Eingabe, Anzeige, Spielstand, Spielschleife |
 | `sw.js`, `manifest.webmanifest` | Installation und Offline-Betrieb |
 | `tools/stamp.js` | Vergibt die Versionskennung |

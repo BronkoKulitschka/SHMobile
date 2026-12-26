@@ -6,10 +6,12 @@
   const SILENT = 20000; // so lange darf ein Handy schweigen, z. B. bei gesperrtem Bildschirm
   const name = (slot) => I18N.pickText(ARENA.BOATS[slot].name);
 
-  ARENA.BOATS.forEach((b, i) => { ART.SHIPS['sub' + i] = ART.submarine(b.color); });
+  ARENA.BOATS.forEach((b, i) => { for (const type of CRAFT.ids) ART.SHIPS[`${type}_${i}`] = ART.craft ? ART.craft(type, b.color) : ART.submarine(b.color); });
+  const CHOICE = 'nebelsund-arcade-fahrzeug';
+  function savedCraft() { try { const v = localStorage.getItem(CHOICE); return CRAFT.has(v) ? v : 'standard'; } catch { return 'standard'; } }
 
   let ui = null; // Haken in main.js: play(game), stop(), menu(), say(text), refreshTools()
-  let room = null; // { host, me, links: Map(Platz → Leitung), players: [Plätze], arena, scores }
+  let room = null; // { host, me, links: Map(Platz → Leitung), players: [Plätze], crafts: { Platz: Typ }, arena, scores }
   let game = null; // Sicht des eigenen Boots während einer Runde
   let screen = null, camera = null, wake = null;
 
@@ -95,7 +97,7 @@
   function quit() { closeRoom(); hide(); ui.menu(); }
   function newRoom(isHost) {
     closeRoom();
-    const mine = room = { host: isHost, me: 0, links: new Map(), players: [0], arena: null, scores: null, pending: null, meeting: null, code: undefined, knocking: 0, sent: 0, last: performance.now() };
+    const mine = room = { host: isHost, me: 0, links: new Map(), players: [0], crafts: { 0: savedCraft() }, arena: null, scores: null, pending: null, meeting: null, code: undefined, knocking: 0, sent: 0, last: performance.now() };
     mine.beat = setInterval(() => {
       const now = performance.now(), slept = now - mine.last > 5000; mine.last = now;
       for (const l of [...mine.links.values()]) {
@@ -138,18 +140,27 @@
   }
   function enroll(mine, link) {
     const slot = ARENA.BOATS.findIndex((_, i) => !mine.players.includes(i));
-    mine.players.push(slot); mine.players.sort((a, b) => a - b); mine.links.set(slot, link);
+    mine.players.push(slot); mine.players.sort((a, b) => a - b); mine.crafts[slot] = 'standard'; mine.links.set(slot, link);
     link.onmessage = (m) => fromGuest(slot, m);
     link.onclose = () => guestLeft(mine, slot);
     tellRoom(); if (screen === 'lobby') lobby();
   }
+  // Eigenes Fahrzeug wählen. Der Gastgeber sammelt die Wahl aller Handys.
+  function choose(type) {
+    if (!room) return;
+    try { localStorage.setItem(CHOICE, type); } catch { /* kein Speicher */ }
+    room.crafts[room.me] = type;
+    if (room.host) tellRoom(); else room.links.get(-1)?.send({ t: 'craft', type });
+    lobby();
+  }
   function lobby() {
     if (!room || room.arena || game) return;
-    const { players, scores, me } = room, list = el('ul', { className: 'crew' });
+    const top = panel.scrollTop, focus = panel.contains(document.activeElement) ? document.activeElement.dataset.value : null;
+    const { players, scores, me, crafts } = room, list = el('ul', { className: 'crew' });
     const rows = scores ? [...scores, ...players.filter((s) => !scores.some((x) => x.slot === s)).map((slot) => ({ slot }))] : players.map((slot) => ({ slot }));
     for (const { slot, score } of rows) {
       const dot = el('i'); dot.style.background = ARENA.BOATS[slot].color;
-      list.append(el('li', {}, dot, el('span', { textContent: name(slot) + (slot === me ? ` (${T('arcYou')})` : '') }), el('b', { textContent: score === undefined ? '' : String(score) })));
+      list.append(el('li', {}, dot, PICKER.icon(crafts[slot], ARENA.BOATS[slot].color), el('span', { textContent: name(slot) + (slot === me ? ` (${T('arcYou')})` : '') }, el('small', { textContent: PICKER.name(crafts[slot]) })), el('b', { textContent: score === undefined ? '' : String(score) })));
     }
     const enough = players.length > 1, actions = [];
     if (room.host) {
@@ -163,11 +174,12 @@
     if (room.host && players.length < ARENA.RULES.players) lines.push(room.code
       ? el('div', { className: 'code' }, el('span', { textContent: T('arcCode') }), el('b', { textContent: room.code }))
       : paragraph(T(room.code === null ? 'arcNoCode' : 'arcCodeSoon')));
-    lines.push(list, paragraph(T(room.host ? (enough ? 'arcReady' : 'arcAlone') : 'arcWait')));
+    lines.push(list, paragraph(T('craftPick')), PICKER.create(CRAFT.ids, crafts[me], ARENA.BOATS[me].color, choose), paragraph(T(room.host ? (enough ? 'arcReady' : 'arcAlone') : 'arcWait')));
     show('lobby', T(scores ? 'arcOver' : 'arcLobby'), lines, actions);
+    panel.scrollTop = top; if (focus) panel.querySelector(`[data-value=${focus}]`)?.focus({ preventScroll: true });
   }
   const broadcast = (data) => { for (const l of room.links.values()) l.send(data); };
-  const tellRoom = () => { for (const [slot, l] of room.links) l.send({ t: 'room', you: slot, players: room.players, scores: room.scores }); };
+  const tellRoom = () => { for (const [slot, l] of room.links) l.send({ t: 'room', you: slot, players: room.players, crafts: room.crafts, scores: room.scores }); };
 
   async function invite() {
     const mine = room, id = Math.floor(Math.random() * 65536), link = NET.createLink();
@@ -207,23 +219,28 @@
   }
   function fromGuest(slot, m) {
     const a = room?.arena;
+    // Während der Runde gilt die Wahl erst für die nächste
+    if (m.t === 'craft' && CRAFT.has(m.type) && room?.players.includes(slot)) { room.crafts[slot] = m.type; if (!a) { tellRoom(); if (screen === 'lobby') lobby(); } }
     if (!a) return;
     if (m.t === 'order') ARENA.order(a, slot, m);
     if (m.t === 'look') ARENA.look(a, slot, m.b);
     if (m.t === 'fire') ARENA.fire(a, slot, m.b);
+    if (m.t === 'bomb') ARENA.bomb(a, slot);
+    if (m.t === 'plane') ARENA.plane(a, slot, m);
     if (m.t === 'sonar') ARENA.sonar(a, slot);
   }
   function guestLeft(mine, slot) {
     if (room !== mine) return;
-    mine.links.delete(slot); mine.players = mine.players.filter((s) => s !== slot);
+    mine.links.delete(slot); mine.players = mine.players.filter((s) => s !== slot); delete mine.crafts[slot];
     if (mine.arena) ARENA.leave(mine.arena, slot);
-    if (mine.scores) mine.scores = mine.scores.filter((s) => s.slot !== slot);
+    // Geht der Sieger, gilt das Ergebnis nicht mehr. Sonst stünde dort fälschlich „Unentschieden“.
+    if (mine.scores) { const top = mine.scores[0]; mine.scores = top && top.score && top.slot === slot ? null : mine.scores.filter((s) => s.slot !== slot); }
     tellRoom(); if (screen === 'lobby') lobby();
   }
   function startRound() {
     if (!room || room.players.length < 2) return;
-    room.arena = ARENA.newArena(room.players); room.scores = null; room.sent = 0;
-    for (const [slot, l] of room.links) l.send({ t: 'start', view: ARENA.viewFor(room.arena, slot) });
+    room.arena = ARENA.newArena(room.players, { crafts: room.crafts }); room.scores = null; room.sent = 0;
+    for (const [slot, l] of room.links) l.send({ t: 'start', crafts: room.crafts, view: ARENA.viewFor(room.arena, slot) });
     begin(ARENA.viewFor(room.arena, room.me));
   }
 
@@ -237,7 +254,7 @@
   function enterCode() {
     const input = el('input', { type: 'text', maxLength: MEET.LENGTH, autocomplete: 'off', spellcheck: false, enterKeyHint: 'go' });
     input.setAttribute('autocapitalize', 'characters'); input.setAttribute('aria-label', T('arcCode'));
-    const go = () => { const code = MEET.clean(input.value); if (code.length === MEET.LENGTH) joinCode(code); else input.focus(); };
+    const go = () => { const code = MEET.clean(input.value); if (code.length === MEET.LENGTH) joinCode(code); else if (input.value.trim()) fail('arcNoRoom', enterCode); else input.focus(); };
     input.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') go(); });
     show('code', T('arcJoin'), [paragraph(T('arcEnter')), input], [[T('arcEnterRoom'), go], [T('arcUseQr'), scanInvite], [T('back'), open]]);
     input.focus();
@@ -291,9 +308,13 @@
   function lost() { closeRoom(); ui.stop(); fail('arcLost', quit); }
   function fromHost(mine, m) {
     if (room !== mine) return;
-    if (m.t === 'room') { mine.me = m.you; mine.players = m.players; mine.scores = m.scores; lobby(); }
+    if (m.t === 'room') {
+      const first = !mine.joined; mine.joined = true;
+      mine.me = m.you; mine.players = m.players; mine.crafts = m.crafts; mine.scores = m.scores;
+      if (first && savedCraft() !== m.crafts[m.you]) choose(savedCraft()); else lobby();
+    }
     if (m.t === 'no') { closeRoom(); return fail(m.why in I18N.TEXTS.de ? m.why : 'arcNoWay', enterCode); }
-    if (m.t === 'start') begin(m.view);
+    if (m.t === 'start') { for (const slot of mine.players) ARENA.outfit(slot, m.crafts[slot]); begin(m.view); }
     if (m.t === 'view' && game && m.view.time >= game.time - 4) receive(m.view);
     if (m.t === 'news') news(m.list);
     if (m.t === 'end') { mine.scores = m.scores; endRound(); }
@@ -304,7 +325,7 @@
   const wishes = () => ({ throttle: game.boat.throttle, depthOrder: game.boat.depthOrder, targetHeading: Math.round(game.boat.targetHeading * 10) / 10, waypoint: game.waypoint });
   function begin(view) {
     orders = 0; lookSent = null; lookAt = 0;
-    game = { zone: ARENA.RULES.zone, status: 'playing', ...view };
+    game = { status: 'playing', ...view };
     heardAt = performance.now(); known = JSON.stringify(wishes());
     hide(); ui.play(game);
     SOUND.news('arcGo'); ui.say(T('arcGo'));
@@ -320,7 +341,7 @@
     heardAt = performance.now();
   }
   function toHost(data) {
-    if (room.host) { const { t, b } = data; if (t === 'order') ARENA.order(room.arena, room.me, data); if (t === 'look') ARENA.look(room.arena, room.me, b); if (t === 'fire') ARENA.fire(room.arena, room.me, b); if (t === 'sonar') ARENA.sonar(room.arena, room.me); } else room.links.get(-1)?.send(data);
+    if (room.host) { const { t, b } = data; if (t === 'order') ARENA.order(room.arena, room.me, data); if (t === 'look') ARENA.look(room.arena, room.me, b); if (t === 'fire') ARENA.fire(room.arena, room.me, b); if (t === 'bomb') ARENA.bomb(room.arena, room.me); if (t === 'plane') ARENA.plane(room.arena, room.me, data); if (t === 'sonar') ARENA.sonar(room.arena, room.me); } else room.links.get(-1)?.send(data);
   }
   function flush() {
     const now = JSON.stringify(wishes());
@@ -328,7 +349,7 @@
     known = now; toHost({ t: 'order', n: ++orders, ...JSON.parse(now) });
   }
   function news(list) {
-    for (const e of list) if (e.key in I18N.TEXTS.de) { SOUND.news(e.key); ui.say(T(e.key, { ship: e.ship ? I18N.pickText(SIM.defs[e.ship].name) : '' })); }
+    for (const e of list) if (e.key in I18N.TEXTS.de) { SOUND.news(e.key, e.ship); ui.say(T(e.key, { ship: e.ship ? I18N.pickText(SIM.defs[e.ship].name) : '' })); }
   }
   // Wird in jedem Bild aufgerufen. bearing: Blickrichtung oder null
   function tick(seconds, bearing) {
@@ -355,6 +376,9 @@
     move(game.boat, game.boat.speed, game.boat.heading);
     for (const s of game.ships) if (s.v && s.sunkAt === undefined) { move(s, s.v, s.heading); const c = game.contacts[s.id]; if (c?.seen) { c.x = s.x; c.y = s.y; } }
     for (const t of game.torpedoes) { move(t, SIM.TORPEDO.speed, t.heading); t.run += SIM.TORPEDO.speed * dt; }
+    for (const q of game.planes) move(q, ARENA.RULES.plane.speed, q.heading);
+    for (const q of game.shells) { move(q, SIM.GUN.speed, q.heading); q.run += SIM.GUN.speed * dt; }
+    game.shells = game.shells.filter((q) => q.run < q.range);
   }
   // Nur der Gastgeber kann eine Runde vorzeitig beenden, beim nächsten Bild ist sie vorbei
   const endNow = () => { if (room?.arena) room.arena.over = true; };
@@ -369,6 +393,8 @@
   }
   const fire = (bearing) => { if (game && !game.arcade.down) toHost({ t: 'fire', b: bearing }); };
 
+  const bomb = () => { if (game && !game.arcade.down && game.bombs && !game.bombReload) toHost({ t: 'bomb' }); };
+  const plane = ({ x, y }) => { if (game && !game.arcade.down && game.planeReady) toHost({ t: 'plane', x, y }); };
   const sonar = () => { if (game && !game.arcade.down && !game.arcade.sonar) { SOUND.play('ping'); toHost({ t: 'sonar' }); } };
 
   function init(hooks) {
@@ -385,5 +411,5 @@
     addEventListener('pagehide', closeRoom);
     fromLink();
   }
-  root.ARCADE = { init, open, quit, endNow, tick, fire, sonar, note, get room() { return room; } };
+  root.ARCADE = { init, open, quit, endNow, tick, fire, bomb, plane, sonar, note, get room() { return room; } };
 })(globalThis);

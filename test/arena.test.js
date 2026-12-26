@@ -7,6 +7,7 @@ const { RULES } = ARENA;
 // Zwei Boote mit festem Platz: Boot 1 steht aufgetaucht 800 m nördlich von Boot 0
 function duel(depth = 0) {
   const a = ARENA.newArena([0, 1], { goal: 3, random: () => 0 }), [p, o] = a.players;
+  a.zone = RULES.zone; // die Orte unten liegen im großen Revier
   for (const [q, y] of [[p, 7000], [o, 6200]]) { Object.assign(q.boat, { x: 5000, y, heading: 90, targetHeading: 90 }); q.safeUntil = 0; }
   Object.assign(o.boat, { depth, depthOrder: depth > 13 ? 2 : depth ? 1 : 0 });
   return a;
@@ -19,7 +20,7 @@ test('Alle Plätze starten im tiefen Wasser, im Revier und mit Abstand', () => {
   assert.equal(ARENA.BOATS.length, RULES.players);
   for (const p of a.players) {
     assert.ok(SIM.depthAt(p.boat.x, p.boat.y) > 40);
-    assert.ok(SIM.dist(p.boat, RULES.zone) < RULES.zone.r);
+    assert.ok(SIM.dist(p.boat, a.zone) < a.zone.r);
     for (const o of a.players) if (o !== p) assert.ok(SIM.dist(p.boat, o.boat) > 600);
   }
 });
@@ -75,7 +76,7 @@ test('Befehle werden geprüft, Unsinn richtet nichts an', () => {
   ARENA.order(a, 0, { n: 1, throttle: 99, depthOrder: -5, targetHeading: 'x', waypoint: { x: 9e9, y: null } });
   assert.deepEqual([b.throttle, b.depthOrder, b.targetHeading, a.players[0].waypoint], [4, 0, 90, null]);
   ARENA.order(a, 0, { n: 2, waypoint: { x: 100, y: 100 } });
-  assert.ok(SIM.dist(a.players[0].waypoint, RULES.zone) <= RULES.zone.r);
+  assert.ok(SIM.dist(a.players[0].waypoint, a.zone) <= a.zone.r);
   for (const bad of [null, 7, {}, { n: 'a' }]) ARENA.order(a, 0, bad);
   ARENA.order(a, 5, { n: 1 }); ARENA.look(a, 0, NaN);
   assert.equal(ARENA.fire(a, 0, NaN), false);
@@ -87,7 +88,7 @@ test('Niemand verlässt das Revier', () => {
   const a = duel(), p = a.players[0];
   ARENA.order(a, 0, { n: 1, throttle: 4, targetHeading: 180, waypoint: null });
   run(a, 40);
-  assert.ok(SIM.dist(p.boat, RULES.zone) <= RULES.zone.r + 1);
+  assert.ok(SIM.dist(p.boat, a.zone) <= a.zone.r + 1);
   assert.ok(ARENA.takeEvents(a, 0).some((e) => e.key === 'arcEdge'));
 });
 
@@ -140,4 +141,15 @@ test('Sonar reicht nicht überall hin, tief getauchte Boote sind schwerer zu fin
   ARENA.sonar(far, 0); assert.ok(far.players[0].contacts.boot1);
   const deep = duel(45); Object.assign(deep.players[0].boat, { x: 3300, y: 6400 }); Object.assign(deep.players[1].boat, { x: 3300, y: 6400 - RULES.sonar.deep - 100 });
   ARENA.sonar(deep, 0); assert.equal(deep.players[0].contacts.boot1, undefined);
+});
+
+test('Zu zweit ist das Revier kleiner und die Startplätze haben freie Bahn zueinander', () => {
+  assert.equal(ARENA.newArena([0, 1, 2]).zone, RULES.zone);
+  for (let i = 0; i < 40; i++) {
+    const a = ARENA.newArena([0, 1]), [p, o] = a.players;
+    assert.equal(a.zone, RULES.duel);
+    assert.deepEqual(ARENA.viewFor(a, 0).zone, RULES.duel);
+    for (const q of [p, o]) assert.ok(SIM.depthAt(q.boat.x, q.boat.y) > 40 && SIM.dist(q.boat, a.zone) < a.zone.r);
+    assert.ok(SIM.dist(p.boat, o.boat) > 2500);
+  }
 });

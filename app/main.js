@@ -2,7 +2,7 @@
 (function () {
   const $ = (id) => document.getElementById(id);
   const view = $('view'), g = view.getContext('2d'), dialG = $('dial').getContext('2d');
-  const SAVE = 'nebelsund-spielstand-1', LOG = 'nebelsund-logbuch-1', LANG = 'nebelsund-sprache', DONE = 'nebelsund-uebungen';
+  const SAVE = 'nebelsund-spielstand-1', LOG = 'nebelsund-logbuch-1', LANG = 'nebelsund-sprache', DONE = 'nebelsund-uebungen', BOAT = 'nebelsund-boot';
   const { T } = I18N;
   const deg = (a) => String(Math.round(SIM.norm(a)) % 360).padStart(3, '0') + '°';
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
@@ -16,7 +16,7 @@
     try { return { trips: 0, wins: 0, best: 0, sunk: 0, ...JSON.parse(localStorage.getItem(LOG)) }; } catch { return { trips: 0, wins: 0, best: 0, sunk: 0 }; }
   }
   function load() {
-    try { const s = JSON.parse(localStorage.getItem(SAVE)); return s && s.version === 1 && s.status === 'playing' ? SIM.upgrade(s) : null; } catch { return null; }
+    try { const s = JSON.parse(localStorage.getItem(SAVE)); return SIM.usable(s) ? SIM.upgrade(s) : null; } catch { return null; }
   }
   function save() {
     if (game.drill || game.arcade) return; // Übungen und Arcade lassen die gespeicherte Fahrt unberührt
@@ -48,11 +48,22 @@
     for (const el of document.querySelectorAll('[data-aria]')) el.setAttribute('aria-label', T(el.dataset.aria));
     buttons($('tabs'), [[T('control'), 'control'], [T('map'), 'sea'], [T('periscope'), 'look']], open);
     buttons($('throttle'), SIM.THROTTLE.map((_, i) => [['−', '0', '1', '2', '3'][i], i, T('throttle' + i)]), (v) => { game.boat.throttle = v; });
-    buttons($('depth'), SIM.DEPTHS.map((_, i) => [T('depth' + i), i]), (v) => { game.boat.depthOrder = v; });
+    ordersFor = null;
     press($('language'), lang);
     $('sound').textContent = soundText();
     messageUntil = 0;
     tools();
+  }
+  // Unten: Tiefe für U-Boote, Wasserbomben für Überwasserschiffe
+  let ordersFor = null;
+  const onSurface = () => CRAFT.of(game.boat.type).surface;
+  function depthOrders() {
+    if (ordersFor === onSurface()) return;
+    ordersFor = onSurface();
+    if (ordersFor) buttons($('depth'), [[T('bomb'), 'bomb']], ARCADE.bomb);
+    else buttons($('depth'), SIM.DEPTHS.map((_, i) => [T('depth' + i), i]), (v) => { game.boat.depthOrder = v; });
+    $('depth').setAttribute('aria-label', T(ordersFor ? 'bombs' : 'ariaDepth'));
+    set('batteryName', T(ordersFor ? 'hull' : 'battery'));
   }
   const soundText = () => T(SOUND.on ? 'soundOn' : 'soundOff');
   $('sound').addEventListener('click', () => { SOUND.toggle(); $('sound').textContent = soundText(); });
@@ -72,6 +83,7 @@
     known.sort((a, b) => done(a) - done(b) || SIM.dist(a, game.boat) - SIM.dist(b, game.boat));
     return known.length ? SIM.bearing(game.boat, known[0]) : null;
   }
+  let planeAim = false; // das nächste Tippen auf die Karte schickt das Flugzeug los
   function tools() {
     const { map, scope } = VIEWS;
     const sets = {
@@ -80,8 +92,11 @@
       look: [[scope.zoom > 1 ? '1×' : '4×', 'zoom', T('zoom')], [T('toTarget'), 'target'], [T('bow'), 'bow']].concat(!game.drill || SIM.drillOf(game).torpedoes ? [[T('fire'), 'fire']] : []),
     };
     if (game.arcade) sets[station].push([T('sonar'), 'sonar']);
+    planeAim = false;
+    if (game.arcade && CRAFT.of(game.boat.type).plane) sets.sea.push([T('plane'), 'plane']);
     buttons($('tools'), sets[station], (v) => {
       if (v === 'sonar') return ARCADE.sonar();
+      if (v === 'plane') { planeAim = !planeAim; if (planeAim) say(T('planeAim')); return; }
       if (v === 'in') map.zoom = Math.min(2, map.zoom + 1);
       if (v === 'out') map.zoom = Math.max(0, map.zoom - 1);
       if (v === 'boat') map.follow = true;
@@ -115,7 +130,8 @@
     if (!tap || station !== 'sea') return;
     const box = view.getBoundingClientRect();
     const p = VIEWS.unproject((e.clientX - box.left) / scale, (e.clientY - box.top) / scale, W, H);
-    if (game.zone) Object.assign(p, ARENA.inZone(p, 60));
+    if (planeAim) { planeAim = false; ARCADE.plane(p); return refresh(); }
+    if (game.zone) Object.assign(p, ARENA.inZone(p, game.zone, 60));
     p.x = SIM.clamp(p.x, 60, WORLD.size - 60); p.y = SIM.clamp(p.y, 60, WORLD.size - 60);
     if (SIM.depthAt(p.x, p.y) < 6) return say(T('noWater'));
     game.waypoint = p;
@@ -148,14 +164,20 @@
   function sheet(title, lines, actions) {
     running = false;
     $('sheetTitle').textContent = title;
-    $('sheetText').replaceChildren(...lines.map((l) => Object.assign(document.createElement('p'), { textContent: l })));
+    $('sheetText').replaceChildren(...lines.map((l) => (l instanceof Node ? l : Object.assign(document.createElement('p'), { textContent: l }))));
     buttons($('sheetButtons'), actions.map(([text], i) => [text, i]), (i) => { $('sheet').hidden = true; actions[i][1](); });
     $('sheet').hidden = false;
     $('sheetButtons').firstChild.focus({ preventScroll: true });
   }
   function resume() { $('menu').hidden = true; running = true; }
-  function restart() {
-    game = SIM.newGame(); rate = 1; VIEWS.map.follow = true; VIEWS.map.zoom = 0;
+  // Vor jeder Fahrt: Womit geht es raus?
+  function chooseBoat() {
+    let type = savedBoat();
+    sheet(T('craftTitle'), [PICKER.create(CRAFT.submarines, type, ART.C.red, (v) => { type = v; })], [[T('castOff'), () => { write(BOAT, type); restart(type); }], [T('mainMenu'), showMenu]]);
+  }
+  function savedBoat() { try { const v = JSON.parse(localStorage.getItem(BOAT)); return CRAFT.submarines.includes(v) ? v : 'standard'; } catch { return 'standard'; } }
+  function restart(type) {
+    game = SIM.newGame(type); rate = 1; VIEWS.map.follow = true; VIEWS.map.zoom = 0;
     open('sea'); say(T('startHint', { isle: WORLD.islands[3].name })); save(); resume();
   }
   const guide = (back) => sheet(T('guide'), [
@@ -202,7 +224,7 @@
     log.trips++; log.sunk += game.sunk;
     if (won) { log.wins++; log.best = log.best ? Math.min(log.best, min) : min; }
     write(LOG, log);
-    const after = [[T(won ? 'wonAgain' : 'lostAgain'), restart], [T('mainMenu'), showMenu]];
+    const after = [[T(won ? 'wonAgain' : 'lostAgain'), chooseBoat], [T('mainMenu'), showMenu]];
     if (won) sheet(T('wonTitle'), [T('wonText', { sunk: game.sunk, n: WORLD.ships.length, min, harbour: WORLD.harbour.name })], after);
     else sheet(T('lostTitle'), [T('lostText'), T('lostTip', { have: game.sunk, n: WORLD.ships.length })], after);
   }
@@ -221,8 +243,8 @@
     $('menuTitle').textContent = WORLD.title;
     $('sound').textContent = soundText();
     const items = [[T('newTrip'), () => (old
-      ? sheet(T('replaceTitle'), [T('replaceText')], [[T('replaceOk'), restart], [T('cancel'), showMenu]])
-      : restart())]];
+      ? sheet(T('replaceTitle'), [T('replaceText')], [[T('replaceOk'), chooseBoat], [T('cancel'), showMenu]])
+      : chooseBoat())]];
     if (old) items.unshift([T('resume'), () => { game = old; rate = 1; VIEWS.map.follow = true; open('control'); resume(); }]);
     // Wer noch nie gespielt hat, bekommt das Tutorial zuerst angeboten
     const isNew = !old && !readLog().trips && !drillsDone().includes('tutorial');
@@ -237,6 +259,7 @@
     else if (isIOS && !embedded && !installed()) items.push([T('install'), iosGuide]);
     buttons($('menuButtons'), items.map(([text], i) => [text, i]), (i) => items[i][1]());
     $('menu').hidden = false;
+    freshen();
   }
   function pause() {
     // Die anderen spielen weiter, deshalb hält hier nichts an
@@ -282,7 +305,8 @@
   const set = (id, text) => { if ($(id).textContent !== text) $(id).textContent = text; };
   function refresh() {
     const b = game.boat;
-    press($('time'), rate); press($('tabs'), station); press($('throttle'), b.throttle); press($('depth'), b.depthOrder);
+    press($('time'), rate); press($('tabs'), station); press($('throttle'), b.throttle); depthOrders(); if (!ordersFor) press($('depth'), b.depthOrder);
+    $('tabs').children[0].textContent = T(ordersFor ? 'ship' : 'control');
     $('tabs').children[2].textContent = T(SIM.isSurfaced(game) ? 'bridge' : 'periscope');
     $('game').classList.toggle('arcade', !!game.arcade);
     if (game.arcade) { const n = game.arcade.clock; set('leftTime', `${Math.floor(n / 60)}:${String(n % 60).padStart(2, '0')}`); set('rank', T('arcRank', { n: game.arcade.rank, of: game.arcade.of })); }
@@ -301,18 +325,30 @@
       if (sonar.textContent !== text) sonar.textContent = text;
       sonar.disabled = !!wait || !!game.arcade.down;
     }
-    $('battery').style.width = b.battery * 100 + '%';
+    const plane = $('tools').querySelector('[data-value=plane]');
+    if (plane && game.arcade) {
+      const wait = game.planeWait, text = wait < 0 ? T('planeOut') : wait ? T('planeWait', { n: wait }) : T('plane');
+      if (plane.textContent !== text) plane.textContent = text;
+      plane.disabled = !game.planeReady || !!game.arcade.down; if (plane.disabled) planeAim = false;
+      plane.setAttribute('aria-pressed', String(planeAim));
+    }
+    if (ordersFor) {
+      const wait = Math.ceil(game.bombReload), el = $('depth').firstChild, text = wait ? T('reload', { n: wait }) : game.bombs ? T('bomb') : T('noTorpedo');
+      if (el.textContent !== text) el.textContent = text;
+      el.disabled = !!wait || !game.bombs || !!game.arcade?.down;
+    }
+    $('battery').style.width = (ordersFor ? b.hull / b.maxHull : b.battery) * 100 + '%';
     $('alert').style.width = game.suspicion * 100 + '%'; $('alert').className = game.suspicion >= 0.4 ? 'hot' : '';
     set('course', T('course', { a: deg(b.targetHeading) })); $('dial').setAttribute('aria-valuenow', Math.round(b.targetHeading) % 360);
     set('speedText', T('speed', { order: T('throttle' + b.throttle), v: I18N.number(Math.abs(b.speed), 1) }));
-    set('depthText', T('depth', { d: Math.round(b.depth) }));
+    set('depthText', ordersFor ? `${T('bombs')}: ${game.bombs}` : T('depth', { d: Math.round(b.depth) }) + (b.maxHull ? `, ${T('hull')} ${b.hull}/${b.maxHull}` : ''));
     let text = '';
     if (station === 'control') text = T('underKeel', { d: Math.max(0, Math.round(SIM.depthAt(b.x, b.y) - b.depth)) });
     if (station === 'sea' && !game.waypoint && !game.drill) text = T('tapHint');
     if (station === 'look' && SIM.canLook(game)) {
       text = T('bearing', { a: deg(VIEWS.scope.bearing) });
       const aim = game.aim;
-      if (aim) text += `, ${aim.close ? I18N.pickText(SIM.defs[aim.id].name) : T('ship')}, ${I18N.number(Math.round(aim.range / 50) * 50)} m` + (game.recorded[aim.id] >= 1 ? `, ${T('done')}` : aim.close ? '' : `, ${T('tooFar')}`);
+      if (aim) text += `, ${aim.close ? I18N.pickText(SIM.defs[aim.id].name) : T('ship')}, ${I18N.number(Math.round(aim.range / 50) * 50)}\u00a0m` + (game.recorded[aim.id] >= 1 ? `, ${T('done')}` : aim.close ? '' : `, ${T('tooFar')}`);
     }
     set('readout', text);
     // In Übungen steht unten die aktuelle Aufgabe, kurz überdeckt von Meldungen
@@ -342,17 +378,26 @@
       const hadWaypoint = !!game.waypoint;
       for (const ev of SIM.step(game, dt, looking ? { bearing: VIEWS.scope.bearing } : null)) {
         if (ev.type === 'end') { finish(); break; }
-        SOUND.news(ev.key);
+        SOUND.news(ev.key, ev.ship);
         say(T(ev.key, { ship: ev.ship && I18N.pickText(SIM.defs[ev.ship].name) }));
         if (rate > 1) { rate = 1; left = 0; }
       }
       if (hadWaypoint && !game.waypoint) tools();
     }
   }
+  // Sucht beim Start sofort nach einer neuen Fassung. Ist sie fertig geladen, startet sie im Hauptmenü von selbst,
+  // sonst beim nächsten Öffnen des Hauptmenüs. Eine laufende Fahrt oder Arcade-Runde wird nie unterbrochen.
+  let updated = false;
+  function freshen() { if (updated && !running && !ARCADE.room && !$('menu').hidden && $('sheet').hidden && $('arcade').hidden) { updated = false; location.reload(); } }
+  function keepFresh() {
+    const sw = navigator.serviceWorker, had = !!sw.controller;
+    sw.addEventListener('controllerchange', () => { if (had) { updated = true; freshen(); } });
+    sw.register('sw.js').then((r) => { if (had) return r.update(); }).catch(() => {});
+  }
   let last = 0;
   function frame(now) {
     const real = Math.min(0.1, (now - last) / 1000 || 0); last = now;
-    advance(real); SOUND.follow(running || game.arcade ? game : null); refresh(); draw();
+    advance(real); SOUND.follow(running || game.arcade ? game : null, { station, bearing: VIEWS.scope.bearing, menu: !$('menu').hidden }); refresh(); draw();
     requestAnimationFrame(frame);
   }
 
@@ -368,6 +413,6 @@
   $('sheet').hidden = true; resize(); resizeMenu(); open('control'); setLanguage(I18N.pick(savedLanguage(), navigator.language)); showMenu(); ARCADE.init(arcadeHooks); refresh();
   requestAnimationFrame(frame);
   // Nur auf einer eigenen Adresse, nicht eingebettet oder als lokale Datei
-  if ('serviceWorker' in navigator && !embedded && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
+  if ('serviceWorker' in navigator && !embedded && location.protocol.startsWith('http')) keepFresh();
   window.NEBELSUND = { get game() { return game; }, open, advance };
 })();
