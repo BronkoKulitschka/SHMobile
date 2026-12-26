@@ -74,6 +74,14 @@
   }
 
   // --- Zentrale -------------------------------------------------------------
+  // Zurückgelegter Weg in Bildpunkten, Bild für Bild aufsummiert. Bordzeit mal Tempo ginge nicht: Dann spränge
+  // bei jeder Tempoänderung der ganze bisherige Weg mit. Der große Startwert hält ihn auch bei Rückwärtsfahrt positiv.
+  let way = 620000, wayAt = 0;
+  function travel(time, speed) {
+    const dt = time - wayAt; wayAt = time;
+    if (dt > 0 && dt < 5) way += dt * speed * 1.4; // größere Sprünge: neue Fahrt oder die Zentrale war nicht zu sehen
+    return way;
+  }
   function control(g, W, H, s, t) {
     const water = Math.round(H * 0.36), b = s.boat, plan = ART.planOf(b.type), sunX = Math.round(W * 0.78), day = sky(s.time), sunY = water - 18 - day.sun * water * 0.45;
     const deep = (c) => mix(c, '#0b1a2c', day.dim * 2.6);
@@ -86,7 +94,7 @@
       gradient(k, water, H - water, [C.sea1, C.sea2, C.sea3, C.sea4, C.sea4].map(deep));
     }, day.step), 0, 0);
     shafts(g, W, H, water, t, day, deep);
-    const drift = s.time * Math.abs(b.speed) * 1.4;
+    const drift = travel(s.time, b.speed);
     for (let i = 0; i < 4 && day.stars < 0.5; i++) { // Möwen
       const x = W + 30 - ((t * (12 + i * 2) + i * 97) % (W + 60)), y = water * (0.42 + i * 0.08) + Math.sin(t * 0.8 + i) * 6, up = Math.floor(t * 4 + i * 1.3) % 3;
       rect(g, x - 5, y - up, 3, 1, C.bone); rect(g, x - 2, y + (up ? 0 : 1), 4, 1, C.bone); rect(g, x + 2, y - up, 3, 1, C.bone); rect(g, x - 2, y + 1, 1, 1, C.lamp);
@@ -814,5 +822,5 @@
     disc(g, x(o, 46), y(o, 46), 5, C.redDark); disc(g, x(o, 46), y(o, 46), 4, C.red); rect(g, x(o, 46) - 2, y(o, 46) - 2, 2, 2, '#e88a6c');
     marker(g, c, c, b.heading, C.ink, 27); marker(g, c, c, b.heading, C.sea2, 23); disc(g, c, c, 4, C.ink); disc(g, c, c, 3, C.lamp); rect(g, c - 1, c - 2, 2, 1, '#fff0bf');
   }
-  root.VIEWS = { sky, menu, control, sea, look, dial, map, scope, unproject, mapScale, focal };
+  root.VIEWS = { sky, menu, control, travel, sea, look, dial, map, scope, unproject, mapScale, focal };
 })(globalThis);
