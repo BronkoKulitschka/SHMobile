@@ -28,6 +28,7 @@
   const ATTACK = { fuse: 7, pattern: 3, gap: 3, wait: 60, out: 600, reach: 70, deaf: 85, blast: [[28, 4], [55, 2], [90, 1]], gunRange: 1500, gunWait: 7, gunAt: 0.6, shell: 2 };
   const DECOY = { seconds: 45, wait: 20 };
   const SYSTEMS = ['engine', 'battery', 'scope', 'tubes'];
+  const FIXED = { engine: 'evFixed_engine', battery: 'evFixed_battery', scope: 'evFixed_scope', tubes: 'evFixed_tubes' };
   const REPAIR_SECONDS = 80;
   const DAY = 3600; // Länge eines Tages in Bordzeit, wie in views.js
   const SINK_SECONDS = 25;
@@ -391,7 +392,7 @@
     const k = repairing(s);
     if (!k) { s.repair = null; return; }
     s.damage[k] = Math.max(0, s.damage[k] - (dt / REPAIR_SECONDS) * (s.boat.mods?.crew || 1));
-    if (!s.damage[k]) { s.repair = null; events.push({ type: 'fixed', key: 'evFixed_' + k }); }
+    if (!s.damage[k]) { s.repair = null; events.push({ type: 'fixed', key: FIXED[k] }); }
   }
   // Täuschkörper: lenkt die Suche eine Weile auf die Stelle, an der er ausgesetzt wurde
   function dropDecoy(s) {

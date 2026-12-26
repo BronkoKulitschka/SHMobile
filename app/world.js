@@ -30,11 +30,12 @@
     more: [
       { id: 'kohle', name: { de: 'Kohlenfrachter „Ottilie“', en: 'Collier “Ottilie”' }, short: { de: 'Kohle', en: 'Collier' }, kind: 'cargo', length: 95 },
       { id: 'post', name: { de: 'Postschiff „Silbermöwe“', en: 'Mail ship “Silbermöwe”' }, short: { de: 'Post', en: 'Mail' }, kind: 'liner', length: 105, worth: 70 },
-      { id: 'versorger', name: { de: 'Versorger „Nordlicht“', en: 'Supply ship “Nordlicht”' }, short: { de: 'Versorger', en: 'Supply' }, kind: 'cargo', length: 120, worth: 50 },
-      { id: 'erz', name: { de: 'Erzfrachter „Hedda“', en: 'Ore carrier “Hedda”' }, short: { de: 'Erz', en: 'Ore' }, kind: 'cargo', length: 150, hull: 2, worth: 80 },
+      { id: 'versorger', name: { de: 'Kühlschiff „Nordlicht“', en: 'Reefer “Nordlicht”' }, short: { de: 'Kühlschiff', en: 'Reefer' }, kind: 'reefer', length: 120, worth: 50 },
+      { id: 'erz', name: { de: 'Erzfrachter „Hedda“', en: 'Ore carrier “Hedda”' }, short: { de: 'Erz', en: 'Ore' }, kind: 'ore', length: 150, hull: 2, worth: 80 },
       { id: 'grosstanker', name: { de: 'Großtanker „Morgenrot“', en: 'Large tanker “Morgenrot”' }, short: { de: 'Großtanker', en: 'Large tanker' }, kind: 'tanker', length: 160, hull: 2, worth: 90 },
+      { id: 'faehre', name: { de: 'Fähre „Seeschwalbe“', en: 'Ferry “Seeschwalbe”' }, short: { de: 'Fähre', en: 'Ferry' }, kind: 'ferry', length: 95, worth: 50 },
       { id: 'dachs', name: { de: 'Wachboot „Dachs“', en: 'Patrol boat “Dachs”' }, short: { de: 'Wachboot', en: 'Patrol boat' }, kind: 'escort', role: 'escort', length: 70 },
-      { id: 'luchs', name: { de: 'Wachboot „Luchs“', en: 'Patrol boat “Luchs”' }, short: { de: 'Wachboot', en: 'Patrol boat' }, kind: 'escort', role: 'escort', length: 70 },
+      { id: 'luchs', name: { de: 'Zerstörer „Luchs“', en: 'Destroyer “Luchs”' }, short: { de: 'Zerstörer', en: 'Destroyer' }, kind: 'destroyer', role: 'escort', length: 100 },
     ],
   };
   root.WORLD = WORLD;

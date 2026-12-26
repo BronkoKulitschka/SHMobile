@@ -5,6 +5,9 @@ const path = require('node:path');
 const I18N = require('../app/i18n.js');
 const { DRILLS } = require('../app/drills.js');
 const WORLD = require('../app/world.js');
+const { MISSIONS } = require('../app/missions.js');
+const CAREER = require('../app/career.js');
+const SIM = require('../app/sim.js');
 
 const marks = (s) => (s.match(/\{\w+\}/g) || []).sort();
 
@@ -19,7 +22,7 @@ test('Beide Sprachen haben dieselben Schlüssel und Platzhalter', () => {
 
 test('Jeder im Code benutzte Schlüssel ist vorhanden', () => {
   const read = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
-  const code = ['app/main.js', 'app/views.js', 'app/sim.js', 'app/arcade.js', 'app/arena.js', 'app/picker.js', 'app/soundscape.js'].map(read).join('\n');
+  const code = ['app/main.js', 'app/views.js', 'app/sim.js', 'app/arcade.js', 'app/arena.js', 'app/picker.js', 'app/board.js', 'app/soundscape.js'].map(read).join('\n');
   const keys = [...code.matchAll(/\bT\('(\w+)'(?! \+)/g), ...code.matchAll(/'(ev[A-Z]\w+|ios\w+|arc[A-Z]\w+)'/g), ...read('index.html').matchAll(/data-(?:text|aria)="(\w+)"/g)].map((m) => m[1]);
   assert.ok(keys.length > 40);
   for (const k of keys) assert.ok(k in I18N.TEXTS.de, k);
@@ -33,7 +36,7 @@ test('Jede Übung hat einen Namen und Text für jeden Schritt', () => {
 });
 
 test('Schiffsnamen gibt es in beiden Sprachen', () => {
-  for (const s of [...WORLD.ships, WORLD.escort]) for (const f of [s.name, s.short]) assert.ok(typeof f === 'string' || (f.de && f.en), s.id);
+  for (const s of [...WORLD.ships, WORLD.escort, ...WORLD.more]) for (const f of [s.name, s.short]) assert.ok(typeof f === 'string' || (f.de && f.en), s.id);
 });
 
 test('Sprachwahl: gespeichert vor Gerätesprache, sonst Englisch', () => {
@@ -41,4 +44,9 @@ test('Sprachwahl: gespeichert vor Gerätesprache, sonst Englisch', () => {
   assert.equal(I18N.pick(null, 'de-AT'), 'de');
   assert.equal(I18N.pick(null, 'fr-FR'), 'en');
   assert.equal(I18N.pick('xx', undefined), 'en');
+});
+
+test('Einsätze, Ränge, Ausbauten und Anlagen haben Namen', () => {
+  const need = [...MISSIONS.flatMap((m) => [`mis_${m.id}`, `mis_${m.id}_text`]), ...CAREER.RANKS.map((_, i) => 'rank' + i), ...Object.keys(CAREER.UPGRADES).map((k) => 'up_' + k), ...SIM.SYSTEMS.map((k) => 'sys_' + k)];
+  for (const k of need) assert.ok(k in I18N.TEXTS.de, k);
 });

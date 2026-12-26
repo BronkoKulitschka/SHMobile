@@ -1,9 +1,9 @@
 // Offline-Betrieb: Eine Fassung wird immer als Ganzes gespeichert und als Ganzes ausgeliefert.
 // So treffen nie Dateien aus zwei Versionen aufeinander. Eine neue Fassung startet im Hauptmenü von selbst (main.js), nie mitten in einer Fahrt.
 const PREFIX = 'nebelsund-';
-const VERSION = 'd2f3f51bba'; // setzt tools/stamp.js
+const VERSION = '4935d92945'; // setzt tools/stamp.js
 const CACHE = PREFIX + VERSION;
-const APP = ['style.css', 'arcade.css', 'i18n.js', 'world.js', 'craft.js', 'drills.js', 'sim.js', 'art.js', 'fleet.js', 'views.js', 'scenes.js', 'soundscape.js', 'sound.js', 'net.js', 'meet.js', 'arena.js', 'picker.js', 'arcade.js', 'main.js'].map((f) => `app/${f}?v=${VERSION}`);
+const APP = ['style.css', 'arcade.css', 'i18n.js', 'world.js', 'craft.js', 'drills.js', 'sim.js', 'missions.js', 'career.js', 'art.js', 'fleet.js', 'views.js', 'scenes.js', 'soundscape.js', 'sound.js', 'net.js', 'meet.js', 'arena.js', 'picker.js', 'board.js', 'arcade.js', 'main.js'].map((f) => `app/${f}?v=${VERSION}`);
 const VENDOR = ['jsqr.js', 'qrcode.js'].map((f) => `vendor/${f}?v=${VERSION}`);
 const FILES = [...APP, ...VENDOR, 'manifest.webmanifest', 'fonts/vt323.woff2', 'fonts/pixelify-sans.woff2', 'icons/icon-192.png', 'icons/icon-512.png'];
 

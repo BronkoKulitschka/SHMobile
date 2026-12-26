@@ -426,6 +426,19 @@
   }
   function ring(g, x, y, r, color, step, size = 1) { for (let a = 0; a < 360; a += step) rect(g, x + Math.cos(a * RAD) * r, y + Math.sin(a * RAD) * r, size, size, color); }
   function cross(g, x, y, r, color) { line(g, x - r, y - r, x + r, y + r, color, 0, 2); line(g, x - r, y + r, x + r, y - r, color, 0, 2); }
+  // Einsatzziele, Funkmeldung und Täuschkörper auf der Karte
+  function orders(g, W, H, k, s, t, label) {
+    for (const q of s.plan?.goals || []) if (q.type === 'visit' && !SIM.met(s, q)) {
+      const p = project(q, W, H), r = Math.max(9, q.r * k);
+      ring(g, p.x, p.y, r, C.red, 8, 2); cross(g, p.x, p.y, 4, C.red); label(p.x, p.y + r + 14, I18N.T('meeting'), 'paper mark');
+    }
+    if (s.report && s.time - s.report.t < 300) {
+      const p = project(s.report, W, H), r = s.report.r * k, age = (s.time - s.report.t) / 300;
+      g.globalAlpha = 1 - age * 0.7; ring(g, p.x, p.y, r, C.sea2, 6, 2); ring(g, p.x, p.y, r - 4, C.sea2, 12); g.globalAlpha = 1;
+      label(p.x, p.y, I18N.T('report', { n: Math.floor((s.time - s.report.t) / 60) }), 'paper');
+    }
+    if (s.decoy) { const p = project(s.decoy, W, H); for (const i of [0, 1, 2]) ring(g, p.x, p.y, 3 + ((t * 5 + i * 5) % 15), C.sea2, 30); }
+  }
   function sea(g, W, H, s, t, label) {
     if (map.follow) { map.x = s.boat.x; map.y = s.boat.y; }
     centre(W, H);
@@ -455,6 +468,7 @@
       ring(g, z.x, z.y, r, C.red, 1.5, 2);
     }
     const b = project(s.boat, W, H);
+    orders(g, W, H, k, s, t, label);
     if (s.waypoint) {
       const w = project(s.waypoint, W, H);
       line(g, b.x, b.y, w.x, w.y, C.red, 5, 2);
@@ -471,7 +485,7 @@
       if (!c) continue;
       if (c.heard) {
         const a = SIM.bearing(s.boat, ship) * RAD;
-        line(g, b.x, b.y, b.x + Math.sin(a) * W * 2, b.y - Math.cos(a) * W * 2, ship.id === WORLD.escort.id ? C.red : C.sea1, 4, 2);
+        line(g, b.x, b.y, b.x + Math.sin(a) * W * 2, b.y - Math.cos(a) * W * 2, SIM.isEscort(ship.id) ? C.red : C.sea1, 4, 2);
       }
       const age = s.time - c.time;
       if (c.echo) {
@@ -486,9 +500,9 @@
       if (age < 900 && (c.seen || Math.floor(t * 2) % 2 || age > 60)) {
         const p = project(c, W, H);
         g.globalAlpha = c.seen ? 1 : 0.5;
-        marker(g, p.x, p.y, c.heading, ship.id === WORLD.escort.id ? C.red : C.sea2, map.zoom * 2 + 6, C.paper);
+        marker(g, p.x, p.y, c.heading, SIM.isEscort(ship.id) ? C.red : C.sea2, map.zoom * 2 + 6, C.paper);
         g.globalAlpha = 1;
-        if (map.zoom === 2) label(p.x, p.y - 20, I18N.pickText(SIM.defs[ship.id].short), 'paper' + (ship.id === WORLD.escort.id ? ' mark' : ''));
+        if (map.zoom === 2) label(p.x, p.y - 20, I18N.pickText(SIM.defs[ship.id].short), 'paper' + (SIM.isEscort(ship.id) ? ' mark' : ''));
       }
     }
     const ping = s.arcade && s.arcade.ping, since = ping ? s.time - ping.t : 99;
@@ -646,12 +660,12 @@
     const things = WORLD.islands.map((i) => ({ isle: i, d: Math.hypot(i.x - b.x, i.y - b.y) - i.r }))
       .concat(s.ships.map((x) => ({ ship: x, d: SIM.dist(x, b) })))
       .concat(((s.drill && SIM.drillOf(s).buoys) || []).map((x) => ({ buoy: x, d: SIM.dist(x, b) }))).sort((p, q) => q.d - p.d);
-    const range = surfaced ? SIM.RANGE.bridge : SIM.RANGE.scope, lights = [];
+    const range = SIM.sight(s), haze = 1 - (s.plan?.sight || 1), lights = [];
     for (const th of things) {
       if (th.isle) {
         const i = th.isle, full = Math.hypot(i.x - b.x, i.y - b.y), brg = SIM.bearing(b, i);
         const half = Math.asin(Math.min(0.98, i.r / full)) / RAD;
-        if (!inFront(brg, half) || th.d > 8000) continue;
+        if (!inFront(brg, half) || th.d > 8000 * (1 - haze)) continue;
         // Eine Insel wird nur neu gezeichnet, wenn sich der Blick um mehr als einen halben Bildpunkt ändert
         const step = Math.max(60, th.d) / f / 2, id = [W, H, scope.bearing, scope.zoom, Math.round(b.x / step), Math.round(b.y / step)].join();
         const shore = shores[i.seed] ||= { c: layer(1, 1) };
@@ -738,6 +752,7 @@
       ART.plane(g, x, y, k, aspect, t, q.own);
       if (day.stars > 0.3) lights.push([x, y + k, 2, Math.floor(t * 2) % 2 ? '#ff7a5c' : C.bone]);
     }
+    if (haze > 0) { g.globalAlpha = haze * 0.75; rect(g, 0, 0, W, H, mix(day.sky[3], '#aebcbd', 0.6)); g.globalAlpha = 1; }
     if (day.dim > 0.02) { g.globalAlpha = day.dim; rect(g, 0, 0, W, H, '#0b1430'); g.globalAlpha = 1; }
     for (const [x, y, k, c] of lights) { const r = SIM.clamp(k * 0.7, 1, 4); g.globalAlpha = 0.3; disc(g, x, y, r * 2.4 + 1, c); g.globalAlpha = 1; disc(g, x, y, r - 0.5, c); }
     rain(g, W, H, t, day.rain);

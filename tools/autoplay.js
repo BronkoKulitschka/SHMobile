@@ -37,7 +37,7 @@ function planner() {
 // Spielt wie ein geübter Mensch: oben anfahren, getaucht lauern, schießen, tief weg, nach Hause.
 function play(s, limit = 9000) {
   const b = s.boat, end = s.time + limit;
-  let evade = false;
+  let evade = false, back = 0;
   const way = planner();
   while (s.status === 'playing' && s.time < end) {
     let view = null;
@@ -75,6 +75,8 @@ function play(s, limit = 9000) {
         view = { bearing: aim ?? SIM.bearing(b, ship) };
       }
     }
+    if (s.aground) back = s.time + 25; // festgefahren: erst zurücksetzen
+    if (s.time < back) b.throttle = 0;
     SIM.step(s, 0.25, view);
   }
   return s;

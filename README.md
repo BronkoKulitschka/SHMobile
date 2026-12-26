@@ -7,9 +7,12 @@ Vorbild für den Spielablauf. Name, Welt, Grafik, Texte und Regeln sind neu.
 
 `index.html` im Browser öffnen. Es gibt keinen Build-Schritt und keine Abhängigkeiten.
 
-Ziel: möglichst viele Schiffe des Geleitzugs versenken, dem Wachboot entkommen und in den Hafen
-zurückkehren. Dort gibt es auch neue Torpedos.
-
+- **Karriere:** Acht Einsätze bauen aufeinander auf. Jeder bringt bis zu drei Sterne und Ansehen. Ansehen steigert den Rang
+  und bezahlt Ausbauten in der Werft.
+- **Freie Fahrt:** Strecke, Schiffe, Tageszeit und Wetter sind jedes Mal anders, in drei Schwierigkeiten.
+- **Begleitboote:** Sie suchen dich nach jedem Treffer mit Wasserbomben, aufgetaucht mit dem Geschütz. Schleichfahrt, Tiefe und
+  Köder helfen beim Entkommen. Beschädigte Anlagen repariert die Besatzung, die Reihenfolge bestimmst du in der Zentrale.
+- **Hafen:** Eikhaven beendet einen erfüllten Auftrag. Vorher gibt es dort neue Torpedos, Köder und eine Reparatur.
 - **Zentrale:** Boot und Besatzung im Schnittbild.
 - **Karte:** Tippen setzt einen Wegpunkt, Wischen verschiebt den Ausschnitt.
 - **Periskop oder Brücke:** Wischen dreht den Blick. Erfasst wird ein Schiff im Fadenkreuz bis 1.800 m.
@@ -39,6 +42,9 @@ Auf iPhone und iPad zeigt derselbe Knopf eine Anleitung, weil iOS Webseiten kein
 | `app/craft.js` | Alle steuerbaren Boote und Schiffe mit ihren Spielwerten |
 | `app/drills.js` | Übungen für den Übungsplatz |
 | `app/sim.js` | Spielregeln ohne Darstellung |
+| `app/missions.js` | Einsätze der Karriere und zufällige freie Fahrten |
+| `app/career.js` | Sterne, Ansehen, Ränge und Ausbauten |
+| `app/board.js` | Tafeln für Karriere, Werft, Besprechung und Ergebnis |
 | `app/art.js` | Palette und im Code gezeichnete Pixelgrafik |
 | `app/fleet.js` | Schnittbilder und Modelle aller spielbaren Boote und Schiffe |
 | `app/scenes.js` | Szenenbilder, Porträts, Abzeichen und Symbole |
@@ -54,6 +60,7 @@ Auf iPhone und iPad zeigt derselbe Knopf eine Anleitung, weil iOS Webseiten kein
 | `app/picker.js` | Auswahl des Fahrzeugs |
 | `app/main.js` | Eingabe, Anzeige, Spielstand, Spielschleife |
 | `sw.js`, `manifest.webmanifest` | Installation und Offline-Betrieb |
+| `tools/autoplay.js` | Spielt Einsätze ohne Oberfläche durch, zum Testen und Abstimmen |
 | `tools/stamp.js` | Vergibt die Versionskennung |
 | `tools/make-icons.js` | Erzeugt das App-Symbol |
 

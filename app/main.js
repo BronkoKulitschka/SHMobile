@@ -2,7 +2,7 @@
 (function () {
   const $ = (id) => document.getElementById(id);
   const view = $('view'), g = view.getContext('2d'), dialG = $('dial').getContext('2d');
-  const SAVE = 'nebelsund-spielstand-1', LOG = 'nebelsund-logbuch-1', LANG = 'nebelsund-sprache', DONE = 'nebelsund-uebungen', BOAT = 'nebelsund-boot';
+  const SAVE = 'nebelsund-spielstand-1', LOG = 'nebelsund-logbuch-1', LANG = 'nebelsund-sprache', DONE = 'nebelsund-uebungen', BOAT = 'nebelsund-boot', PATH = 'nebelsund-karriere', LEVEL = 'nebelsund-stufe';
   const { T } = I18N;
   const deg = (a) => String(Math.round(SIM.norm(a)) % 360).padStart(3, '0') + '°';
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
@@ -15,6 +15,7 @@
   function readLog() {
     try { return { trips: 0, wins: 0, best: 0, sunk: 0, ...JSON.parse(localStorage.getItem(LOG)) }; } catch { return { trips: 0, wins: 0, best: 0, sunk: 0 }; }
   }
+  function readCareer() { try { return CAREER.read(JSON.parse(localStorage.getItem(PATH))); } catch { return CAREER.fresh(); } }
   function load() {
     try { const s = JSON.parse(localStorage.getItem(SAVE)); return SIM.usable(s) ? SIM.upgrade(s) : null; } catch { return null; }
   }
@@ -79,11 +80,14 @@
   // Beim Öffnen gleich zum nächsten lohnenden Schiff schauen
   function nearestContact() {
     const known = game.ships.filter((x) => { const c = game.contacts[x.id]; return c && x.sunkAt === undefined && (c.seen || c.heard || (c.echo && game.time - c.time < ARENA.RULES.sonar.fresh)); });
-    const done = (x) => Number(x.id === WORLD.escort.id || (!SIM.canShoot(game) && game.recorded[x.id] >= 1));
+    const done = (x) => Number(SIM.isEscort(x.id) || ((!SIM.canShoot(game) || scouting()) && game.recorded[x.id] >= 1));
     known.sort((a, b) => done(a) - done(b) || SIM.dist(a, game.boat) - SIM.dist(b, game.boat));
     return known.length ? SIM.bearing(game.boat, known[0]) : null;
   }
+  const scouting = () => !!game.plan?.goals.some((q) => q.type === 'scan' && !SIM.met(game, q));
   let planeAim = false; // das nächste Tippen auf die Karte schickt das Flugzeug los
+  let toolsFor = '';
+  const damaged = () => (game.damage ? SIM.SYSTEMS.filter((k) => game.damage[k] > 0).join() : '');
   function tools() {
     const { map, scope } = VIEWS;
     const sets = {
@@ -92,11 +96,18 @@
       look: [[scope.zoom > 1 ? '1×' : '4×', 'zoom', T('zoom')], [T('toTarget'), 'target'], [T('bow'), 'bow']].concat(!game.drill || SIM.drillOf(game).torpedoes ? [[T('fire'), 'fire']] : []),
     };
     if (game.arcade) sets[station].push([T('sonar'), 'sonar']);
+    if (!game.arcade && !game.drill) {
+      sets.sea.push([T('decoy'), 'decoy']);
+      sets.control = [...SIM.SYSTEMS.filter((k) => game.damage[k] > 0).map((k) => [T('sys_' + k), 'fix_' + k, T('repairHint', { name: T('sys_' + k) })]), [T('decoy'), 'decoy']];
+    }
+    toolsFor = damaged();
     planeAim = false;
     if (game.arcade && CRAFT.of(game.boat.type).plane) sets.sea.push([T('plane'), 'plane']);
     buttons($('tools'), sets[station], (v) => {
       if (v === 'sonar') return ARCADE.sonar();
       if (v === 'plane') { planeAim = !planeAim; if (planeAim) say(T('planeAim')); return; }
+      if (v === 'decoy') { if (SIM.dropDecoy(game)) { SOUND.news('evDecoy'); say(T('evDecoy')); } return; }
+      if (v.startsWith('fix_')) { game.repair = v.slice(4); return; }
       if (v === 'in') map.zoom = Math.min(2, map.zoom + 1);
       if (v === 'out') map.zoom = Math.max(0, map.zoom - 1);
       if (v === 'boat') map.follow = true;
@@ -171,19 +182,23 @@
   }
   function resume() { $('menu').hidden = true; running = true; }
   // Vor jeder Fahrt: Womit geht es raus?
-  function chooseBoat() {
+  function chooseBoat(plan, back) {
     let type = savedBoat();
-    sheet(T('craftTitle'), [PICKER.create(CRAFT.submarines, type, ART.C.red, (v) => { type = v; })], [[T('castOff'), () => { write(BOAT, type); restart(type); }], [T('mainMenu'), showMenu]]);
+    const career = plan.id !== 'free';
+    sheet(T('craftTitle'), [PICKER.create(CRAFT.submarines, type, ART.C.red, (v) => { type = v; })], [[T('castOff'), () => { write(BOAT, type); start(plan, type, career ? CAREER.mods(readCareer()) : null); }], [T('back'), back]]);
   }
+  // Eine laufende Fahrt wird nur nach Rückfrage ersetzt
+  const guarded = (go, back) => (load() ? sheet(T('replaceTitle'), [T('replaceText')], [[T('replaceOk'), go], [T('cancel'), back]]) : go());
   function savedBoat() { try { const v = JSON.parse(localStorage.getItem(BOAT)); return CRAFT.submarines.includes(v) ? v : 'standard'; } catch { return 'standard'; } }
-  function restart(type) {
-    game = SIM.newGame(type); rate = 1; VIEWS.map.follow = true; VIEWS.map.zoom = 0;
-    open('sea'); say(T('startHint', { isle: WORLD.islands[3].name })); save(); resume();
+  function start(plan, type, mods) {
+    game = SIM.newGame(type, plan, mods); rate = 1; VIEWS.map.follow = true; VIEWS.map.zoom = 0;
+    open('sea'); say(T(plan.id === 'free' ? 'freeHint' : 'missionHint')); save(); resume();
   }
   const guide = (back) => sheet(T('guide'), [
-    T('guide1', { isle: WORLD.islands[3].name, n: WORLD.ships.length, harbour: WORLD.harbour.name }),
+    T('guide1', { harbour: WORLD.harbour.name }),
     T('guide2'), T('guide3', { range: I18N.number(SIM.RANGE.record) }), T('guide4'), T('guide5'),
   ], [[T('back'), back]]);
+
   // --- Übungsplatz ---
   const drillIds = Object.keys(DRILLS.DRILLS).filter((id) => id !== 'tutorial'), drillName = (id) => T('drill_' + id);
   function drillsDone() { try { const d = JSON.parse(localStorage.getItem(DONE)); return Array.isArray(d) ? d : []; } catch { return []; } }
@@ -220,13 +235,11 @@
     if (game.status !== 'playing') SOUND.play(game.status === 'won' ? 'win' : 'lose');
     if (game.drill) return finishDrill();
     save();
-    const min = Math.round(game.time / 60), won = game.status === 'won', log = readLog();
+    const min = Math.round((game.time - (game.began || 0)) / 60), won = game.status === 'won', log = readLog();
     log.trips++; log.sunk += game.sunk;
     if (won) { log.wins++; log.best = log.best ? Math.min(log.best, min) : min; }
     write(LOG, log);
-    const after = [[T(won ? 'wonAgain' : 'lostAgain'), chooseBoat], [T('mainMenu'), showMenu]];
-    if (won) sheet(T('wonTitle'), [T('wonText', { sunk: game.sunk, n: WORLD.ships.length, min, harbour: WORLD.harbour.name })], after);
-    else sheet(T('lostTitle'), [T('lostText'), T('lostTip', { have: game.sunk, n: WORLD.ships.length })], after);
+    BOARD.result(game, min);
   }
 
   // --- Haupt- und Pausenmenü ---
@@ -242,9 +255,7 @@
     const old = load();
     $('menuTitle').textContent = WORLD.title;
     $('sound').textContent = soundText();
-    const items = [[T('newTrip'), () => (old
-      ? sheet(T('replaceTitle'), [T('replaceText')], [[T('replaceOk'), chooseBoat], [T('cancel'), showMenu]])
-      : chooseBoat())]];
+    const items = [[T('career'), BOARD.career], [T('freeTrip'), BOARD.freeTrip]];
     if (old) items.unshift([T('resume'), () => { game = old; rate = 1; VIEWS.map.follow = true; open('control'); resume(); }]);
     // Wer noch nie gespielt hat, bekommt das Tutorial zuerst angeboten
     const isNew = !old && !readLog().trips && !drillsDone().includes('tutorial');
@@ -269,7 +280,7 @@
       return sheet(T('pause'), [T('drillPause', { name: drillName(id) })], [[T('continue'), resume], [soundText(), () => { SOUND.toggle(); pause(); }], [T('restartDrill'), () => startDrill(id)], [T('drills'), drillMenu], [T('mainMenu'), showMenu]]);
     }
     save();
-    sheet(T('pause'), [T('pauseText')], [[T('continue'), resume], [soundText(), () => { SOUND.toggle(); pause(); }], [T('guide'), () => guide(pause)], [T('mainMenu'), showMenu]]);
+    sheet(T('pause'), [...BOARD.orders(game), T('pauseText')], [[T('continue'), resume], [soundText(), () => { SOUND.toggle(); pause(); }], [T('guide'), () => guide(pause)], [T('mainMenu'), showMenu]]);
   }
   $('pause').addEventListener('click', pause);
   addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installPrompt = e; if (!$('menu').hidden && $('sheet').hidden) showMenu(); });
@@ -311,13 +322,27 @@
     $('game').classList.toggle('arcade', !!game.arcade);
     if (game.arcade) { const n = game.arcade.clock; set('leftTime', `${Math.floor(n / 60)}:${String(n % 60).padStart(2, '0')}`); set('rank', T('arcRank', { n: game.arcade.rank, of: game.arcade.of })); }
     const steps = game.drill && SIM.drillOf(game).steps.length;
-    set('goalName', T(steps ? 'drill' : 'sunk'));
-    set('goal', steps ? `${Math.min(game.drill.step + 1, steps)}/${steps}` : game.arcade ? `${game.sunk}/${game.arcade.goal}` : game.drill ? String(game.sunk) : `${game.sunk}/${SIM.targetCount(game)}`);
+    if (toolsFor !== damaged()) tools();
+    const task = !steps && !game.arcade && !game.drill ? BOARD.task(game) : null;
+    set('goalName', task ? task.name : T(steps ? 'drill' : 'sunk'));
+    set('goal', task ? task.value : steps ? `${Math.min(game.drill.step + 1, steps)}/${steps}` : game.arcade ? `${game.sunk}/${game.arcade.goal}` : game.drill ? String(game.sunk) : `${game.sunk}/${SIM.targetCount(game)}`);
     const fire = $('tools').querySelector('[data-value=fire]');
     if (fire) {
       const text = game.reload > 0 ? T('reload', { n: Math.ceil(game.reload) }) : game.ammo ? `${T('fire')} ${game.ammo}` : T('noTorpedo');
       if (fire.textContent !== text) fire.textContent = text;
       fire.disabled = game.reload > 0 || !game.ammo || !SIM.canShoot(game) || !!game.arcade?.down;
+    }
+    const bait = $('tools').querySelector('[data-value=decoy]');
+    if (bait) {
+      const text = `${T('decoy')} ${game.decoys}`;
+      if (bait.textContent !== text) bait.textContent = text;
+      bait.disabled = !game.decoys || game.decoyWait > 0 || SIM.isSurfaced(game);
+    }
+    const fixing = game.plan && !game.drill && !game.arcade ? SIM.repairing(game) : null;
+    for (const el of $('tools').querySelectorAll('[data-value^=fix_]')) {
+      const k = el.dataset.value.slice(4), text = `${T('sys_' + k)} ${Math.round((1 - game.damage[k]) * 100)} %`;
+      if (el.textContent !== text) el.textContent = text;
+      el.setAttribute('aria-pressed', String(k === fixing));
     }
     const sonar = $('tools').querySelector('[data-value=sonar]');
     if (sonar && game.arcade) {
@@ -343,7 +368,7 @@
     set('speedText', T('speed', { order: T('throttle' + b.throttle), v: I18N.number(Math.abs(b.speed), 1) }));
     set('depthText', ordersFor ? `${T('bombs')}: ${game.bombs}` : T('depth', { d: Math.round(b.depth) }) + (b.maxHull ? `, ${T('hull')} ${b.hull}/${b.maxHull}` : ''));
     let text = '';
-    if (station === 'control') text = T('underKeel', { d: Math.max(0, Math.round(SIM.depthAt(b.x, b.y) - b.depth)) });
+    if (station === 'control') text = fixing ? T('fixing', { name: T('sys_' + fixing) }) : T('underKeel', { d: Math.max(0, Math.round(SIM.depthAt(b.x, b.y) - b.depth)) });
     if (station === 'sea' && !game.waypoint && !game.drill) text = T('tapHint');
     if (station === 'look' && SIM.canLook(game)) {
       text = T('bearing', { a: deg(VIEWS.scope.bearing) });
@@ -410,6 +435,7 @@
     play(next) { game = next; rate = 1; messageUntil = 0; VIEWS.map.follow = true; VIEWS.map.zoom = 1; VIEWS.scope.zoom = 1; $('sheet').hidden = true; open('sea'); resume(); },
     stop() { running = false; $('sheet').hidden = true; if (game.arcade) game = SIM.newGame(); },
   };
+  const BOARD = MISSIONBOARD.create({ sheet, chooseBoat, guarded, showMenu, readCareer, writeCareer: (c) => write(PATH, c), readLevel: () => { try { return JSON.parse(localStorage.getItem(LEVEL)); } catch { return null; } }, writeLevel: (n) => write(LEVEL, n) });
   $('sheet').hidden = true; resize(); resizeMenu(); open('control'); setLanguage(I18N.pick(savedLanguage(), navigator.language)); showMenu(); ARCADE.init(arcadeHooks); refresh();
   requestAnimationFrame(frame);
   // Nur auf einer eigenen Adresse, nicht eingebettet oder als lokale Datei

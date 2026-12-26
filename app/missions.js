@@ -1,5 +1,5 @@
 // Einsätze der Karriere und zufällige freie Fahrten. Alles frei erfunden, wie die Welt in world.js.
-// Neuer Einsatz: Eintrag in MISSIONS, Texte mis_<id>, mis_<id>_text und mis_<id>_bonus in i18n.js. Mehr ist nicht nötig.
+// Neuer Einsatz: Eintrag in MISSIONS, Texte mis_<id> und mis_<id>_text in i18n.js. Mehr ist nicht nötig.
 // Ein Plan ist reines JSON und wird mit dem Spielstand gespeichert:
 //   groups: Schiffsgruppen mit Weg (route, loop: false = einfache Strecke), Fahrt (speed), Startpunkt auf dem Weg (start),
 //     ships mit Abstand zur Spitze (offset), escorts mit Lage zur Gruppe (ahead, side, sweep, phase, siehe escortStation in sim.js)
