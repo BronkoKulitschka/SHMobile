@@ -320,7 +320,7 @@
     }
   }
   // Außerhalb der Küstengewässer ist die Karte überall gleich, dort lohnt die genaue Tiefe nicht
-  const shoal = (x, y) => near.some((i) => Math.abs(x - i.x) < i.far && Math.abs(y - i.y) < i.far) ? SIM.depthAt(x, y) : 90;
+  const shoal = (x, y) => WORLD.coast || near.some((i) => Math.abs(x - i.x) < i.far && Math.abs(y - i.y) < i.far) ? SIM.depthAt(x, y) : 90;
   function tile(tx, ty, k) {
     const id = tx + '/' + ty;
     if (tiles.has(id)) return tiles.get(id);
@@ -436,6 +436,7 @@
       g.drawImage(cached('rose', size, size, (c) => rose(c, size >> 1, size >> 1, rr)), Math.round(compass.x) - (size >> 1), Math.round(compass.y) - (size >> 1));
     }
     for (const i of WORLD.islands) if (i.name && i.name !== WORLD.harbour.name) { const p = project(i, W, H); label(p.x, p.y, i.name, 'paper isle'); }
+    for (const [name, x, y] of WORLD.places) { const p = project({ x, y }, W, H); label(p.x, p.y, I18N.pickText(name), 'paper isle'); }
     const h = project(WORLD.harbour, W, H), hr = WORLD.harbour.r * k;
     ring(g, h.x, h.y, hr, C.red, 6, 2);
     // Anker als Hafenzeichen
@@ -533,41 +534,104 @@
     return strips.get(id);
   }
 
-  // Insel von See aus: bewaldeter Kamm, Hang im Abendlicht, Vorhügel und Strand
+  // Land von See aus: bewaldeter Kamm, Hang im Abendlicht, Vorhügel und Strand. haze: 0 nah, 1 mittel, 2 fern
+  const LAND = [['#4c5a3c', '#8b9548', '#b79f6c', '#8a7f70'], ['#6b6a70', '#8d8280', '#9a867e', '#7d7678'], ['#a57a86', '#b98291', '#b98291', '#a88592']].map(([color, edge, shore, rock], haze) =>
+    ({ color, edge, shore, rock, front: shade(color, haze ? 0.1 : 0.14), frontEdge: haze ? edge : '#75803f', low: shade(color, haze ? 0.06 : -0.22) }));
+  const hazeAt = (away) => (away > 4500 ? 2 : away > 2200 ? 1 : 0);
+  // Eine Bildspalte Land. p: h und h2 = Höhe von Kamm und Vorhügel, tree und bush = Bäume darauf, face = Felswand, crack = Zufall für deren Farbe,
+  // roll = Lage des Schattens am Vorhügel, chips = helle Stellen im Fels (Versatz in Bildpunkten oder null), foam = Brandung, wet = Farbe des Spiegelbilds oder null
+  function landColumn(g, x, horizon, haze, low3, p) {
+    const { h, h2 } = p, L = LAND[haze], y = horizon - h + 1;
+    // Spiegelbild, nach unten gerastert auslaufend, davor Brandung
+    if (p.wet) { const mirror = Math.min(low3, Math.round(h * 0.45)); for (let j = 0; j < mirror; j++) if (BAYER[(j & 3) * 4 + (x & 3)] / 16 > 0.12 + j / mirror * 0.9) rect(g, x, horizon + 2 + j, 1, 1, p.wet); }
+    if (haze < 2 && p.foam) rect(g, x, horizon + 1, 1, haze ? 1 : 2, C.foam);
+    // Nadelbäume auf dem Kamm
+    if (p.tree >= 1 && haze < 2) rect(g, x, y - p.tree, 1, p.tree + 1, L.low);
+    rect(g, x, y, 1, h + 1, L.color); rect(g, x, y, 1, Math.max(1, h * 0.05), L.edge);
+    if (h < 6) return;
+    const fade = Math.ceil(h * 0.3); g.drawImage(fadeStrip(L.edge, fade), x & 3, 0, 1, fade, x, y, 1, fade);
+    if (h2 > 2) {
+      const y2 = horizon - h2 + 1;
+      if (p.bush >= 1 && !haze) rect(g, x, y2 - p.bush, 1, p.bush, L.low);
+      rect(g, x, y2, 1, h2, L.front); rect(g, x, y2, 1, Math.max(1, h2 * 0.08), L.frontEdge); rect(g, x, y2 + h2 * p.roll, 1, h2 * 0.5, L.low);
+    }
+    // Felswände: helle Kanten, dunkle Risse
+    const face = p.face;
+    if (face > 2) { const c = L.rock; rect(g, x, horizon - face + 1, 1, face, p.crack > 0.75 ? shade(c, -0.3) : p.crack < 0.25 ? shade(c, 0.2) : c); rect(g, x, horizon - face + 1, 1, 1, shade(c, 0.4)); for (let j = 1; j < 4 && face > 10; j++) if (p.chips[j] !== null) rect(g, x, horizon - face * j / 4 + p.chips[j], 1, 1, shade(c, -0.25)); }
+    rect(g, x, horizon - Math.max(1, h * 0.05) + 1, 1, Math.max(1, h * 0.05), L.shore);
+  }
   const shores = {};
   function island(g, W, horizon, i, away, brg, half, f, low3, day) {
     const toX = (a) => W / 2 + Math.tan(SIM.clamp(SIM.angleDiff(a, scope.bearing), -80, 80) * RAD) * f;
-    const near = Math.max(60, away), tall = (i.r * 0.13 / near) * f;
-    const haze = away > 4500 ? 2 : away > 2200 ? 1 : 0, color = ['#4c5a3c', '#6b6a70', '#a57a86'][haze], edge = ['#8b9548', '#8d8280', '#b98291'][haze];
-    const front = shade(color, haze ? 0.1 : 0.14), frontEdge = haze ? edge : '#75803f', low = shade(color, haze ? 0.06 : -0.22), shore = ['#b79f6c', '#9a867e', '#b98291'][haze];
-    const px = f / near, cells = Math.round(i.r / 9);
+    const near = Math.max(60, away), tall = (i.r * 0.13 / near) * f, haze = hazeAt(away);
+    const px = f / near, cells = Math.round(i.r / 9), wet = mix(LAND[haze].color, day.sea[1], 0.45);
     for (let x = Math.max(0, Math.floor(toX(brg - half))); x < Math.min(W, toX(brg + half)); x++) {
       const at = scope.bearing + Math.atan((x - W / 2) / f) / RAD, u = SIM.angleDiff(at, brg) / half;
       if (Math.abs(u) >= 1) continue;
       const dome = tall * Math.pow(1 - u * u, 0.7), fine = 0.02 * Math.sin(u * 71 + i.seed) + 0.012 * Math.sin(u * 163);
       const h = Math.round(dome * (0.75 + 0.2 * Math.sin(u * 6 + i.seed) + 0.07 * Math.sin(u * 23 + i.seed * 3) + fine)), h2 = Math.round(dome * (0.42 + 0.14 * Math.sin(u * 9 + i.seed * 2) + 0.05 * Math.sin(u * 31 + i.seed) + fine));
       if (h < 1) continue;
-      const y = horizon - h + 1;
-      // Spiegelbild, nach unten gerastert auslaufend, davor Brandung
-      const mirror = Math.min(low3, Math.round(h * 0.45)), wet = mix(color, day.sea[1], 0.45);
-      for (let j = 0; j < mirror; j++) if (BAYER[(j & 3) * 4 + (x & 3)] / 16 > 0.12 + j / mirror * 0.9) rect(g, x, horizon + 2 + j, 1, 1, wet);
-      if (haze < 2 && hash(Math.floor((u + 1) * cells * 0.7)) > 0.35) rect(g, x, horizon + 1, 1, haze ? 1 : 2, C.foam);
-      // Nadelbäume auf dem Kamm
-      const cell = (u + 1) * cells, id = Math.floor(cell), v = hash(id + i.seed * 50), tree = v > 0.45 ? (5 + v * 8) * px * (1 - Math.abs(cell - id - 0.5) * 1.8) : 0;
-      if (tree >= 1 && haze < 2) rect(g, x, y - tree, 1, tree + 1, low);
-      rect(g, x, y, 1, h + 1, color); rect(g, x, y, 1, Math.max(1, h * 0.05), edge);
-      if (h < 6) continue;
-      const fade = Math.ceil(h * 0.3); g.drawImage(fadeStrip(edge, fade), x & 3, 0, 1, fade, x, y, 1, fade);
-      if (h2 > 2) {
-        const y2 = horizon - h2 + 1, bush = hash(id + i.seed * 90) > 0.5 ? (3 + v * 5) * px * (1 - Math.abs(cell - id - 0.5) * 1.8) : 0;
-        if (bush >= 1 && !haze) rect(g, x, y2 - bush, 1, bush, low);
-        rect(g, x, y2, 1, h2, front); rect(g, x, y2, 1, Math.max(1, h2 * 0.08), frontEdge); rect(g, x, y2 + h2 * (0.55 + 0.1 * Math.sin(u * 37 + i.seed) + 0.1 * hash(Math.floor(cell * 2))), 1, h2 * 0.5, low);
-      }
-      // Felswände: helle Kanten, dunkle Risse
-      const rock = Math.sin(u * 11 + i.seed * 4) + 0.4 * Math.sin(u * 47 + i.seed), face = Math.round(Math.min(h2, h) * SIM.clamp((rock - 0.35) * 0.9, 0, 0.62));
-      if (face > 2) { const c = ['#8a7f70', '#7d7678', '#a88592'][haze], crack = hash(id * 3 + i.seed); rect(g, x, horizon - face + 1, 1, face, crack > 0.75 ? shade(c, -0.3) : crack < 0.25 ? shade(c, 0.2) : c); rect(g, x, horizon - face + 1, 1, 1, shade(c, 0.4)); for (let j = 1; j < 4 && face > 10; j++) if (hash(id + j * 9) > 0.4) rect(g, x, horizon - face * j / 4 + Math.sin(cell * 0.6 + j) * 2, 1, 1, shade(c, -0.25)); }
-      rect(g, x, horizon - Math.max(1, h * 0.05) + 1, 1, Math.max(1, h * 0.05), shore);
+      const cell = (u + 1) * cells, id = Math.floor(cell), v = hash(id + i.seed * 50), slim = 1 - Math.abs(cell - id - 0.5) * 1.8, rock = Math.sin(u * 11 + i.seed * 4) + 0.4 * Math.sin(u * 47 + i.seed);
+      landColumn(g, x, horizon, haze, low3, { h, h2, wet, foam: hash(Math.floor((u + 1) * cells * 0.7)) > 0.35,
+        tree: v > 0.45 ? (5 + v * 8) * px * slim : 0, bush: hash(id + i.seed * 90) > 0.5 ? (3 + v * 5) * px * slim : 0,
+        roll: 0.55 + 0.1 * Math.sin(u * 37 + i.seed) + 0.1 * hash(Math.floor(cell * 2)), face: Math.round(Math.min(h2, h) * SIM.clamp((rock - 0.35) * 0.9, 0, 0.62)), crack: hash(id * 3 + i.seed),
+        chips: [0, 1, 2, 3].map((j) => (hash(id + j * 9) > 0.4 ? Math.sin(cell * 0.6 + j) * 2 : null)) });
     }
+  }
+
+  // Echte Küste: Für jede Bildspalte läuft ein Strahl übers Wasser, bis er auf Land trifft, und misst dort die Hügel.
+  // Dahinter kann weiteres Land aufragen, deshalb bis zu drei Stücke je Spalte. hit: Abstand zum nächsten Ufer, verdeckt Schiffe dahinter.
+  const hilly = (x, y) => 0.72 + 0.16 * Math.sin(x / 210 + y / 330) + 0.12 * Math.sin(y / 170 - x / 260) + 0.05 * Math.sin(x / 47 + y / 61) + 0.02 * Math.sin(x / 17 - y / 23);
+  const heightAt = (x, y, inland) => 95 * (1 - Math.exp(-inland / 230)) * hilly(x, y);
+  function coastline(g, W, horizon, b, f, low3, day, far, hit) {
+    const spans = [];
+    for (let x = 0; x < W; x++) {
+      const at = scope.bearing * RAD + Math.atan((x - W / 2) / f), dx = Math.sin(at), dy = -Math.cos(at);
+      spans.length = 0; hit[x] = Infinity;
+      for (let s = 20; s < far && spans.length < 3;) {
+        const X = b.x + dx * s, Y = b.y + dy * s;
+        if (X < 0 || Y < 0 || X > WORLD.size || Y > WORLD.size) break;
+        const off = SIM.depthAt(X, Y) * 6;
+        if (off > 0) { s += Math.max(14, off * 0.95); continue; }
+        const span = { s, X, Y, top: 0, hill: 0, tx: X, ty: Y }, step = Math.max(18, s * 0.012);
+        let q = s, inland = 0;
+        for (; q < s + 1500; q += step) {
+          const u = b.x + dx * q, v = b.y + dy * q; inland = -SIM.depthAt(u, v) * 6;
+          if (inland < 0 || u < 0 || v < 0 || u > WORLD.size || v > WORLD.size) break;
+          const rise = heightAt(u, v, inland) / Math.max(60, q);
+          if (rise > span.top) { span.top = rise; span.tx = u; span.ty = v; }
+          if (inland < 130) span.hill = Math.max(span.hill, rise);
+        }
+        spans.push(span);
+        if (inland >= 0) break; // Hinter breitem Land ist nichts mehr zu sehen
+        s = q;
+      }
+      if (spans.length) hit[x] = spans[0].s;
+      for (let n = spans.length - 1; n >= 0; n--) {
+        const { s, X, Y, top, hill, tx, ty } = spans[n], haze = hazeAt(s), px = f / Math.max(60, s), h = Math.max(1, Math.round(top * f)), h2 = Math.min(h, Math.round(hill * f * 0.8));
+        // Bäume und Felsen hängen am Ort, nicht am Blick. Gezählt wird quer zur Blickrichtung, sonst würden sie breitgezogen.
+        const cell = (Math.abs(dy) > Math.abs(dx) ? tx : ty) / 9, id = Math.floor(cell), v = hash(id), slim = 1 - Math.abs(cell - id - 0.5) * 1.8, foot = Math.floor(X / 12) + Math.floor(Y / 12) * 7, rock = Math.sin(X / 90 + Y / 130) + 0.4 * Math.sin(X / 31 - Y / 27);
+        landColumn(g, x, horizon, haze, low3, { h, h2, wet: n ? null : mix(LAND[haze].color, day.sea[1], 0.45), foam: !n && hash(foot) > 0.35,
+          tree: v > 0.45 ? (5 + v * 8) * px * slim : 0, bush: hash(id + 90) > 0.5 ? (3 + v * 5) * px * slim : 0,
+          roll: 0.55 + 0.1 * Math.sin(X / 25 + Y / 31) + 0.1 * hash(foot), face: Math.round(h2 * SIM.clamp((rock - 0.35) * 0.9, 0, 0.62)), crack: hash(foot * 3),
+          chips: [0, 1, 2, 3].map((j) => (hash(foot + j * 9) > 0.4 ? Math.sin(cell * 0.6 + j) * 2 : null)) });
+      }
+    }
+  }
+  // Zeichnet Land in seinen eigenen Puffer und von dort ins Bild. Neu gezeichnet wird nur, wenn sich der Blick um mehr als einen halben
+  // Bildpunkt ändert. away: Abstand zum nächsten Land
+  function shoreImage(g, key, W, H, horizon, b, f, t, day, away, paint) {
+    const step = Math.max(60, away) / f / 2, id = [W, H, scope.bearing, scope.zoom, Math.round(b.x / step), Math.round(b.y / step), day.step].join();
+    const shore = shores[key] ||= { c: layer(1, 1) };
+    if (shore.id !== id) {
+      shore.id = id; shore.top = Math.round(H / 2) + 8; shore.low = Math.round(H * 0.1);
+      if (shore.c.width !== W || shore.c.height !== shore.top + 2 + shore.low) { shore.c.width = W; shore.c.height = shore.top + 2 + shore.low; }
+      const k = shore.c.getContext('2d'); k.clearRect(0, 0, W, shore.c.height);
+      paint(k, shore);
+    }
+    g.drawImage(shore.c, 0, 0, W, shore.top + 2, 0, horizon - shore.top, W, shore.top + 2);
+    for (let j = 0; j < shore.low; j += 3) g.drawImage(shore.c, 0, shore.top + 2 + j, W, 3, Math.round(Math.sin(t * 1.6 + j * 0.7) * (1 + j * 0.06)), horizon + 2 + j, W, 3);
+    return shore;
   }
 
   // Sinkendes Schiff: Das Heck sackt weg, der Bug hebt sich. Dafür wird das Bild spaltenweise versetzt.
@@ -599,6 +663,10 @@
   // --- Periskop und Brücke ---------------------------------------------------
   const scope = { bearing: 0, zoom: 1 };
   const focal = (W) => (W / 2 / Math.tan(21 * RAD)) * scope.zoom;
+  // Ist zwischen sx - half und sx + half etwas zu sehen, das d entfernt ist, und nicht nur Küste davor?
+  function clear(hit, d, sx, half) { for (let x = Math.max(0, Math.floor(sx - half)); x <= Math.min(hit.length - 1, sx + half); x++) if (hit[x] > d) return true; return false; }
+  // Alle Bildspalten, in denen kein Land näher ist als d
+  function open(g, hit, d, height) { for (let x = 0, from = -1; x <= hit.length; x++) { const free = x < hit.length && hit[x] > d; if (free && from < 0) from = x; if (!free && from >= 0) { g.rect(from, 0, x - from, height); from = -1; } } }
   function look(g, W, H, s, t, label) {
     landChanged();
     const b = s.boat, surfaced = SIM.isSurfaced(s);
@@ -649,27 +717,18 @@
         if (leap < 0.15 || leap > 0.85) for (let j = -3; j <= 3; j++) rect(g, x + j * 2 * z, y - Math.abs(3 - Math.abs(j)) * z, z, 2 * z, C.foam);
       } }
 
-    const things = WORLD.islands.map((i) => ({ isle: i, d: Math.hypot(i.x - b.x, i.y - b.y) - i.r }))
+    const range = SIM.sight(s), haze = 1 - (s.plan?.sight || 1), lights = [];
+    // Auf Karten mit echter Küste zeichnet der Strahl alles Land auf einmal, auch zusätzliche Inseln
+    const hit = !WORLD.coast ? null : shoreImage(g, 'coast', W, H, horizon, b, f, t, day, Math.max(0, SIM.depthAt(b.x, b.y) * 6), (k, shore) => { shore.hit = new Float32Array(W); coastline(k, W, shore.top, b, f, shore.low, day, 8000 * (1 - haze), shore.hit); }).hit;
+    const things = (hit ? [] : WORLD.islands).map((i) => ({ isle: i, d: Math.hypot(i.x - b.x, i.y - b.y) - i.r }))
       .concat(s.ships.map((x) => ({ ship: x, d: SIM.dist(x, b) })))
       .concat(((s.drill && SIM.drillOf(s).buoys) || []).map((x) => ({ buoy: x, d: SIM.dist(x, b) }))).sort((p, q) => q.d - p.d);
-    const range = SIM.sight(s), haze = 1 - (s.plan?.sight || 1), lights = [];
     for (const th of things) {
       if (th.isle) {
         const i = th.isle, full = Math.hypot(i.x - b.x, i.y - b.y), brg = SIM.bearing(b, i);
         const half = Math.asin(Math.min(0.98, i.r / full)) / RAD;
         if (!inFront(brg, half) || th.d > 8000 * (1 - haze)) continue;
-        // Eine Insel wird nur neu gezeichnet, wenn sich der Blick um mehr als einen halben Bildpunkt ändert
-        const step = Math.max(60, th.d) / f / 2, id = [W, H, scope.bearing, scope.zoom, Math.round(b.x / step), Math.round(b.y / step)].join();
-        const shore = shores[i.seed] ||= { c: layer(1, 1) };
-        const fresh = shore.day !== day.step; shore.day = day.step;
-        if (fresh || shore.id !== id) {
-          shore.id = id; shore.top = Math.round(H / 2) + 8; shore.low = Math.round(H * 0.1);
-          if (shore.c.width !== W || shore.c.height !== shore.top + 2 + shore.low) { shore.c.width = W; shore.c.height = shore.top + 2 + shore.low; }
-          const k = shore.c.getContext('2d'); k.clearRect(0, 0, W, shore.c.height);
-          island(k, W, shore.top, i, th.d, brg, half, f, shore.low, day);
-        }
-        g.drawImage(shore.c, 0, 0, W, shore.top + 2, 0, horizon - shore.top, W, shore.top + 2);
-        for (let j = 0; j < shore.low; j += 3) g.drawImage(shore.c, 0, shore.top + 2 + j, W, 3, Math.round(Math.sin(t * 1.6 + j * 0.7) * (1 + j * 0.06)), horizon + 2 + j, W, 3);
+        shoreImage(g, i.seed, W, H, horizon, b, f, t, day, th.d, (k, shore) => island(k, W, shore.top, i, th.d, brg, half, f, shore.low, day));
         if (!WORLD.chart && i.name === WORLD.harbour.name && th.d < 6000) for (const q of TOWN) {
           const d = Math.hypot(q.x - b.x, q.y - b.y), k = f / Math.max(60, d), qb = SIM.bearing(b, q);
           if (!inFront(qb)) continue;
@@ -693,8 +752,11 @@
         if (!inFront(brg, 10)) continue;
         const k = f / Math.max(60, th.d), base = horizon + 1 + (5 / th.d) * f, age = x.sunkAt === undefined ? 0 : s.time - x.sunkAt;
         if (age > SIM.SINK_SECONDS) continue;
-        g.save(); g.beginPath(); g.rect(0, 0, W, Math.round(base)); g.clip();
         const aspect = SIM.angleDiff(x.heading, brg), sx = toX(brg);
+        if (hit && !clear(hit, th.d, sx, d.length * k * 0.6)) continue;
+        g.save(); g.beginPath();
+        if (hit) open(g, hit, th.d, Math.round(base)); else g.rect(0, 0, W, Math.round(base));
+        g.clip();
         if (age) sinkingShip(g, W, H, d, sx, base, k, aspect, t, age / SIM.SINK_SECONDS);
         else ART.ship(g, x.low ? 'mast' : d.kind, x.low ? 7 : d.length, sx, base, k, aspect, t + d.length);
         g.restore();

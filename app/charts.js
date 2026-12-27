@@ -3,10 +3,13 @@
 //   islands: Inseln { x, y, r, seed }, seed bestimmt die Form und ist je Karte eindeutig
 //   harbour: Hafen und Startplatz für Solo, zone: Mitte des Arcade-Reviers
 //   ships: { id, x, y, path }, id aus world.js, jedes Schiff gibt es einmal. path: Wegpunkte [[x, y], …], leer = vor Anker
+//   coast: Seegebiet mit echter Küste aus regions.js, fehlt bei erfundenem Land. Inseln kommen dazu.
 //   goal: so viele Schiffe muss man solo versenken, time: Index in TIMES, fog: Nebel
 (function (root) {
   const WORLD = root.WORLD || require('./world.js');
   const SIM = root.SIM || require('./sim.js');
+  const REGIONS = root.REGIONS || require('./regions.js');
+  const COAST = root.COAST || require('./coast.js');
 
   const LIMITS = { charts: 20, name: 24, islands: 24, path: 8, r: [150, 1200], edge: 200, zone: 2700 };
   const TIMES = [0.8, 0, 0.4]; // Tag, Abend, Nacht, siehe hour in missions.js
@@ -36,7 +39,7 @@
     if (!raw || raw.version !== 1 || !point(raw.harbour) || !point(raw.zone) || !Array.isArray(raw.islands) || !Array.isArray(raw.ships)) return null;
     const chart = { version: 1, id: /^\w{1,30}$/.test(raw.id) ? raw.id : newId(), name: cleanName(raw.name), islands: [], ships: [],
       harbour: { x: inside(raw.harbour.x), y: inside(raw.harbour.y) }, zone: { x: inZone(raw.zone.x), y: inZone(raw.zone.y) },
-      goal: Number.isInteger(raw.goal) ? SIM.clamp(raw.goal, 1, CARGO.length) : 1, time: [0, 1, 2].includes(raw.time) ? raw.time : 0, fog: raw.fog === true };
+      goal: Number.isInteger(raw.goal) ? SIM.clamp(raw.goal, 1, CARGO.length) : 1, time: [0, 1, 2].includes(raw.time) ? raw.time : 0, fog: raw.fog === true, ...(COAST.has(raw.coast) ? { coast: raw.coast } : {}) };
     for (const i of raw.islands.slice(0, LIMITS.islands)) {
       if (!point(i) || !Number.isFinite(i.r)) continue;
       const seed = Number.isInteger(i.seed) && i.seed > 0 && i.seed < 1e6 && !chart.islands.some((o) => o.seed === i.seed) ? i.seed : nextSeed(chart);
@@ -56,6 +59,14 @@
   function classic(name) {
     return on(null, () => ({ ...blank(name), islands: WORLD.islands.map(({ x, y, r, seed }) => ({ x, y, r, seed })), harbour: { x: WORLD.harbour.x, y: WORLD.harbour.y },
       ships: [{ id: 'frachter', x: 3600, y: 3700, path: WORLD.route.slice(1).map((p) => [...p]) }, { id: 'wachboot', x: 5200, y: 3000, path: WORLD.route.slice(2).map((p) => [...p]) }] }));
+  }
+
+  // Seegebiet mit echter Küste. Ohne Namen, damit jedes Handy ihn in seiner Sprache zeigt (EDITOR.nameOf).
+  const region = (id) => ({ ...blank(), id, coast: id, harbour: { x: REGIONS[id].harbour.x, y: REGIONS[id].harbour.y }, zone: { ...REGIONS[id].zone } });
+  // Dasselbe als Vorlage für den Editor, mit Schiffen auf den Rundkursen
+  function template(id, name) {
+    const ship = (id, [first, ...path]) => ({ id, x: first[0], y: first[1], path: path.map((p) => [...p]) }), [a, b] = REGIONS[id].routes;
+    return { ...region(id), id: newId(), name: cleanName(name), ships: [ship('frachter', a), ship('wachboot', [...a.slice(1), a[0]]), ship('tanker', b)] };
   }
 
   // --- Wege ---
@@ -158,6 +169,6 @@
     return classic(name);
   }
 
-  root.CHARTS = { LIMITS, TIMES, CARGO, ESCORTS, SHIPS, inside, inZone, nextSeed, cleanName, on, read, readAll, blank, classic, random, ZONES, routeOf, legClear, shipOk, spawns, problems, goalOf, groupOf, cargoOf, toPlan };
+  root.CHARTS = { LIMITS, TIMES, CARGO, ESCORTS, SHIPS, inside, inZone, nextSeed, cleanName, on, read, readAll, blank, classic, region, template, random, ZONES, routeOf, legClear, shipOk, spawns, problems, goalOf, groupOf, cargoOf, toPlan };
   if (typeof module !== 'undefined') module.exports = root.CHARTS;
 })(globalThis);

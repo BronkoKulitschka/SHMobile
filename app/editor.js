@@ -13,13 +13,22 @@
     return charts;
   }
   function store() { try { localStorage.setItem(STORE, JSON.stringify(list())); return true; } catch { return false; } }
-  const nameOf = (chart) => chart.name || T('chUnnamed');
+  const nameOf = (chart) => chart.name || (chart.coast ? pickText(REGIONS[chart.coast].name) : T('chUnnamed'));
 
   // Kleines Bild der Karte
   function thumb(chart, size = 72) {
     const c = el('canvas', { width: size, height: size, className: 'chartThumb' }), g = c.getContext('2d'), k = size / WORLD.size;
     c.setAttribute('aria-hidden', 'true');
     const dot = (p, color, w = 3) => { g.fillStyle = color; g.fillRect(Math.round(p.x * k - w / 2), Math.round(p.y * k - w / 2), w, w); };
+    // Reine Seegebiete zeichnet die Umrisslinie. Das spart in langen Listen das Tiefenraster.
+    const plain = !!chart?.coast && !chart.islands.length;
+    if (plain) {
+      const land = new Path2D(); for (const ring of COAST.outline(chart.coast)) { ring.forEach(([x, y], i) => land[i ? 'lineTo' : 'moveTo'](x * k, y * k)); land.closePath(); }
+      g.fillStyle = C.paper; g.fillRect(0, 0, size, size); g.strokeStyle = C.paper2; g.lineWidth = 170 * k; g.stroke(land); g.fillStyle = C.land; g.fill(land, 'evenodd');
+      dot(chart.harbour, C.red, 5); dot(chart.harbour, C.paper, 1);
+      for (const s of chart.ships) dot(s, SIM.isEscort(s.id) ? C.red : C.sea2);
+      return c;
+    }
     CHARTS.on(chart, () => {
       for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) { const d = SIM.depthAt((x + 0.5) / k, (y + 0.5) / k); g.fillStyle = d < 0 ? C.land : d < 14 ? C.paper2 : C.paper; g.fillRect(x, y, 1, 1); }
       dot(WORLD.harbour, C.red, 5); dot(WORLD.harbour, C.paper, 1);
@@ -33,7 +42,7 @@
     b.append(thumb(chart, 48), el('span', { textContent: title }, el('small', { textContent: note })));
     return b;
   }
-  const facts = (chart) => T('chFacts', { land: chart.islands.length, ships: chart.ships.length });
+  const facts = (chart) => T(chart.coast ? 'chFactsCoast' : 'chFacts', { land: chart.islands.length, ships: chart.ships.length });
 
   function create(ui) {
     const { sheet, showMenu } = ui;
@@ -45,7 +54,12 @@
     }
     function newChart() {
       const add = (make) => () => { const c = make(T('chNumber', { n: list().length + 1 })); list().unshift(c); store(); edit(c); };
-      sheet(T('chNew'), [T('chNewText')], [[T('chRandom'), add(CHARTS.random)], [T('chBlank'), add(CHARTS.blank)], [T('chClassic', { name: WORLD.title }), add(CHARTS.classic)], [T('back'), workshop]]);
+      sheet(T('chNew'), [T('chNewText')], [[T('chRandom'), add(CHARTS.random)], [T('chCoast'), pickCoast], [T('chBlank'), add(CHARTS.blank)], [T('chClassic', { name: WORLD.title }), add(CHARTS.classic)], [T('back'), workshop]]);
+    }
+    // Echte Küste als Vorlage
+    function pickCoast() {
+      const rows = Object.keys(REGIONS).map((id) => { const c = CHARTS.region(id); return row(c, nameOf(c), REGIONS[id].harbour.name, () => { const made = CHARTS.template(id, nameOf(c)); list().unshift(made); store(); edit(made); }); });
+      sheet(T('chCoast'), [T('chCoastText'), el('div', { className: 'missionList' }, ...rows)], [[T('back'), newChart]]);
     }
     function detail(chart) {
       const p = CHARTS.problems(chart), here = () => detail(chart), goal = CHARTS.goalOf(chart);

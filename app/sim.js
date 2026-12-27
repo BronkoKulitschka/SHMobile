@@ -48,7 +48,7 @@
     return isle.r * (1 + 0.13 * Math.sin(3 * angle + s) + 0.08 * Math.sin(5 * angle + s * 2.3) + 0.04 * Math.sin(11 * angle + s * 5));
   }
   function depthAt(x, y) {
-    let depth = 90;
+    let depth = WORLD.coast ? Math.min(90, WORLD.coast(x, y) / 6) : 90;
     for (const isle of WORLD.islands) {
       const dx = x - isle.x, dy = y - isle.y, d = Math.hypot(dx, dy);
       if (d - isle.r * 1.25 >= depth * 6) continue; // zu weit weg, um etwas zu ändern

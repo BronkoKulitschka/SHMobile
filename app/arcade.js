@@ -189,6 +189,7 @@
     const mine = room, take = (chart) => () => { if (room !== mine) return; mine.chart = chart && CHARTS.read(JSON.parse(JSON.stringify(chart))); tellRoom(); lobby(); };
     const rows = [EDITOR.row(null, WORLD.title, T('arcMapUsual'), take(null))];
     const dice = el('button', { type: 'button', className: 'chartRow', textContent: T('chRandom') }); dice.addEventListener('click', () => take(CHARTS.random(T('chRandom')))()); rows.push(dice);
+    for (const id of Object.keys(REGIONS)) { const c = CHARTS.region(id); rows.push(EDITOR.row(c, EDITOR.nameOf(c), T('chCoastNote'), take(c))); }
     for (const c of EDITOR.list()) {
       const bad = CHARTS.problems(c).multi[0], b = EDITOR.row(c, EDITOR.nameOf(c), bad ? T(bad) : EDITOR.facts(c), take(c));
       b.disabled = !!bad; rows.push(b);

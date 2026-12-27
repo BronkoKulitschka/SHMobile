@@ -1,10 +1,10 @@
-Take command of a submarine in an invented island sea. Sneak up on convoys, take aim through the periscope and vanish into the deep before the escorts find you.
+Take command of a submarine off real coasts, from the Kattegat to the Cyclades. Sneak up on convoys, take aim through the periscope and vanish into the deep before the escorts find you.
 
 CAREER
 Eight missions build on each other: from a lone coal freighter to a pickup at night and the great convoy. Earn stars and renown, rise through the ranks and upgrade your boat in the shipyard.
 
 FREE PATROL
-Route, ships, time of day and weather change every time. Choose from three difficulty levels.
+Twelve areas have real coastlines, plus an invented island sea. Route, ships, time of day and weather change every time. Choose from three difficulty levels.
 
 YOUR BOAT
 Three types of submarine, from the quiet coastal boat to the heavy cruiser. Keep an eye on battery, depth and noise. When the boat is damaged, you decide what the crew repairs first.
@@ -21,4 +21,4 @@ A tutorial leads you step by step to your first hit. On the practice range you c
 FAIR
 No ads, no purchases, no account. Career and free patrols work without internet. In English and German.
 
-All places, ships and numbers are made up.
+The coasts are real but scaled down a lot. All ships, missions and numbers are made up.
