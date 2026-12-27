@@ -16,6 +16,10 @@ zurückkehren. Dort gibt es auch neue Torpedos.
   Danach zeigt eine gelbe Marke den Vorhalt: Fadenkreuz darauf und „Feuer“.
 - **Tutorial:** Führt Schritt für Schritt durch alle Anzeigen und Befehle bis zum ersten Treffer.
 - **Übungsplatz:** Steuern, Tauchen, Periskop, Schießen und Ausweichen einzeln üben, ohne die laufende Fahrt zu gefährden.
+- **Arcade:** 2 bis 6 Spieler jagen sich, jeder an seinem eigenen Handy im selben WLAN. Der erste Treffer gewinnt die Runde (`goal` in `app/arena.js`). Das Sonar zeigt Boote in der Nähe ungefähr und verrät dafür die eigene Richtung.
+- **Fahrzeuge:** Vor jeder Fahrt wählst du Küstenboot, Standardboot oder U-Kreuzer. In der Arcade-Lobby kommen
+  Schnellboot, Korvette und Fischkutter dazu. Sie tauchen nicht und haben Wasserbomben.
+  Korvette und Kutter schicken außerdem ein Suchflugzeug los, das U-Boote ungefähr meldet.
 - **Kompass, Fahrt, Tiefe:** in jeder Ansicht bedienbar. Getaucht leert sich die Batterie, oben lädt sie.
 
 Die Sprache (Deutsch oder Englisch) folgt der Gerätesprache und lässt sich im Hauptmenü umstellen.
@@ -32,10 +36,19 @@ Auf iPhone und iPad zeigt derselbe Knopf eine Anleitung, weil iOS Webseiten kein
 | --- | --- |
 | `app/i18n.js` | Alle Texte auf Deutsch und Englisch |
 | `app/world.js` | Alle Namen, Orte, Schiffe und die Route |
+| `app/craft.js` | Alle steuerbaren Boote und Schiffe mit ihren Spielwerten |
 | `app/drills.js` | Übungen für den Übungsplatz |
 | `app/sim.js` | Spielregeln ohne Darstellung |
 | `app/art.js` | Palette und im Code gezeichnete Pixelgrafik |
+| `app/fleet.js` | Schnittbilder und Modelle aller spielbaren Boote und Schiffe |
 | `app/views.js` | Zentrale, Karte, Periskop |
+| `app/sound.js` | Alle Geräusche, im Code erzeugt |
+| `app/net.js` | Direkte Verbindung zwischen Handys, Inhalt der QR-Codes |
+| `app/meet.js` | Raumcode: Vermittlung über PeerJS |
+| `app/arena.js` | Regeln der Arcade-Runde |
+| `app/arcade.js`, `app/arcade.css` | Arcade: QR-Codes, Lobby, Abgleich der Runde |
+| `vendor/` | Fremde Bibliotheken: QR-Codes lesen und zeichnen |
+| `app/picker.js` | Auswahl des Fahrzeugs |
 | `app/main.js` | Eingabe, Anzeige, Spielstand, Spielschleife |
 | `sw.js`, `manifest.webmanifest` | Installation und Offline-Betrieb |
 | `tools/stamp.js` | Vergibt die Versionskennung |
@@ -45,6 +58,24 @@ Nach jeder Änderung `npm run stamp` aufrufen. Das vergibt die Versionskennung, 
 die neue Fassung als Ganzes laden. Neue Dateien gehören zusätzlich in die Liste in `sw.js`.
 `js/main.js` repariert nur noch sehr alte Installationen. Die Schriften VT323 und
 Pixelify Sans stehen unter der SIL Open Font License (`fonts/`).
+
+## Arcade: So verbinden sich die Handys
+
+Ein Handy ist Gastgeber und rechnet die Runde. Die anderen verbinden sich direkt mit ihm (WebRTC).
+Dafür müssen sie einmal Verbindungsdaten austauschen. Das geht auf zwei Wegen:
+
+- **Raumcode:** Der öffentliche Vermittler von [PeerJS](https://peerjs.com) reicht die Daten weiter. Er sieht Raumcode und
+  Netzadressen, aber nichts vom Spiel. Er ist kostenlos und ohne Zusage zur Verfügbarkeit. Austauschen lässt er sich in `app/meet.js`.
+- **QR-Code:** ganz ohne Dienst. Jedes Handy scannt die Einladung des Gastgebers und dieser die Antwort zurück.
+
+Ändern sich Nachrichten oder
+QR-Inhalt, muss `PROTOCOL` in `app/net.js` erhöht werden. Die Kamera funktioniert nur über `https` oder `localhost`.
+
+Zum Lesen und Zeichnen der QR-Codes dienen [jsQR](https://github.com/cozmo/jsQR) 1.4.0 (Apache-2.0, `vendor/LICENSE-jsqr.txt`) und
+[qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) 2.0.4 (MIT, `vendor/LICENSE-qrcode.txt`).
+
+Die Ansichten sind etwa 360 Bildpunkte breit. Jeder Bildpunkt ist eine ganze Zahl echter Bildschirmpixel groß,
+damit alle Kanten scharf bleiben (`pixelSize` in `app/main.js`).
 
 Alle Zahlen sind erfundene Spielwerte.
 

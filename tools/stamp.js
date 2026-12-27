@@ -10,7 +10,7 @@ const strip = {
 function version() {
   const hash = crypto.createHash('sha256');
   for (const f of Object.keys(strip)) hash.update(strip[f](read(f).toString()));
-  for (const dir of ['app', 'fonts', 'icons']) for (const f of fs.readdirSync(path.join(root, dir)).sort()) hash.update(f).update(read(`${dir}/${f}`));
+  for (const dir of ['app', 'vendor', 'fonts', 'icons']) for (const f of fs.readdirSync(path.join(root, dir)).sort()) hash.update(f).update(read(`${dir}/${f}`));
   return hash.update(read('manifest.webmanifest')).digest('hex').slice(0, 10);
 }
 if (require.main === module) {

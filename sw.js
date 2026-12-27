@@ -1,10 +1,11 @@
 // Offline-Betrieb: Eine Fassung wird immer als Ganzes gespeichert und als Ganzes ausgeliefert.
 // So treffen nie Dateien aus zwei Versionen aufeinander. Eine neue Fassung gilt ab dem nächsten Start.
 const PREFIX = 'nebelsund-';
-const VERSION = '8c37f8ac8f'; // setzt tools/stamp.js
+const VERSION = '55952ea47d'; // setzt tools/stamp.js
 const CACHE = PREFIX + VERSION;
-const APP = ['style.css', 'i18n.js', 'world.js', 'drills.js', 'sim.js', 'art.js', 'views.js', 'main.js'].map((f) => `app/${f}?v=${VERSION}`);
-const FILES = [...APP, 'manifest.webmanifest', 'fonts/vt323.woff2', 'fonts/pixelify-sans.woff2', 'icons/icon-192.png', 'icons/icon-512.png'];
+const APP = ['style.css', 'arcade.css', 'i18n.js', 'world.js', 'craft.js', 'drills.js', 'sim.js', 'art.js', 'fleet.js', 'views.js', 'sound.js', 'net.js', 'meet.js', 'arena.js', 'picker.js', 'arcade.js', 'main.js'].map((f) => `app/${f}?v=${VERSION}`);
+const VENDOR = ['jsqr.js', 'qrcode.js'].map((f) => `vendor/${f}?v=${VERSION}`);
+const FILES = [...APP, ...VENDOR, 'manifest.webmanifest', 'fonts/vt323.woff2', 'fonts/pixelify-sans.woff2', 'icons/icon-192.png', 'icons/icon-512.png'];
 
 async function store() {
   const start = await fetch('./?v=' + VERSION, { cache: 'reload' });
