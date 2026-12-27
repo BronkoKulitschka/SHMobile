@@ -191,6 +191,8 @@
   const sight = (s) => (isSurfaced(s) ? RANGE.bridge * (s.plan && !s.arcade && night(s) ? 0.8 : 1) : RANGE.scope) * (s.plan?.sight || 1);
   const isSurfaced = (s) => s.boat.depth < 4;
   const canLook = (s) => s.boat.depth <= 13;
+  // Bis Periskoptiefe reicht der Schnorchel an die Luft: Der Diesel läuft weiter und schont die Batterie
+  const snorkeling = (s) => !isSurfaced(s) && canLook(s);
 
   function stepBoat(s, dt, events) {
     const b = s.boat, c = craftOf(b), hurt = s.damage || {};
@@ -202,7 +204,7 @@
     }
     const surfaced = isSurfaced(s);
     let want = THROTTLE[b.throttle][surfaced ? 'surface' : 'submerged'] * (surfaced ? c.speed : c.dive) * (1 - 0.5 * (hurt.engine || 0));
-    if (!surfaced && b.battery <= 0) want = clamp(want, -0.8, 0.8);
+    if (!surfaced && !snorkeling(s) && b.battery <= 0) want = clamp(want, -0.8, 0.8);
     b.speed += clamp(want - b.speed, -0.35 * dt, 0.35 * dt);
     const agility = Math.min(1, Math.abs(b.speed) / 1.5);
     b.heading = turn(b.heading, b.targetHeading, 3 * c.turn * agility * dt);
@@ -225,7 +227,7 @@
     if (c.surface) return;
     const drain = ((0.00008 + 0.000035 * b.speed * b.speed) / c.battery) * (1 + 1.5 * (hurt.battery || 0));
     const before = b.battery;
-    b.battery = clamp(b.battery + (isSurfaced(s) ? 0.0015 : -drain) * dt, 0, 1);
+    b.battery = clamp(b.battery + (isSurfaced(s) ? 0.0015 : snorkeling(s) ? 0 : -drain) * dt, 0, 1);
     if (before >= 0.2 && b.battery < 0.2) events.push({ type: 'battery', key: 'evBattery' });
   }
 
@@ -548,7 +550,7 @@
   }
 
   const SIM = { THROTTLE, DEPTHS, RANGE, TORPEDO, GUN, SINK_SECONDS, SYSTEMS, ATTACK, DECOY, DAY, defs, isEscort, night, sight, routeLength, makePath, pathPoint, pathOf, classicPlan, clamp, norm, angleDiff, dist, bearing, coastRadius, depthAt, pathClear, lineClear, usable,
-    routePoint, escortStation, goalState, met, goalsMet, bonusMet, repairing, dropDecoy, hullOf, newGame, newDrill, drillOf, nextStep, targetCount, upgrade, canShoot, fire, launch, moveTorpedo, torpedoHits, leadBearing, aimBearing, step, stepBoat, isSurfaced, canLook, noticeRange };
+    routePoint, escortStation, goalState, met, goalsMet, bonusMet, repairing, dropDecoy, hullOf, newGame, newDrill, drillOf, nextStep, targetCount, upgrade, canShoot, fire, launch, moveTorpedo, torpedoHits, leadBearing, aimBearing, step, stepBoat, isSurfaced, canLook, snorkeling, noticeRange };
   root.SIM = SIM;
   if (typeof module !== 'undefined') module.exports = SIM;
 })(globalThis);

@@ -48,15 +48,29 @@ test('Kurs dreht auf dem kürzeren Weg über Nord', () => {
   assert.equal(SIM.angleDiff(350, 10), -20);
 });
 
-test('Batterie sinkt getaucht und lädt oben', () => {
+test('Batterie sinkt in der Tiefe und lädt oben', () => {
   const s = SIM.newGame();
-  s.boat.depthOrder = 1; s.boat.throttle = 4;
+  s.boat.depthOrder = 2; s.boat.throttle = 4;
   run(s, 300);
   const low = s.boat.battery;
   assert.ok(low < 0.95);
   s.boat.depthOrder = 0;
   run(s, 60);
   assert.ok(s.boat.battery > low);
+});
+
+test('Schnorchel: Auf Periskoptiefe bleibt die Batterie gleich, auch leer fährt das Boot voll', () => {
+  const s = SIM.newGame();
+  Object.assign(s.boat, { depth: 12, depthOrder: 1, throttle: 4, battery: 0.5 });
+  run(s, 200);
+  assert.equal(s.boat.battery, 0.5);
+  s.boat.battery = 0;
+  run(s, 30);
+  assert.ok(s.boat.speed > 3);
+  Object.assign(s.boat, { depth: 45, depthOrder: 2 });
+  assert.equal(SIM.snorkeling(s), false);
+  run(s, 30);
+  assert.ok(s.boat.speed < 1);
 });
 
 test('Wegpunkt wird erreicht und stoppt das Boot', () => {

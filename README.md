@@ -23,7 +23,8 @@ Vorbild für den Spielablauf. Name, Welt, Grafik, Texte und Regeln sind neu.
 - **Fahrzeuge:** Vor jeder Fahrt wählst du Küstenboot, Standardboot oder U-Kreuzer. In der Arcade-Lobby kommen
   Schnellboot, Korvette und Fischkutter dazu. Sie tauchen nicht und haben Wasserbomben.
   Korvette und Kutter schicken außerdem ein Suchflugzeug los, das U-Boote ungefähr meldet.
-- **Kompass, Fahrt, Tiefe:** in jeder Ansicht bedienbar. Getaucht leert sich die Batterie, oben lädt sie.
+- **Kompass, Fahrt, Tiefe:** in jeder Ansicht bedienbar. Auf „Tief“ leert sich die Batterie, oben lädt sie.
+  Auf Periskoptiefe läuft der Diesel über den Schnorchel weiter, die Batterie bleibt gleich.
 
 Die Sprache (Deutsch oder Englisch) folgt der Gerätesprache und lässt sich im Hauptmenü umstellen.
 

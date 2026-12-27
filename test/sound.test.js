@@ -58,13 +58,15 @@ test('Ein neues Boot im Arcade-Modus löst keine Bootsgeräusche aus', () => {
   assert.deepEqual(after((g) => { g.arcade.down = 0; g.boat.depth = 0; g.boat.depthOrder = 0; g.ammo = 4; }, (g) => { g.arcade = { down: 1 }; g.boat.depth = 45; g.boat.depthOrder = 2; g.ammo = 1; }), []);
 });
 
-test('Motor: oben Diesel, unten elektrisch, getaucht gestoppt still, je Typ anders', () => {
+test('Motor: oben und am Schnorchel Diesel, tief elektrisch, dort gestoppt still, je Typ anders', () => {
   const g = SIM.newGame(), engine = () => SCAPE.mix(g, { station: 'sea' }).engine;
   assert.equal(engine().loop, 'diesel');
   const slow = engine(); g.boat.speed = 8;
   assert.ok(engine().rate > slow.rate && engine().gain > slow.gain);
   for (const [type, loop] of [['speedboat', 'petrol'], ['corvette', 'steam'], ['trawler', 'bulb'], ['unbekannt', 'diesel']]) { g.boat.type = type; assert.equal(engine().loop, loop); }
   g.boat.type = 'small'; g.boat.depth = 12;
+  assert.equal(engine().loop, 'diesel');
+  g.boat.depth = 45;
   assert.equal(engine().loop, 'electric');
   g.boat.speed = 0;
   assert.equal(engine(), null);
