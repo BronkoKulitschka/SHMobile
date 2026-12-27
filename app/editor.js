@@ -101,6 +101,7 @@
       WORLD.use(chart); resize(); changed(); show();
     }
     function done() {
+      name.blur(); // Ein noch offener Name wird dabei übernommen
       const c = chart; panel.hidden = true; chart = null;
       detail(c);
     }
@@ -128,7 +129,7 @@
       if (!free().includes(next)) next = free()[0] || null;
       changed(); show();
     }
-    name.addEventListener('change', () => { const v = CHARTS.cleanName(name.value); name.value = v; if (v !== chart?.name) commit(() => { chart.name = v; }); });
+    name.addEventListener('change', () => { if (!chart) return; const v = CHARTS.cleanName(name.value); name.value = v; if (v !== chart?.name) commit(() => { chart.name = v; }); });
     name.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') name.blur(); });
 
     // --- Knöpfe ---

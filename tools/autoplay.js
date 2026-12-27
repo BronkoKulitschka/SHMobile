@@ -6,13 +6,13 @@ const { MISSIONS } = require('../app/missions.js');
 const CAREER = require('../app/career.js');
 
 // Wegsuche auf einem groben Raster, damit der Testspieler Inseln umfährt. Findet sich so kein Weg, etwa durch eine enge
-// Durchfahrt, sucht er noch einmal auf einem feineren.
+// Durchfahrt, sucht er noch einmal auf einem feineren, zuletzt auch durch flaches Wasser.
 const grids = new Map();
 function grid(size) {
   const old = grids.get(size), n = WORLD.size / size;
   if (old && old.land === WORLD.islands) return old;
   const open = [];
-  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) open.push(SIM.depthAt((x + 0.5) * size, (y + 0.5) * size) > 35);
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) open.push(SIM.depthAt((x + 0.5) * size, (y + 0.5) * size) > (size > 100 ? 35 : 9));
   const at = (v) => Math.min(n - 1, Math.max(0, Math.floor(v / size)));
   const made = { land: WORLD.islands, open, n, cell: (p) => at(p.y) * n + at(p.x), middle: (i) => ({ x: ((i % n) + 0.5) * size, y: (Math.floor(i / n) + 0.5) * size }) };
   grids.set(size, made);
@@ -28,8 +28,8 @@ function search(from, to, size = 250) {
     }
   }
   let i = start, best = null;
-  for (let k = 0; k < 400 && i !== undefined && i !== null; k++) { i = prev.get(i); if (i != null && SIM.pathClear(from, middle(i))) best = middle(i); }
-  return best || (size > 125 ? search(from, to, 125) : to);
+  for (let k = 0; k < 900 && i !== undefined && i !== null; k++) { i = prev.get(i); if (i != null && SIM.pathClear(from, middle(i))) best = middle(i); }
+  return best || (size > 125 ? search(from, to, 125) : size > 50 ? search(from, to, 50) : to);
 }
 
 // Nur alle paar Sekunden neu planen, das hält die Tests schnell
@@ -46,6 +46,16 @@ function planner() {
 function beside(ship, a) {
   const spots = [900, -900, 650, -650, 450, -450].map((d) => ({ x: ship.x + Math.cos(a) * d, y: ship.y + Math.sin(a) * d }));
   return spots.find((p) => SIM.depthAt(p.x, p.y) > 40 && SIM.pathClear(ship, p)) || ship;
+}
+
+// Richtung, in der es ringsum am tiefsten ist
+function deepest(b) {
+  let best = 0, most = -Infinity;
+  for (let a = 0; a < 360; a += 15) {
+    const depths = [30, 80, 150, 250].map((d) => SIM.depthAt(b.x + Math.sin((a * Math.PI) / 180) * d, b.y - Math.cos((a * Math.PI) / 180) * d));
+    const worth = Math.min(...depths) * 3 + depths[3]; if (worth > most) { most = worth; best = a; }
+  }
+  return best;
 }
 
 // Spielt wie ein geübter Mensch: oben anfahren, getaucht lauern, schießen, tief weg, nach Hause.
@@ -89,8 +99,8 @@ function play(s, limit = 9000) {
         view = { bearing: aim ?? SIM.bearing(b, ship) };
       }
     }
-    if (s.aground) back = s.time + 25; // festgefahren: erst zurücksetzen
-    if (s.time < back) b.throttle = 0;
+    if (s.aground) back = s.time + 40; // festgefahren: auf der Stelle ins tiefste Wasser drehen, dann hinaus
+    if (s.time < back) { b.targetHeading = deepest(b); b.throttle = Math.abs(SIM.angleDiff(b.targetHeading, b.heading)) < 25 ? 3 : 1; }
     SIM.step(s, 0.25, view);
   }
   return s;

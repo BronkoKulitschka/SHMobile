@@ -41,3 +41,10 @@ test('Schilder überdecken sich nicht, auch nicht mit weiteren Räumen und Knöp
 test('Übungen nennen nur Ansichten, die es gibt', () => {
   for (const d of Object.values(DRILLS.DRILLS)) for (const q of d.steps) if (q.view) assert.equal(typeof VIEWS[q.view], 'function');
 });
+
+test('Auch wenn rundherum alles voll ist, liegt kein Schild auf einem anderen', () => {
+  const area = { left: 4, right: 316, top: 4, bottom: 252 }, plan = ART.planOf('standard');
+  const list = STATIONS.doors(plan, 30, 120, STATIONS.LIST), sizes = Object.fromEntries(STATIONS.LIST.map((q) => [q.id, { w: 120, h: 40 }]));
+  const signs = STATIONS.arrange(list, sizes, area, [{ x: 0, y: 0, w: 320, h: 90 }, { x: 0, y: 170, w: 320, h: 90 }], 90, 150);
+  signs.forEach((a, i) => signs.slice(i + 1).forEach((b) => assert.ok(!overlap(a, b), `${a.x},${a.y} ${b.x},${b.y}`)));
+});

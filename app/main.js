@@ -17,7 +17,13 @@
   }
   function readCareer() { try { return CAREER.read(JSON.parse(localStorage.getItem(PATH))); } catch { return CAREER.fresh(); } }
   function load() {
-    try { const s = JSON.parse(localStorage.getItem(SAVE)); return SIM.usable(s) ? SIM.upgrade(s) : null; } catch { return null; }
+    try {
+      const s = JSON.parse(localStorage.getItem(SAVE));
+      if (!SIM.usable(s)) return null;
+      const trip = SIM.upgrade(s);
+      SIM.step(JSON.parse(JSON.stringify(trip)), 0.25, null); // Probelauf an einer Kopie: Ein Stand mit Lücken fällt hier auf statt mitten im Spiel
+      return trip;
+    } catch { return null; }
   }
   function save() {
     if (game.drill || game.arcade) return; // Übungen und Arcade lassen die gespeicherte Fahrt unberührt
@@ -452,7 +458,7 @@
     set('depthText', ordersFor ? `${T('bombs')}: ${game.bombs}` : T('depth', { d: Math.round(b.depth) }) + (b.maxHull ? `, ${T('hull')} ${b.hull}/${b.maxHull}` : ''));
     let text = '';
     if (station === 'control') text = fixing ? T('fixing', { name: T('sys_' + fixing) }) : (SIM.snorkeling(game) ? T('snorkel') + '. ' : '') + T('underKeel', { d: Math.max(0, Math.round(SIM.depthAt(b.x, b.y) - b.depth)) });
-    if (atTable()) text = TABLE.notes(game).join('\n') || T(game.drill ? 'noteNone' : 'tableHint');
+    if (atTable()) text = TABLE.notes(game).slice(0, H < 260 ? 2 : 5).join('\n') || T(game.drill ? 'noteNone' : 'tableHint');
     else if (station === 'sea' && !game.waypoint) text = T('tapHint');
     if (atRadio()) text = game.drill && wide ? '' : RADIO.form(game); // Im schmalen Feld braucht die Übung den Platz
     if (station === 'look' && SIM.canLook(game)) {
@@ -488,17 +494,19 @@
     if (game.drill) { game.drill.view = station; game.drill.zoom = VIEWS.scope.zoom; }
     receiving = atRadio() && running && RADIO.receive(game, real);
     let left = real * rate;
+    const told = new Set(); // Meldungen aus demselben Augenblick überschreiben sich nicht gegenseitig
     while (left > 0 && running) {
       const dt = Math.min(0.25, left); left -= dt;
       const hadWaypoint = !!game.waypoint;
       for (const ev of SIM.step(game, dt, looking ? { bearing: VIEWS.scope.bearing } : null)) {
         if (ev.type === 'end') { finish(); break; }
         SOUND.news(ev.key, ev.ship);
-        if (!(atRadio() && ['evRadio', 'evNoise'].includes(ev.key))) say(T(ev.key, { ship: ev.ship && I18N.pickText(SIM.defs[ev.ship].name), harbour: WORLD.harbour.name }));
+        if (!(atRadio() && ['evRadio', 'evNoise'].includes(ev.key))) told.add(T(ev.key, { ship: ev.ship && I18N.pickText(SIM.defs[ev.ship].name), harbour: WORLD.harbour.name }));
         if (rate > 1) { rate = 1; left = 0; }
       }
       if (hadWaypoint && !game.waypoint) tools();
     }
+    if (told.size) say([...told].slice(-2).join(' '));
   }
   // Sucht beim Start sofort nach einer neuen Fassung. Ist sie fertig geladen, startet sie im Hauptmenü von selbst,
   // sonst beim nächsten Öffnen des Hauptmenüs. Eine laufende Fahrt oder Arcade-Runde wird nie unterbrochen.

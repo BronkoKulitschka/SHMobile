@@ -196,3 +196,41 @@ test('Beschädigte Spielstände werden erkannt', () => {
   assert.equal(SIM.usable(JSON.parse(JSON.stringify(SIM.newGame()))), true);
   for (const bad of [null, 7, {}, { version: 1, status: 'playing' }, { ...SIM.newGame(), ships: [{ id: 'unbekannt' }] }, { ...SIM.newGame(), boat: null }, { ...SIM.newGame(), status: 'won' }]) assert.equal(SIM.usable(bad), false);
 });
+
+test('Sperrt eine schmale Landzunge den Weg, fällt das auch im groben Raster auf', () => {
+  // Zum Vergleich wird jede Strecke in Schritten von 5 m abgetastet
+  let land = 0;
+  for (let i = 0; i < 400; i++) {
+    const at = (n) => ({ x: 200 + (n * 2654435761 % 9600), y: 200 + (n * 1597334677 % 9600) }), a = at(i * 2 + 1), b = at(i * 2 + 2), d = SIM.dist(a, b);
+    if (SIM.depthAt(a.x, a.y) < 5 || SIM.depthAt(b.x, b.y) < 5) continue;
+    let low = Infinity;
+    for (let q = 20; q < d; q += 5) low = Math.min(low, SIM.depthAt(a.x + (b.x - a.x) * q / d, a.y + (b.y - a.y) * q / d));
+    if (low < 4) { land++; assert.equal(SIM.pathClear(a, b), false, `${i}: ${low}`); }
+    if (low > 6) assert.equal(SIM.pathClear(a, b), true, `${i}: ${low}`);
+  }
+  assert.ok(land > 20);
+});
+
+test('Ein festgefahrenes Boot kommt durch Drehen wieder frei', () => {
+  const s = SIM.newGame(), h = WORLD.harbour;
+  let a = 0, d = 0;
+  for (; a < 360 && !d; a += 5) for (let r = 100; r < 3000 && !d; r += 20) if (SIM.depthAt(h.x + Math.sin(a / 57.3) * r, h.y - Math.cos(a / 57.3) * r) < 5) d = r;
+  a -= 5;
+  s.boat.heading = s.boat.targetHeading = a; s.boat.throttle = 3;
+  const hit = run(s, 600, null).filter((e) => e.key === 'evAground');
+  assert.ok(hit.length >= 1);
+  const from = s.boat.heading;
+  s.boat.targetHeading = SIM.norm(a + 180);
+  run(s, 200, null);
+  assert.ok(Math.abs(SIM.angleDiff(s.boat.heading, from)) > 170, 'dreht nicht');
+  s.boat.throttle = 3;
+  run(s, 60, null);
+  assert.equal(s.aground, false);
+});
+
+test('Am Kartenrand gibt es einmal Bescheid', () => {
+  const s = SIM.newGame(); s.ships = s.ships.slice(0, 1);
+  let y = 200; while (SIM.depthAt(9900, y) < 20 || SIM.depthAt(9990, y) < 20) y += 50;
+  place(s, 9900, y); s.boat.heading = s.boat.targetHeading = 90; s.boat.throttle = 3;
+  assert.equal(run(s, 120, null).filter((e) => e.key === 'evEdge').length, 1);
+});

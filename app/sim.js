@@ -59,18 +59,20 @@
     return depth; // negativ = Land
   }
 
-  function pathClear(a, b) {
-    const n = Math.ceil(dist(a, b) / 40);
-    for (let i = 1; i <= n; i++) if (depthAt(a.x + ((b.x - a.x) * i) / n, a.y + ((b.y - a.y) * i) / n) < 5) return false;
+  // Ist es zwischen den Orten in from bis to Metern Abstand von a überall mindestens min tief? Die Tiefe verrät, wie weit
+  // das Ufer weg ist. So geht es im freien Wasser in großen Schritten voran, und auch schmale Landzungen rutschen nicht durch.
+  function deepBetween(a, b, from, to, min) {
+    const d = dist(a, b) || 1;
+    for (let at = from; at < to;) {
+      const free = depthAt(a.x + ((b.x - a.x) * at) / d, a.y + ((b.y - a.y) * at) / d) - min;
+      if (free < 0) return false;
+      at += Math.max(10, free * 3.5);
+    }
     return true;
   }
-
+  const pathClear = (a, b) => deepBetween(a, b, 20, dist(a, b), 5) && depthAt(b.x, b.y) >= 5;
   // Inseln verdecken die Sicht
-  function lineClear(a, b) {
-    const n = Math.ceil(dist(a, b) / 100);
-    for (let i = 1; i < n; i++) if (depthAt(a.x + ((b.x - a.x) * i) / n, a.y + ((b.y - a.y) * i) / n) < 0) return false;
-    return true;
-  }
+  const lineClear = (a, b) => deepBetween(a, b, 20, dist(a, b) - 20, 0);
 
   // Weg einer Schiffsgruppe: Rundkurs (loop) oder einfache Strecke
   function makePath(points, loop = true) {
@@ -109,7 +111,8 @@
   function escortStation(s, group = s.plan.groups[0], pos = s.convoy[0], e = group.escorts[0]) {
     const phase = e.phase || 0, side = e.side ?? 1, p = pathPoint(pathOf(group), pos + (e.ahead ?? 100) + (e.sweep ?? 550) * Math.sin(s.time / 130 + phase));
     const out = (p.heading - 90) * RAD, d = side * (380 + 150 * Math.sin(s.time / 90 + phase));
-    return { x: p.x + Math.sin(out) * d, y: p.y - Math.cos(out) * d };
+    const inside = (v) => clamp(v, 100, WORLD.size - 100); // Manche Wege führen dicht am Kartenrand entlang
+    return { x: inside(p.x + Math.sin(out) * d), y: inside(p.y - Math.cos(out) * d) };
   }
   // Wiederholbarer Zufall, der mit dem Spielstand gespeichert wird
   function random(s) { s.seed = (Math.imul(s.seed, 1664525) + 1013904223) >>> 0; return s.seed / 4294967296; }
@@ -215,19 +218,22 @@
     let want = THROTTLE[b.throttle][surfaced ? 'surface' : 'submerged'] * (surfaced ? c.speed : c.dive) * (1 - 0.5 * (hurt.engine || 0));
     if (!surfaced && !snorkeling(s) && b.battery <= 0) want = clamp(want, -0.8, 0.8);
     b.speed += clamp(want - b.speed, -0.35 * dt, 0.35 * dt);
-    const agility = Math.min(1, Math.abs(b.speed) / 1.5);
+    const agility = clamp(Math.abs(b.speed) / 1.5, s.aground ? 0.35 : 0, 1); // Auf Grund dreht es sich auch im Stand frei, sonst säße es in engen Buchten fest
     b.heading = turn(b.heading, b.targetHeading, 3 * c.turn * agility * dt);
 
     const nx = b.x + Math.sin(b.heading * RAD) * b.speed * dt;
     const ny = b.y - Math.cos(b.heading * RAD) * b.speed * dt;
     const water = depthAt(nx, ny);
     if (water < 5 && water <= depthAt(b.x, b.y)) {
-      if (!s.aground) events.push({ type: 'aground', key: 'evAground' });
+      if (!s.aground || b.throttle !== 1) events.push({ type: 'aground', key: 'evAground' });
       s.aground = true; b.speed = 0; b.throttle = 1; s.waypoint = null;
     } else {
       if (water > 8) s.aground = false;
       b.x = clamp(nx, 50, WORLD.size - 50);
       b.y = clamp(ny, 50, WORLD.size - 50);
+      const rim = b.x !== nx || b.y !== ny;
+      if (rim && !s.rim) events.push({ type: 'edge', key: 'evEdge' });
+      if (rim || Math.min(nx, ny, WORLD.size - nx, WORLD.size - ny) > 150) s.rim = rim;
     }
     const floor = Math.max(0, depthAt(b.x, b.y) - 4);
     const target = Math.min(DEPTHS[b.depthOrder].depth, floor);
@@ -470,20 +476,20 @@
     const b = s.boat;
     const see = isSurfaced(s) || (canLook(s) && b.scopeUp) ? sight(s) : 0;
     const hear = listening(s) ? RANGE.listen : 0;
-    let fresh = false;
+    let fresh = null;
     for (const ship of s.ships) {
       if (ship.sunkAt !== undefined) continue;
       const d = dist(ship, b), c = s.contacts[ship.id];
       const seen = d < see && lineClear(b, ship), heard = !seen && d < hear;
       if (seen) {
-        if (!c || s.time - c.time > 240) fresh = true;
+        if (!c || s.time - c.time > 240) fresh = 'evSeen';
         s.contacts[ship.id] = { x: ship.x, y: ship.y, heading: ship.heading, time: s.time, seen, heard: false };
       } else if (heard && !c) {
-        fresh = true;
+        fresh ||= 'evNoise';
         s.contacts[ship.id] = { time: -1e9, seen: false, heard: true, x: 0, y: 0, heading: 0 };
       } else if (c) { c.seen = false; c.heard = heard; }
     }
-    if (fresh) events.push({ type: 'contact', key: see ? 'evSeen' : 'evNoise' });
+    if (fresh) events.push({ type: 'contact', key: fresh });
   }
 
   // view: { bearing } bei Blick durch Periskop oder von der Brücke, sonst null
