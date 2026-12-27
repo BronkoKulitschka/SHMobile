@@ -318,7 +318,7 @@
   // --- Seekarte -------------------------------------------------------------
   // Die Karte entsteht in Kacheln genau in Bildschirmauflösung, deshalb bleiben Küsten in jeder Stufe fein.
   const TILE = 128, tiles = new Map(); let tileScale = 0;
-  const INK = ART.rgb('#8c7f58'), GROUND = [C.paper, C.paper1, C.paper2, '#bcc3a0', C.land, C.land1, '#aaa460', C.coast, '#6a6636'].map(ART.rgb);
+  const INK = ART.rgb('#8c7f58'), GRID = ART.rgb('#b3a06e'), GROUND = [C.paper, C.paper1, C.paper2, '#bcc3a0', C.land, C.land1, '#aaa460', C.coast, '#6a6636'].map(ART.rgb);
   const reach = (i) => i.r * 1.25 + 45 * 6 + 60;
   let near = [], stamp = -1;
   // Andere Karte oder geändertes Land: alles Gezeichnete verwerfen. changed: Nur rund um diese Inseln hat sich etwas geändert.
@@ -360,7 +360,7 @@
       } else {
         p = d < 8 ? (b < 0.75 ? GROUND[3] : GROUND[1]) : d < 18 ? (b < 0.35 ? GROUND[3] : GROUND[1]) : d < 45 ? (b < 1 - (d - 18) / 27 ? GROUND[1] : GROUND[0]) : GROUND[0];
         if ((cross(18) && (X + Y) % 6 < 4) || (cross(40) && (X + Y) % 4 < 2)) p = INK;
-        if (Math.floor(x / 2000) !== Math.floor((X + 1) / k / 2000) || Math.floor(y / 2000) !== Math.floor((Y + 1) / k / 2000)) p = GROUND[2];
+        if (Math.floor(x / 2000) !== Math.floor((X + 1) / k / 2000) || Math.floor(y / 2000) !== Math.floor((Y + 1) / k / 2000)) p = GRID; // Sektorgrenzen
         else if (d > 40 && hash(X * 3.1 + Y * 57.7) > 0.985) p = GROUND[1];
       }
       img.data[o] = p[0]; img.data[o + 1] = p[1]; img.data[o + 2] = p[2]; img.data[o + 3] = 255;
@@ -398,6 +398,17 @@
     // Kartenrand mit Teilung
     for (const [a, b, wide, high] of [[-x0 - 4, -y0 - 4, size + 8, 1], [-x0 - 4, size - y0 + 3, size + 8, 1], [-x0 - 4, -y0 - 4, 1, size + 8], [size - x0 + 3, -y0 - 4, 1, size + 8], [-x0 - 1, -y0 - 1, size + 2, 1], [-x0 - 1, size - y0, size + 2, 1], [-x0 - 1, -y0 - 1, 1, size + 2], [size - x0, -y0 - 1, 1, size + 2]]) rect(g, a, b, wide, high, C.coast);
     for (let i = 0; i < 20; i += 2) for (const [a, b, wide, high] of [[1, 0, 1, 0], [0, 1, 0, 1]].flatMap(([h]) => (h ? [[i * size / 20 - x0, -y0 - 3, size / 20, 2], [i * size / 20 - x0, size - y0 + 1, size / 20, 2]] : [[-x0 - 3, i * size / 20 - y0, 2, size / 20], [size - x0 + 1, i * size / 20 - y0, 2, size / 20]]))) rect(g, a, b, wide, high, C.coast);
+  }
+  // Name jedes Sektors in seiner Ecke. Ganz nah füllt ein Sektor das Bild, dann steht er auch unten rechts
+  function sectorNames(g, W, H) {
+    const step = SIM.SECTOR;
+    const write = (name, x, y) => { for (const [i, j] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) ART.text(g, name, x + i, y + j, C.paper, 2); ART.text(g, name, x, y, '#6a4a24', 2); }; // heller Rand, damit es auch auf Land lesbar ist
+    for (let y = 0; y < WORLD.size; y += step) for (let x = 0; x < WORLD.size; x += step) {
+      const name = SIM.sectorOf({ x, y }), p = project({ x, y }, W, H), q = project({ x: x + step, y: y + step }, W, H);
+      if (q.x < 0 || q.y < 0 || p.x > W || p.y > H) continue;
+      write(name, p.x + 12, p.y + 5);
+      if (map.zoom === 2) write(name, q.x - 12, q.y - 15);
+    }
   }
   // Windrose auf freiem Wasser im Südosten
   function rose(g, x, y, r) {
@@ -449,6 +460,7 @@
     const k = mapScale(W, H), compass = project({ x: 7600, y: 8600 }, W, H), rr = Math.min(60, 900 * k);
     if (map.desk) TABLE.desk(g, W, H, Math.round(W / 2 - map.x * k), Math.round(H / 2 - map.y * k), Math.round(WORLD.size * k), onDesk); else rect(g, 0, 0, W, H, C.paper2);
     chart(g, W, H, k, budget);
+    if (map.desk) sectorNames(g, W, H);
     if (SIM.depthAt(7600, 8600) > 60 && compass.x > -rr && compass.x < W + rr && compass.y > -rr && compass.y < H + rr) {
       const size = Math.ceil(rr) * 2 + 3;
       g.drawImage(cached('rose', size, size, (c) => rose(c, size >> 1, size >> 1, rr)), Math.round(compass.x) - (size >> 1), Math.round(compass.y) - (size >> 1));

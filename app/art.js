@@ -57,7 +57,7 @@
     for (let j = -Math.floor(r); j <= r; j++) { const h = Math.round(Math.sqrt(r * r - j * j)); g.fillRect(x - h, y + j, h * 2 + 1, 1); }
   }
   // Winzige Schrift für Skalen und Seekarte, 5 Pixel hoch. Je Zeile ein Zeichen im 32er-System, N und W sind breiter
-  const GLYPHS = { 0: '75557', 1: '26227', 2: '71747', 3: '71717', 4: '55711', 5: '74717', 6: '74757', 7: '71122', 8: '75757', 9: '75717', N: '9db99', O: '75557', E: '74647', S: '74717', W: 'hhlla', U: '55557', K: '55655', F: '74644', M: 'hrlhh' };
+  const GLYPHS = { A: '25755', B: '65656', C: '34443', D: '65556', 0: '75557', 1: '26227', 2: '71747', 3: '71717', 4: '55711', 5: '74717', 6: '74757', 7: '71122', 8: '75757', 9: '75717', N: '9db99', O: '75557', E: '74647', S: '74717', W: 'hhlla', U: '55557', K: '55655', F: '74644', M: 'hrlhh' };
   const GLYPH_WIDTH = { N: 4, W: 5, M: 5 };
   function text(g, str, x, y, color, size = 1) {
     const wide = [...str].map((ch) => GLYPH_WIDTH[ch] || 3);

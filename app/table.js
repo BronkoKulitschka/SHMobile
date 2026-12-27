@@ -172,8 +172,12 @@
     props(g, x, y, size, t);
     g.globalAlpha = 0.35; rect(g, x - m + 5, y - m + 6, size + m * 2, size + m * 2, '#1a0c0c'); g.globalAlpha = 0.25; rect(g, x - m + 2, y - m + 3, size + m * 2 + 5, size + m * 2 + 5, '#1a0c0c'); g.globalAlpha = 1;
     rect(g, x - m, y - m, size + m * 2, size + m * 2, '#efe1bd'); rect(g, x - m, y - m, size + m * 2, 1, '#fff6dc'); rect(g, x - m, y + size + m - 1, size + m * 2, 1, c.paper2); rect(g, x + size + m - 1, y - m, 1, size + m * 2, c.paper2);
-    // Gradnetz am Rand: ein Kilometer je Feld
-    for (let i = 1; i < 10; i++) { const at = i * size / 10; text(g, String(i), x + at, y - 11, '#8c7f58'); text(g, String(i), x + at, y + size + 6, '#8c7f58'); text(g, String(i), x - 9, y + at - 2, '#8c7f58'); text(g, String(i), x + size + 9, y + at - 2, '#8c7f58'); }
+    // Sektoren am Rand: Buchstaben von West nach Ost, Zahlen von Nord nach Süd
+    for (let i = 0; i < 5; i++) {
+      const at = (i + 0.5) * size / 5, name = SIM.sectorOf({ x: (i + 0.5) * SIM.SECTOR, y: (i + 0.5) * SIM.SECTOR });
+      for (const v of [y - 12, y + size + 6]) text(g, name[0], x + at, v, '#6b5f3c');
+      for (const u of [x - 9, x + size + 9]) text(g, name[1], u, y + at - 2, '#6b5f3c');
+    }
   }
   // Gegenstände rund um den Kartenbogen
   function props(g, x, y, size, t) {

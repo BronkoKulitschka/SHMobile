@@ -15,17 +15,11 @@
   const degrees = (a) => String(Math.round(SIM.norm(a)) % 360).padStart(3, '0') + '°';
   // Bordzeit wie auf der Uhr am Kartentisch: Ein Einsatz mit Zeit 0 beginnt um 18 Uhr
   function clockText(time) { const m = Math.floor((18 * 60 + time / 2.5) % 1440); return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`; }
-  // Einsatzgebiet in Worten: Teil der Karte und der nächste Ort, wenn einer in der Nähe liegt
-  function areaText(p) {
-    const third = (v) => clamp(Math.floor((v / WORLD.size) * 3), 0, 2), part = I18N.T('area' + (third(p.y) * 3 + third(p.x)));
-    const places = [...WORLD.islands.filter((i) => i.name), ...WORLD.places.map(([name, x, y]) => ({ name, x, y }))].sort((a, b) => SIM.dist(a, p) - SIM.dist(b, p));
-    return places.length && SIM.dist(places[0], p) < 2500 ? I18N.T('areaNear', { part, place: I18N.pickText(places[0].name) }) : part;
-  }
   function wording(s, q) {
     const { T } = I18N;
     if (q.kind === 'home') return T('radioHome', { harbour: WORLD.harbour.name });
-    const where = [...new Set(SIM.areas(s.plan).map(areaText))].join('; ');
-    return [T('radioOrders'), ...s.plan.goals.map((g) => MISSIONBOARD.goalText(g) + '.'), ...(where ? [T('radioArea', { where })] : []), ...(s.plan.bonus ? [T('bonusLine', { text: MISSIONBOARD.bonusText(s.plan.bonus) }) + '.'] : [])].join('\n');
+    const { visit, ships } = SIM.sectors(s.plan);
+    return [T('radioOrders'), ...s.plan.goals.map((g) => MISSIONBOARD.goalText(g) + '.'), ...(visit.length ? [T('radioMeet', { where: visit.join(', ') })] : []), ...(ships.length ? [T('radioSector', { where: ships.join(', ') })] : []), ...(s.plan.bonus ? [T('bonusLine', { text: MISSIONBOARD.bonusText(s.plan.bonus) }) + '.'] : [])].join('\n');
   }
   // Nimmt den ältesten offenen Spruch auf, solange der Spieler im Funkraum ist. true = es läuft gerade einer ein
   function receive(s, seconds) {

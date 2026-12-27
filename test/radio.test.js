@@ -58,12 +58,11 @@ test('Funksprüche laufen erst im Funkraum ein und lassen sich blättern', () =>
   RADIO.leaf(s); assert.match(RADIO.form(s), /1\/2/); RADIO.leaf(s); assert.match(RADIO.form(s), /2\/2/);
 });
 
-test('Jeder Befehl nennt das Einsatzgebiet in Worten, aber keine Peilung', () => {
+test('Jeder Befehl nennt einen Sektor, aber keine Peilung', () => {
   for (const m of MISSIONS.MISSIONS) {
     const s = SIM.newGame('standard', m), text = RADIO.wording(s, { kind: 'orders' });
-    assert.match(text, /Einsatzgebiet: \S/, m.id); assert.doesNotMatch(text, /°|Peilung/, m.id);
+    assert.match(text, /Sektor [A-E][1-5]/, m.id); assert.doesNotMatch(text, /°|Peilung/, m.id);
   }
-  assert.match(RADIO.wording(SIM.newGame('standard', MISSIONS.find('first')), { kind: 'orders' }), /nahe Læsø/);
 });
 
 test('Kopfhörer: Laut ist nur, worauf das Horchgerät zeigt, und die Seite verrät die Drehrichtung', () => {

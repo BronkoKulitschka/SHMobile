@@ -87,11 +87,17 @@ test('Funk reicht nur bis Periskoptiefe, danach kommt der Spruch nach', () => {
   assert.deepEqual(s.radio.map((q) => q.kind), ['orders']);
 });
 
-test('Im genannten Einsatzgebiet sind die Schiffe auf ihrem ganzen Weg zu hören', () => {
+test('Sektoren: A1 liegt im Nordwesten, E5 im Südosten, der Rand gehört dazu', () => {
+  for (const [x, y, name] of [[0, 0, 'A1'], [1999, 2000, 'A2'], [5000, 7000, 'C4'], [10000, 10000, 'E5'], [-300, 9999, 'A5']]) assert.equal(SIM.sectorOf({ x, y }), name);
+});
+
+test('Der Befehl nennt die Sektoren, in denen die Ziele beim Ablegen stehen', () => {
   const plans = [...MISSIONS, ...PLACES.flatMap((place) => [0.1, 0.6, 0.9].map((r) => free(1, () => r, place)))];
   for (const plan of plans) {
-    const list = SIM.areas(plan), hunted = plan.groups.filter((q) => q.ships?.length);
-    assert.ok(list.length, plan.id);
-    for (const q of hunted) for (const [x, y] of q.route) assert.ok(list.some((p) => SIM.dist(p, { x, y }) < SIM.RANGE.listen), `${plan.id} ${plan.place || ''}`);
+    const s = SIM.newGame('standard', plan), { visit, ships } = SIM.sectors(plan), wanted = plan.goals.flatMap((q) => q.ids || []), all = plan.goals.some((q) => q.type === 'sink' && !q.ids);
+    assert.ok(visit.length + ships.length, plan.id);
+    const at = s.ships.filter((x) => !SIM.isEscort(x.id) && (all || wanted.includes(x.id))).map((x) => SIM.sectorOf(x));
+    assert.deepEqual([...new Set(at)].sort(), [...ships].sort(), `${plan.id} ${plan.place || ''}`);
   }
+  assert.deepEqual(SIM.sectors(find('pickup')), { visit: ['D4'], ships: [] });
 });

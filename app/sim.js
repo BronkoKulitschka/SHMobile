@@ -561,15 +561,14 @@
     s.doneAt ??= s.time;
     if (!has('home') && s.time - s.doneAt >= 8) send('home');
   }
-  // Mitte der Einsatzgebiete: der Treffpunkt oder die Mitte des Weges jeder Gruppe, um die es im Auftrag geht. Nicht der Ort der Schiffe.
-  function areas(plan) {
-    const list = plan.goals.filter((q) => q.type === 'visit').map(({ x, y }) => ({ x, y })), hunt = plan.goals.filter((q) => q.type !== 'visit');
-    for (const group of plan.groups) {
-      if (!(group.ships || []).some((x) => hunt.some((q) => !q.ids || q.ids.includes(x.id)))) continue;
-      const mean = (i) => group.route.reduce((n, p) => n + p[i], 0) / group.route.length;
-      list.push({ x: mean(0), y: mean(1) });
-    }
-    return list;
+  // Die Seekarte ist in 5 × 5 Sektoren zu 2 km geteilt: A bis E von West nach Ost, 1 bis 5 von Nord nach Süd
+  const SECTOR = 2000;
+  const sectorOf = (p) => { const n = (v) => clamp(Math.floor(v / SECTOR), 0, WORLD.size / SECTOR - 1); return 'ABCDE'[n(p.x)] + (n(p.y) + 1); };
+  // Was der Befehl verrät: die Sektoren der Treffpunkte (visit) und die, in denen die gesuchten Schiffe beim Ablegen stehen (ships)
+  function sectors(plan) {
+    const hunt = plan.goals.filter((q) => q.type !== 'visit'), once = (list) => [...new Set(list.map(sectorOf))];
+    const ships = plan.groups.flatMap((group) => (group.ships || []).filter((x) => hunt.some((q) => !q.ids || q.ids.includes(x.id))).map((x) => pathPoint(pathOf(group), (group.start || 0) + (x.offset || 0))));
+    return { visit: once(plan.goals.filter((q) => q.type === 'visit')), ships: once(ships) };
   }
   function stepHarbour(s, events) {
     const h = WORLD.harbour, b = s.boat;
@@ -601,7 +600,7 @@
   }
 
   const SIM = { THROTTLE, DEPTHS, RANGE, TORPEDO, GUN, SINK_SECONDS, SYSTEMS, ATTACK, DECOY, DAY, defs, isEscort, night, sight, routeLength, makePath, pathPoint, pathOf, classicPlan, clamp, norm, angleDiff, dist, bearing, coastRadius, depthAt, pathClear, lineClear, usable,
-    routePoint, escortStation, goalState, met, goalsMet, bonusMet, repairing, dropDecoy, hullOf, newGame, newDrill, drillOf, nextStep, targetCount, upgrade, canShoot, fire, launch, moveTorpedo, torpedoHits, leadBearing, aimBearing, step, stepBoat, isSurfaced, canLook, snorkeling, noticeRange, listening, hydrophone, onTarget, noteBearing, areas };
+    routePoint, escortStation, goalState, met, goalsMet, bonusMet, repairing, dropDecoy, hullOf, newGame, newDrill, drillOf, nextStep, targetCount, upgrade, canShoot, fire, launch, moveTorpedo, torpedoHits, leadBearing, aimBearing, step, stepBoat, isSurfaced, canLook, snorkeling, noticeRange, listening, hydrophone, onTarget, noteBearing, SECTOR, sectorOf, sectors };
   root.SIM = SIM;
   if (typeof module !== 'undefined') module.exports = SIM;
 })(globalThis);
