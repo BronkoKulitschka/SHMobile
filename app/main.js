@@ -125,12 +125,17 @@
 
   // Kurs auf eine Peilung, gesetzt von Brücke oder Periskop aus. Aus dem Stand geht es mit kleiner Fahrt los.
   function courseTo(brg) {
-    if (!SIM.canLook(game) || game.arcade?.down) return;
+    if (SIM.canLook(game) && !game.arcade?.down) setCourse(brg);
+  }
+  function setCourse(brg) {
     const b = game.boat, a = SIM.norm(brg), ahead = { x: b.x + Math.sin(a / 57.2958) * 1200, y: b.y - Math.cos(a / 57.2958) * 1200 };
     if (b.throttle < 2) b.throttle = 2;
     steer(a);
     say(T(SIM.pathClear(b, ahead) ? 'courseTo' : 'courseLand', { a: deg(a) }));
   }
+
+  // Kartentisch: Der am Lineal gemessene Winkel wird zum Kurs, auf ganze Grad wie am Kompass
+  $('takeCourse').addEventListener('click', () => { if (running && measuring()) setCourse(Math.round(TABLE.reading().value)); });
 
   function shoot() { if (station === 'look') game.arcade ? ARCADE.fire(VIEWS.scope.bearing) : SIM.fire(game, VIEWS.scope.bearing); }
 
@@ -138,6 +143,7 @@
   let drag = null;
   // Kartentisch: Unten liegt die Werkzeugablage, die Karte bekommt den Rest
   const TRAY = 62, atTable = () => station === 'sea' && !game.arcade, deskHeight = () => (atTable() ? Math.max(1, H - Math.round(TRAY / scale)) : H);
+  const measuring = () => atTable() && TABLE.hand.tool === 'angle';
   const spot = (e) => { const box = view.getBoundingClientRect(); return { x: (e.clientX - box.left) / scale, y: (e.clientY - box.top) / scale }; };
   view.addEventListener('pointerdown', (e) => { if (drag) return; view.setPointerCapture(e.pointerId); drag = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: 0, tool: atTable() && TABLE.down(game, spot(e), W, deskHeight()) }; });
   view.addEventListener('pointermove', (e) => {
@@ -365,7 +371,7 @@
     $('tabs').children[0].textContent = T(ordersFor ? 'ship' : 'control');
     $('tabs').children[2].textContent = T(SIM.isSurfaced(game) ? 'bridge' : 'periscope');
     $('game').classList.toggle('arcade', !!game.arcade);
-    $('game').classList.toggle('table', atTable());
+    $('game').classList.toggle('table', atTable()); $('takeCourse').hidden = !measuring();
     if (atTable()) for (const el of $('tools').children) if (['angle', 'span', 'pencil', 'eraser'].includes(el.dataset.value)) el.setAttribute('aria-pressed', String(TABLE.hand.tool === el.dataset.value));
     $('game').classList.toggle('glass', station === 'look' && VIEWS.scope.zoom > 1 && SIM.isSurfaced(game));
     if (game.arcade) { const n = game.arcade.clock; set('leftTime', `${Math.floor(n / 60)}:${String(n % 60).padStart(2, '0')}`); set('rank', T('arcRank', { n: game.arcade.rank, of: game.arcade.of })); }
