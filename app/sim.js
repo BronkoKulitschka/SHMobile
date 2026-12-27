@@ -50,8 +50,9 @@
   function depthAt(x, y) {
     let depth = 90;
     for (const isle of WORLD.islands) {
-      const dx = x - isle.x, dy = y - isle.y;
-      depth = Math.min(depth, (Math.hypot(dx, dy) - coastRadius(isle, Math.atan2(dy, dx))) / 6);
+      const dx = x - isle.x, dy = y - isle.y, d = Math.hypot(dx, dy);
+      if (d - isle.r * 1.25 >= depth * 6) continue; // zu weit weg, um etwas zu ändern
+      depth = Math.min(depth, (d - coastRadius(isle, Math.atan2(dy, dx))) / 6);
     }
     return depth; // negativ = Land
   }
@@ -121,6 +122,7 @@
 
   // type: U-Boot-Typ aus craft.js, plan: Einsatz aus missions.js, mods: Ausbauten aus career.js
   function newGame(type = 'standard', plan = classicPlan(), mods = null) {
+    WORLD.use(plan.chart);
     const from = plan.start || WORLD.start, hull = hullOf(type, mods), began = (plan.hour || 0) * DAY;
     const s = {
       version: 1, time: began, began, status: 'playing', plan, seed: plan.seed || 1,
@@ -534,6 +536,7 @@
   function step(s, dt, view) {
     const events = [];
     if (s.status !== 'playing') return events;
+    WORLD.use(s.plan?.chart);
     s.time += dt;
     stepBoat(s, dt, events);
     stepShips(s, dt, events);

@@ -6,11 +6,17 @@ const { MISSIONS } = require('../app/missions.js');
 const CAREER = require('../app/career.js');
 
 // Wegsuche auf einem groben Raster, damit der Testspieler Inseln umfährt
-const CELL = 250, N = WORLD.size / CELL, open = [];
-for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) open.push(SIM.depthAt((x + 0.5) * CELL, (y + 0.5) * CELL) > 35);
+const CELL = 250, N = WORLD.size / CELL;
+let open = [], land = null;
+function survey() {
+  if (land === WORLD.islands) return;
+  land = WORLD.islands; open = [];
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) open.push(SIM.depthAt((x + 0.5) * CELL, (y + 0.5) * CELL) > 35);
+}
 const cell = (p) => Math.min(N - 1, Math.max(0, Math.floor(p.y / CELL))) * N + Math.min(N - 1, Math.max(0, Math.floor(p.x / CELL)));
 const middle = (i) => ({ x: ((i % N) + 0.5) * CELL, y: (Math.floor(i / N) + 0.5) * CELL });
 function search(from, to) {
+  survey();
   const start = cell(from), goal = cell(to), prev = new Map([[goal, null]]), queue = [goal];
   while (queue.length && !prev.has(start)) {
     const i = queue.shift(), x = i % N, y = Math.floor(i / N);

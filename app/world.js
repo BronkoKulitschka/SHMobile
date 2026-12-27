@@ -38,6 +38,17 @@
       { id: 'luchs', name: { de: 'Zerstörer „Luchs“', en: 'Destroyer “Luchs”' }, short: { de: 'Zerstörer', en: 'Destroyer' }, kind: 'destroyer', role: 'escort', length: 100 },
     ],
   };
+  // Eigene Karten (charts.js) ersetzen Inseln, Hafen und Startplatz, solange sie gespielt oder bearbeitet werden.
+  // stamp ändert sich mit jeder Änderung am Land, damit gezeichnete Karten neu entstehen.
+  const own = { islands: WORLD.islands, harbour: WORLD.harbour, start: WORLD.start };
+  Object.assign(WORLD, { chart: null, stamp: 0 });
+  WORLD.use = (chart = null, changed = false) => {
+    if (chart === WORLD.chart && !changed) return;
+    WORLD.chart = chart; WORLD.stamp++;
+    if (!chart) return void Object.assign(WORLD, own);
+    const { x, y } = chart.harbour;
+    Object.assign(WORLD, { islands: chart.islands, harbour: { ...own.harbour, x, y }, start: { x, y, heading: (Math.round(Math.atan2(5000 - x, y - 5000) * 57.2958) + 360) % 360 } });
+  };
   root.WORLD = WORLD;
   if (typeof module !== 'undefined') module.exports = WORLD;
 })(globalThis);
