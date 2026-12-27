@@ -1,6 +1,7 @@
 package io.github.bronkokulitschka.nebelsund;
 
 import android.Manifest;
+import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
@@ -140,7 +141,8 @@ public class MainActivity extends Activity {
         });
     }
 
-    @SuppressWarnings("deprecation") // bis Android 12
+    @SuppressLint("GestureBackNavigation") // nur bis Android 12, danach gilt der Callback aus onCreate
+    @SuppressWarnings("deprecation")
     @Override
     public void onBackPressed() {
         back();
