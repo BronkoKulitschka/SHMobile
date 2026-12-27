@@ -1,0 +1,57 @@
+plugins { id 'com.android.application' }
+
+// Der Upload-Schlüssel liegt außerhalb des Repositorys, siehe docs/play-store.md
+def keyFile = rootProject.file('keystore.properties')
+def key = new Properties()
+if (keyFile.exists()) keyFile.withInputStream { key.load(it) }
+
+android {
+    namespace 'io.github.bronkokulitschka.nebelsund'
+    compileSdk 36
+    defaultConfig {
+        applicationId 'io.github.bronkokulitschka.nebelsund' // nach dem ersten Hochladen für immer fest
+        minSdk 26
+        targetSdk 36
+        versionCode 1      // für jeden Upload um 1 erhöhen
+        versionName '1.0.0'
+        testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
+    }
+    buildFeatures { buildConfig true }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    signingConfigs {
+        if (keyFile.exists()) release {
+            storeFile rootProject.file(key.storeFile)
+            storePassword key.storePassword
+            keyAlias key.keyAlias
+            keyPassword key.keyPassword
+        }
+    }
+    buildTypes {
+        release {
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt')
+            if (keyFile.exists()) signingConfig signingConfigs.release
+        }
+    }
+    sourceSets { main { assets.srcDirs = [layout.buildDirectory.dir('web').get().asFile] } }
+}
+
+// Das Spiel selbst liegt im Hauptordner des Repositorys und wird unverändert in die App gepackt
+def web = tasks.register('copyWeb', Sync) {
+    from(rootProject.file('..')) {
+        include 'index.html', 'manifest.webmanifest', 'app/**', 'fonts/**', 'icons/**', 'vendor/**'
+    }
+    into layout.buildDirectory.dir('web')
+}
+tasks.named('preBuild') { dependsOn web }
+
+dependencies {
+    implementation 'androidx.webkit:webkit:1.14.0'
+    implementation 'androidx.core:core:1.16.0'
+    androidTestImplementation 'androidx.test:runner:1.7.0'
+    androidTestImplementation 'androidx.test.ext:junit:1.3.0'
+}
