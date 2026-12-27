@@ -47,7 +47,7 @@
     document.documentElement.lang = lang;
     for (const el of document.querySelectorAll('[data-text]')) el.textContent = T(el.dataset.text);
     for (const el of document.querySelectorAll('[data-aria]')) el.setAttribute('aria-label', T(el.dataset.aria));
-    buttons($('tabs'), [[T('control'), 'control'], [T('map'), 'sea'], [T('periscope'), 'look']], open);
+    buttons($('doors'), STATIONS.LIST.map((q) => [T(q.name(game)), q.id]), open);
     buttons($('throttle'), SIM.THROTTLE.map((_, i) => [['−', '0', '1', '2', '3'][i], i, T('throttle' + i)]), (v) => { game.boat.throttle = v; });
     ordersFor = null;
     press($('language'), lang);
@@ -75,7 +75,21 @@
   function open(name) {
     if (name === 'look' && station !== 'look') VIEWS.scope.bearing = nearestContact() ?? game.boat.heading;
     station = name;
-    tools();
+    $('overview').hidden = station === 'control'; $('doors').hidden = station !== 'control';
+    resize(); tools();
+  }
+  $('overview').addEventListener('click', () => { open('control'); refresh(); });
+  // Räume im Boot und ihre Schilder, für jedes Bild neu, weil das Boot steigt, sinkt und schaukelt
+  const rooms = () => STATIONS.doors(ART.planOf(game.boat.type), VIEWS.berth.x, VIEWS.berth.y);
+  function drawDoors() {
+    const plan = ART.planOf(game.boat.type), list = rooms(), calm = VIEWS.berth.calm + plan.cy, host = $('doors'), sizes = {};
+    const px = (el, dx = 0, dy = 0) => ({ x: (el.offsetLeft + dx) / scale, y: (el.offsetTop + dy) / scale, w: el.offsetWidth / scale, h: el.offsetHeight / scale });
+    for (const el of host.children) { el.hidden = !list.some((d) => d.id === el.dataset.value); sizes[el.dataset.value] = { w: Math.ceil(el.offsetWidth / scale), h: Math.ceil(el.offsetHeight / scale) }; }
+    const taken = [$('readout'), $('pause'), ...[...$('bottom').children].map((el) => [el, $('bottom')]), ...[...$('tools').children].map((el) => [el, $('tools')])]
+      .map((q) => (Array.isArray(q) ? px(q[0], q[1].offsetLeft, q[1].offsetTop) : px(q))).filter((q) => q.w);
+    const signs = STATIONS.arrange(list.map((d) => ({ ...d, y: d.y - VIEWS.berth.y + VIEWS.berth.calm })), sizes, { left: 4, right: W - 4, top: 4, bottom: H - 4 }, taken, calm + (plan.surface ? plan.deck : -plan.r), calm + (plan.surface ? plan.keel : plan.r));
+    VIEWS.doors(g, list, signs);
+    for (const el of host.children) { const i = list.findIndex((d) => d.id === el.dataset.value); if (i >= 0) { el.style.left = signs[i].x * scale + 'px'; el.style.top = signs[i].y * scale + 'px'; } }
   }
   // Beim Öffnen gleich zum nächsten lohnenden Schiff schauen
   function nearestContact() {
@@ -160,7 +174,8 @@
   view.addEventListener('pointerup', (e) => {
     if (!drag || e.pointerId !== drag.id) return;
     const tap = drag.moved <= 8; drag = null; TABLE.up();
-    if (!tap || station === 'control') return;
+    if (!tap) return;
+    if (station === 'control') { const p = spot(e), id = STATIONS.hit(rooms(), p.x, p.y, 10 / scale); if (id) { open(id); refresh(); } return; }
     const box = view.getBoundingClientRect();
     if (station === 'look') return courseTo(VIEWS.scope.bearing + Math.atan(((e.clientX - box.left) / scale - W / 2) / VIEWS.focal(W)) * 57.2958);
     if (!game.arcade) return TABLE.tap(game, spot(e), W, deskHeight());
@@ -251,7 +266,8 @@
   function guideStep() {
     const step = running && game.drill && game.status === 'playing' ? SIM.drillOf(game).steps[game.drill.step] : null;
     $('next').hidden = !step || !!step.done;
-    let el = step && step.mark ? document.querySelector(step.mark) : null;
+    const away = step?.view && step.view !== station, path = away ? (station === 'control' ? `#doors [data-value=${step.view}]` : '#overview') : step?.mark;
+    let el = path ? document.querySelector(path) : null;
     if (el && el.closest('.stat')) el = el.closest('.stat');
     if (el === marked) return;
     marked?.classList.remove('mark'); el?.classList.add('mark'); marked = el;
@@ -354,6 +370,7 @@
     const box = $('stage').getBoundingClientRect();
     scale = pixelSize(box, 180);
     W = Math.max(1, Math.ceil(box.width / scale)); H = Math.max(1, Math.ceil(box.height / scale));
+    if (view.width === W && view.height === H && view.style.width === W * scale + 'px') return; // sonst würde das Bild kurz leer
     view.width = W; view.height = H; view.style.width = W * scale + 'px'; view.style.height = H * scale + 'px';
   }
   const labelPool = []; let labelCount = 0;
@@ -367,9 +384,8 @@
   const set = (id, text) => { if ($(id).textContent !== text) $(id).textContent = text; };
   function refresh() {
     const b = game.boat;
-    press($('time'), rate); press($('tabs'), station); press($('throttle'), b.throttle); depthOrders(); if (!ordersFor) press($('depth'), b.depthOrder);
-    $('tabs').children[0].textContent = T(ordersFor ? 'ship' : 'control');
-    $('tabs').children[2].textContent = T(SIM.isSurfaced(game) ? 'bridge' : 'periscope');
+    press($('time'), rate); press($('throttle'), b.throttle); depthOrders(); if (!ordersFor) press($('depth'), b.depthOrder);
+    STATIONS.LIST.forEach((q, i) => { const el = $('doors').children[i], text = T(q.name(game)); if (el.textContent !== text) el.textContent = text; });
     $('game').classList.toggle('arcade', !!game.arcade);
     $('game').classList.toggle('table', atTable()); $('takeCourse').hidden = !measuring();
     if (atTable()) for (const el of $('tools').children) if (['angle', 'span', 'pencil', 'eraser'].includes(el.dataset.value)) el.setAttribute('aria-pressed', String(TABLE.hand.tool === el.dataset.value));
@@ -444,6 +460,7 @@
     if (!$('menu').hidden) return VIEWS.menu(menuG, menuW, menuH, t);
     labelCount = 0;
     VIEWS[station](g, W, deskHeight(), game, t, label, 56 / scale);
+    if (station === 'control') drawDoors();
     for (let i = labelCount; i < labelPool.length; i++) labelPool[i].hidden = true;
     VIEWS.dial(dialG, game);
   }

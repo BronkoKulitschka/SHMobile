@@ -1,4 +1,4 @@
-// Die drei Stationen: Zentrale, Karte, Periskop. Jede zeichnet auf eine niedrig aufgelöste Fläche.
+// Die Ansichten: Übersicht (control), Karte, Periskop. Jede zeichnet auf eine niedrig aufgelöste Fläche.
 (function (root) {
   const { C, BAYER, layer, rect, gradient, line, disc, text, cloud, streak, shade, mix, hash } = ART;
   const RAD = Math.PI / 180;
@@ -73,7 +73,7 @@
     g.globalAlpha = 1;
   }
 
-  // --- Zentrale -------------------------------------------------------------
+  // --- Übersicht -------------------------------------------------------------
   // Zurückgelegter Weg in Bildpunkten, Bild für Bild aufsummiert. Bordzeit mal Tempo ginge nicht: Dann spränge
   // bei jeder Tempoänderung der ganze bisherige Weg mit. Der große Startwert hält ihn auch bei Rückwärtsfahrt positiv.
   let way = 620000, wayAt = 0;
@@ -82,6 +82,7 @@
     if (dt > 0 && dt < 5) way += dt * speed * 1.4; // größere Sprünge: neue Fahrt oder die Zentrale war nicht zu sehen
     return way;
   }
+  const berth = { x: 0, y: 0, calm: 0 }; // wo das Schnittbild zuletzt lag, calm: Höhe ohne Schaukeln
   function control(g, W, H, s, t) {
     const water = Math.round(H * 0.36), b = s.boat, plan = ART.planOf(b.type), sunX = Math.round(W * 0.78), day = sky(s.time), sunY = water - 18 - day.sun * water * 0.45;
     const deep = (c) => mix(c, '#0b1a2c', day.dim * 2.6);
@@ -148,6 +149,7 @@
     for (const q of s.blasts || []) { const d = SIM.dist(q, b), age = (s.time - q.t) / 8; if (d > 900 || age < 0 || age > 1) continue; const x = W / 2 + SIM.clamp(Math.sin(SIM.angleDiff(SIM.bearing(b, q), b.heading) * RAD + Math.PI / 2) * d * 0.5, -W / 2, W / 2), y = q.kind === 'shell' ? water : water + deepest * 0.75; g.globalAlpha = 1 - age; if (age < 0.3) { disc(g, x, y, 8 + age * 60, '#8fc0b2'); disc(g, x, y, 4 + age * 40, C.bone); } for (let i = 0; i < 40; i++) { const a = hash(i) * 6.3, v = Math.sqrt(age) * (18 + 26 * hash(i + 3)); disc(g, x + Math.cos(a) * v, y + Math.sin(a) * v - age * 40, 1 + hash(i + 8) * 2.5, i % 3 ? '#8fc0b2' : C.bone); } g.globalAlpha = 1; }
     const top = b.depth < 4, bob = Math.sin(t * 1.3) * (top ? 3 : 1.2);
     const x0 = Math.round((W - plan.w) / 2), y0 = Math.round(toY(b.depth) - plan.water + bob);
+    Object.assign(berth, { x: x0, y: y0, calm: Math.round(toY(b.depth) - plan.water) });
     const moving = Math.abs(b.speed) > 0.2;
     if (SIM.snorkeling(s)) ART.snorkel(g, x0, y0, b.type, water, t);
     // Auf Sehrohrtiefe fährt das Sehrohr so weit aus, dass es über die Wellen schaut
@@ -175,6 +177,19 @@
     }
     rain(g, W, water, t, day.rain);
     if (day.rain) for (let i = 0; i < 30 * day.rain; i++) { const n = Math.floor(t * 6 + i * 0.37), x = hash(n * 13 + i) * W; rect(g, x - 1, water - 1, 3, 1, C.bone); }
+  }
+  // Betretbare Räume: gelber Rahmen und eine Linie zum Schild. signs: Flächen der Schilder in derselben Reihenfolge
+  function doors(g, list, signs) {
+    list.forEach((d, i) => {
+      const q = signs[i], x = Math.round(d.x), y = Math.round(d.y), cx = x + (d.w >> 1), cy = y + (d.h >> 1);
+      const ex = SIM.clamp(cx, q.x + 6, q.x + q.w - 6), up = q.y + q.h <= y, down = q.y >= y + d.h;
+      const path = up || down ? [[cx, up ? y : y + d.h], [cx, up ? q.y + q.h : q.y], [ex, up ? q.y + q.h : q.y]] : [[q.x > x ? x + d.w : x, cy], [q.x > x ? q.x : q.x + q.w, cy]];
+      for (const [size, color] of [[3, C.ink], [1, C.lamp]]) for (let j = 1; j < path.length; j++) {
+        const [ax, ay] = path[j - 1], [bx, by] = path[j], o = size >> 1;
+        rect(g, Math.min(ax, bx) - o, Math.min(ay, by) - o, Math.abs(ax - bx) + size, Math.abs(ay - by) + size, color);
+      }
+      for (const [o, color] of [[1, C.ink], [0, C.lamp]]) { rect(g, x - o, y - o, d.w + 2 * o, 1, color); rect(g, x - o, y + d.h - 1 + o, d.w + 2 * o, 1, color); rect(g, x - o, y - o, 1, d.h + 2 * o, color); rect(g, x + d.w - 1 + o, y - o, 1, d.h + 2 * o, color); }
+    });
   }
   // Unter Wasser: Lichtbahnen, die langsam wandern, und das Lichtnetz dicht unter der Oberfläche
   function shafts(g, W, H, water, t, day, deep) {
@@ -917,5 +932,5 @@
     disc(g, x(o, 46), y(o, 46), 5, C.redDark); disc(g, x(o, 46), y(o, 46), 4, C.red); rect(g, x(o, 46) - 2, y(o, 46) - 2, 2, 2, '#e88a6c');
     marker(g, c, c, b.heading, C.ink, 27); marker(g, c, c, b.heading, C.sea2, 23); disc(g, c, c, 4, C.ink); disc(g, c, c, 3, C.lamp); rect(g, c - 1, c - 2, 2, 1, '#fff0bf');
   }
-  root.VIEWS = { sky, menu, control, travel, paper, landChanged, project, marker, ring, sea, look, dial, map, scope, unproject, mapScale, focal };
+  root.VIEWS = { sky, menu, control, berth, doors, travel, paper, landChanged, project, marker, ring, sea, look, dial, map, scope, unproject, mapScale, focal };
 })(globalThis);

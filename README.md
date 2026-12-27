@@ -14,9 +14,10 @@ Vorbild für den Spielablauf. Name, Grafik, Schiffe, Texte und Regeln sind neu, 
 - **Seegebiete:** Zwölf Karten mit echten Küstenlinien, vom Kattegat bis zu den Kykladen, auf 10 × 10 km verkleinert. Es gibt sie in der Karriere,
   in der freien Fahrt, in der Arcade-Lobby und als Vorlage im Karteneditor. Dazu kommt die erfundene Inselwelt.
 - **Begleitboote:** Sie suchen dich nach jedem Treffer mit Wasserbomben, aufgetaucht mit dem Geschütz. Schleichfahrt, Tiefe und
-  Köder helfen beim Entkommen. Beschädigte Anlagen repariert die Besatzung, die Reihenfolge bestimmst du in der Zentrale.
+  Köder helfen beim Entkommen. Beschädigte Anlagen repariert die Besatzung, die Reihenfolge bestimmst du in der Übersicht.
 - **Hafen:** Die Rückkehr in den Hafen beendet einen erfüllten Auftrag. Vorher gibt es dort neue Torpedos, Köder und eine Reparatur.
-- **Zentrale:** Boot und Besatzung im Schnittbild.
+- **Übersicht:** Boot und Besatzung im Schnittbild. Räume mit Schild betritt man durch Antippen, „Zur Übersicht“ führt zurück.
+  Der Kartentisch steht in der Zentrale, Periskop und Brücke sind im Turm.
 - **Kartentisch:** Das Spiel nennt nur Peilungen (Funk, Horchgerät, Sicht), Schiffe stehen nicht auf der Karte. Mit Winkelmesser und Lineal misst du
   den Kurs, liest ihn unter der Lupe ab und setzt ihn mit „Kurs übernehmen“ oder am Kompass. Der Bleistift zieht Peillinien, der Zirkel misst Entfernungen.
   In der Arcade-Runde trägt die Besatzung alles selbst ein: Dort setzt Tippen weiter einen Wegpunkt.
@@ -70,7 +71,8 @@ Texte und Bilder für den Store liegen in `store/`, die Datenschutzerklärung in
 | `app/scenes.js` | Szenenbilder, Porträts, Abzeichen und Symbole |
 | `app/water.js` | Bewegte Wasseroberfläche |
 | `app/table.js` | Kartentisch: Tisch, Werkzeuge, Bleistiftlinien, Meldezettel |
-| `app/views.js` | Zentrale, Karte, Periskop |
+| `app/stations.js` | Räume, die man von der Übersicht aus betritt, und ihre Schilder. Neue Räume hier eintragen |
+| `app/views.js` | Übersicht, Karte, Periskop |
 | `app/sound.js` | Alle Geräusche, im Code erzeugt |
 | `app/net.js` | Direkte Verbindung zwischen Handys, Inhalt der QR-Codes |
 | `app/meet.js` | Raumcode: Vermittlung über PeerJS |
