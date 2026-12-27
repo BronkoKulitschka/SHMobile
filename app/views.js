@@ -149,7 +149,9 @@
     const top = b.depth < 4, bob = Math.sin(t * 1.3) * (top ? 3 : 1.2);
     const x0 = Math.round((W - plan.w) / 2), y0 = Math.round(toY(b.depth) - plan.water + bob);
     const moving = Math.abs(b.speed) > 0.2;
-    ART.boat(g, x0, y0, t, moving, b.depth <= 13 ? 22 : 0, b.battery, b.type, b.color, s.suspicion || 0, b.maxHull ? 1 - b.hull / b.maxHull : 0, s.planeReady);
+    // Auf Sehrohrtiefe fährt das Sehrohr so weit aus, dass es über die Wellen schaut
+    const mast = b.depth > 13 ? 0 : Math.max(ART.SCOPE_OUT, ART.SCOPE_OUT + y0 + plan.water + 12 - water - (plan.scope || 0));
+    ART.boat(g, x0, y0, t, moving, mast, b.battery, b.type, b.color, s.suspicion || 0, b.maxHull ? 1 - b.hull / b.maxHull : 0, s.planeReady);
     if (!top && moving) for (let i = 0; i < 18; i++) {
       const k = (t * 0.6 + i / 18) % 1, r = 1 + (i % 3) * 0.7, x = x0 + 8 - k * 56, y = y0 + plan.cy - k * 18 + Math.sin(i * 5) * 9;
       g.globalAlpha = 1 - k; disc(g, x, y, r, '#8fc0b2'); rect(g, x, y - r / 2, 1, 1, C.bone);

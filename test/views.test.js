@@ -26,3 +26,13 @@ test('Zentrale: Eine neue Fahrt oder ein Stationswechsel verschiebt den Hintergr
   assert.equal(VIEWS.travel(100, 8), at);
   assert.equal(VIEWS.travel(900, 8), at);
 });
+
+test('Zentrale: U-Boote haben Turm und Sehrohr aus demselben Modell wie die Bootsauswahl', () => {
+  const { ART, CRAFT } = globalThis;
+  for (const type of CRAFT.submarines) {
+    const plan = ART.planOf(type), parts = ART.craft(type, '#123456').parts, tower = parts.find((q) => q[5] === 't');
+    assert.ok(Math.abs(plan.tower[1] / (plan.stern + plan.nose) - tower[1]) < 0.01, `${type}: Turmbreite`);
+    assert.equal(parts.filter((q) => q[6] === 'scope').length, 2, `${type}: Sehrohr`);
+    assert.ok(plan.scope <= plan.water, `${type}: Sehrohr passt ins Bild`);
+  }
+});

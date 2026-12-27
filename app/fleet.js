@@ -1,7 +1,7 @@
 // Spielbare Fahrzeuge: Schnittbilder für die Zentrale und Modelle von außen. Alles wird im Code gezeichnet.
 // Neue Typen brauchen einen Eintrag in PLANS (Schnittbild) und in MODELS (von außen).
 (function (root) {
-  const { C, BAYER, SHIPS, submarine, layer, rect, shade, line, disc, text, hash, ship } = ART;
+  const { C, BAYER, SHIPS, submarine, part, layer, rect, shade, line, disc, text, hash, ship } = ART;
   const STEEL = '#a9a08a', WOOD = '#8a5a3c', SKIN = '#e8b48c', BOATS = '#e8dcc0';
 
   // --- Räume ----------------------------------------------------------------
@@ -121,60 +121,60 @@
 
   // --- Baupläne -------------------------------------------------------------
   // cx, cy: Rumpfmitte im Bild. water: Wasserlinie aufgetaucht. draft: tiefster Punkt unter der Wasserlinie.
-  // U-Boote: r Rumpfhöhe halb, stern/nose Länge zu Heck und Bug, tower [x, Breite, Höhe], guns [x …]
+  // U-Boote: r Rumpfhöhe halb, stern/nose Länge zu Heck und Bug. tower [x, Breite, Höhe] kommt aus dem Modell
   // Schiffe: deck und keel als Höhe zur Mitte, stern/nose wie oben
   const PLANS = {
-    small: { w: 206, h: 84, cx: 106, cy: 56, water: 48, r: 22, stern: 88, nose: 92, tower: [-20, 36, 17], label: 'K3', rooms: [['engine', -66, 40], ['control', -24, 42], ['torpedo', 20, 27]] },
-    standard: { w: 264, h: 92, cx: 136, cy: 62, water: 54, r: 24, stern: 116, nose: 120, tower: [-28, 54, 20], label: 'U7', rooms: [['engine', -92, 40], ['mess', -50, 38], ['control', -10, 48], ['bunks', 40, 34], ['torpedo', 76, 26]] },
-    cruiser: { w: 268, h: 120, cx: 138, cy: 76, water: 60, r: 36, stern: 120, nose: 124, tower: [-36, 68, 25], label: 'U20', guns: [-70, 58], rooms: [
+    small: { w: 206, h: 84, cx: 106, cy: 56, water: 48, r: 22, stern: 88, nose: 92, label: 'K3', rooms: [['engine', -66, 40], ['control', -24, 42], ['torpedo', 20, 27]] },
+    standard: { w: 264, h: 92, cx: 136, cy: 62, water: 54, r: 24, stern: 116, nose: 120, label: 'U7', rooms: [['engine', -92, 40], ['mess', -50, 38], ['control', -10, 48], ['bunks', 40, 34], ['torpedo', 76, 26]] },
+    cruiser: { w: 268, h: 120, cx: 138, cy: 76, water: 56, r: 36, stern: 120, nose: 124, label: 'U20', rooms: [
       ['mess', -84, 38, -13], ['radio', -44, 34, -13], ['control', -8, 48, -13], ['bunks', 42, 36, -13], ['engine', -92, 44, 13], ['charges', -46, 36, 13], ['ammo', -8, 34, 13], ['bunks', 28, 30, 13], ['torpedo', 60, 30, 13]] },
     speedboat: { surface: true, w: 220, h: 78, cx: 108, cy: 48, water: 54, deck: -16, keel: 20, stern: 98, nose: 108, label: 'S5', rooms: [['engine', -84, 40, 0], ['engine', -42, 30, 0], ['radio', -10, 32, 0], ['bunks', 24, 34, 0]] },
     corvette: { surface: true, w: 266, h: 112, cx: 134, cy: 80, water: 84, deck: -18, keel: 22, stern: 122, nose: 130, label: 'W12', rooms: [['charges', -106, 38, 0], ['engine', -66, 44, 0], ['mess', -20, 38, 0], ['radio', 20, 34, 0], ['ammo', 56, 28, 0]] },
     trawler: { surface: true, w: 206, h: 112, cx: 102, cy: 78, water: 82, deck: -18, keel: 24, stern: 88, nose: 98, label: 'F31', rooms: [['engine', -72, 40, 0], ['bunks', -30, 34, 0], ['hold', 6, 50, 0]] },
   };
   for (const p of Object.values(PLANS)) p.draft = p.surface ? p.cy + p.keel - p.water : p.cy + p.r - 2 - p.water;
+  const PROP_DROP = 4, SCOPE_OUT = 22; // Schraube unter der Rumpfmitte, Hub des Sehrohrs
   const planOf = (type) => PLANS[type] || PLANS.standard;
 
-  function submarineHull(g, p, color) {
-    const { cx: CX, cy: CY, r: R } = p, z = R / 24, shadow = shade(C.hull, -0.25), [tx, tw, th] = p.tower, top = CY - R + 7 - th;
-    const row = (y) => { const v = Math.max(0, 1 - Math.pow(Math.abs(y) / R, 2.4)); return [p.stern * Math.pow(v, 0.6), p.nose * Math.pow(v, 0.35)]; };
-    const deck = CY - R + 3, band = color || C.red;
-    line(g, CX + tx + 2, top + 4, CX - p.stern + 2, deck + 9, C.hullDark); line(g, CX + tx + tw - 2, top + 4, CX + p.nose - 12, deck + 5, C.hullDark);
-    // Turm
-    for (let i = 0; i < th; i++) {
-      const cut = i < 3 ? 3 - i : 0, left = CX + tx + cut, wide = tw - cut * 2 + Math.round(i * 0.3);
-      rect(g, left, top + i, wide, 1, i ? C.hull : C.hullLight); rect(g, left, top + i, 2, 1, C.hullLight); rect(g, left + wide - 9, top + i, 9, 1, shadow);
-      for (let x = 0; x < 6; x++) if (BAYER[(i % 4) * 4 + x % 4] / 16 < x / 6) rect(g, left + wide - 15 + x, top + i, 1, 1, shadow);
-    }
-    rect(g, CX + tx, top + 9, tw + 3, 4, band); rect(g, CX + tx, top + 12, tw + 3, 1, shade(band, -0.3)); rect(g, CX + tx + tw - 6, top + 9, 9, 4, shade(band, -0.25));
-    text(g, p.label, CX + tx + Math.round(tw * 0.3), top + 2, C.bone); for (let x = 2; x < tw; x += 5) rect(g, CX + tx + x, top + 15, 1, 1, C.hullDark);
-    for (let i = 0; i < Math.min(3, Math.floor(tw / 16)); i++) { const x = CX + tx + tw - 22 + i * 8 - (tw < 40 ? -6 : 0); rect(g, x, top + 3, 5, 4, C.ink); rect(g, x + 1, top + 4, 3, 2, C.lamp); rect(g, x + 1, top + 4, 1, 1, '#fff0bf'); }
-    for (const [x, w] of [[3, 8], [tw - 24, 13]]) { rect(g, CX + tx + x, top - 6, w, 1, C.bone); rect(g, CX + tx + x, top - 3, w, 1, C.boneDark); for (const e of [0, w - 1]) rect(g, CX + tx + x + e, top - 6, 1, 6, C.boneDark); }
-    rect(g, CX + tx + tw - 2, top - 8, 1, th + 4, C.bone); rect(g, CX + tx + tw - 4, top - 8, 5, 1, C.boneDark);
-    // Ruder und Schraubenwelle
-    const sx = CX - p.stern - 8, steer = Math.round(7 * z);
-    for (const y of [CY - 15, CY + 14 - steer + 0]) { rect(g, sx, y, 24, 8, C.redDark); rect(g, sx, y, 24, 1, C.red); rect(g, sx, y + 7, 24, 1, shade(C.redDark, -0.3)); rect(g, sx + 7, y, 1, 8, shade(C.redDark, -0.3)); }
-    rect(g, sx + 2, CY - 2, 8, 4, C.boneDark); rect(g, sx + 2, CY - 2, 8, 1, C.bone);
-    // Rumpf mit Plattenstößen, Nieten und Wasserpass
-    for (let y = -R + 3; y <= R - 2; y++) {
-      const [half, nose] = row(y), left = Math.round(CX - half), wide = Math.round(half + nose), v = y / z;
-      rect(g, left, CY + y, wide, 1, v < -17 ? C.hullLight : v < 4 ? C.hull : v < 8 ? C.bone : v < 18 ? C.red : C.redDark);
-      for (let x = 0; x < wide; x++) {
-        const b = BAYER[((y + 40) % 4) * 4 + (x % 4)] / 16;
-        if (v >= -17 && v < -11 && b > (v + 17) / 6) rect(g, left + x, CY + y, 1, 1, C.hullLight);
-        else if (v >= -2 && v < 4 && b < (v + 2) / 8) rect(g, left + x, CY + y, 1, 1, shadow);
-        else if (v >= 13 && v < 18 && b < (v - 12) / 6) rect(g, left + x, CY + y, 1, 1, C.redDark);
-        else if (v >= 8 && v < 9 && b > 0.5) rect(g, left + x, CY + y, 1, 1, C.redLight);
+  // Über Wasser zeichnen die U-Boote dieselben Bauteile wie in der Bootsauswahl (MODELS), damit beide Bilder gleich aussehen.
+  // k: Pixel pro Meter, mid: Bootsmitte, high: Höhe des Decks über der Wasserlinie
+  function modelFit(p, model, length) {
+    const w = p.stern + p.nose, k = w / length;
+    return { w, k, mid: p.cx + Math.round((p.nose - p.stern) / 2), high: Math.round(model.deck * k) };
+  }
+  function modelPart(g, fit, water, [x, w, up, h, c, style]) {
+    const pw = Math.max(1, Math.round(w * fit.w)), ph = Math.max(1, Math.round(h * fit.k));
+    part(g, fit.mid + Math.round(x * fit.w - pw / 2), water - Math.round(up * fit.k) - ph, pw, ph, c, style, fit.k, 1);
+  }
+  function submarineHull(g, p, type, color) {
+    const m = craft(type, color || C.red), fit = modelFit(p, m, modelOf(type).length), { w, k, mid, high } = fit;
+    const { cx: CX, cy: CY, water } = p, keel = CY + p.r - 2, light = shade(m.side, 0.18), dark = shade(m.side, -0.25);
+    for (const [a, ha, b, hb] of m.rig) line(g, mid + a * w, water - ha * k, mid + b * w, water - hb * k, C.hullDark);
+    for (const q of m.parts) if (q[6] !== 'scope') modelPart(g, fit, water, q);
+    // Ruder und Schraubenwelle liegen unter der Wasserlinie
+    const sx = CX - p.stern - 8, sy = CY + PROP_DROP;
+    rect(g, sx, sy + 6, 30, 8, C.redDark); rect(g, sx, sy + 6, 30, 1, C.red); rect(g, sx, sy + 13, 30, 1, shade(C.redDark, -0.3)); rect(g, sx + 7, sy + 6, 1, 8, shade(C.redDark, -0.3));
+    rect(g, sx + 2, sy - 2, 14, 4, C.boneDark); rect(g, sx + 2, sy - 2, 14, 1, C.bone);
+    // Rumpf: über Wasser wie im Modell, darunter läuft er zum Kiel hin rund zu
+    const red = Math.round(water + (keel - water) * 0.62);
+    const row = (y) => {
+      const up = (water - y - 0.5) / high, d = Math.min(1, (y - water) / (keel - water)), round = 1 - Math.sqrt(1 - d * d);
+      const [bow, stern] = up > 0 ? [0.09 * up * up, 0.12 * up * up] : [0.18 * round, 0.2 * round];
+      return [CX - p.stern + Math.round(stern * w), CX + p.nose - Math.round(bow * w)];
+    };
+    for (let y = water - high; y <= keel; y++) {
+      const [left, right] = row(y), up = (water - y - 0.5) / high;
+      rect(g, left, y, right - left, 1, y === water - high ? m.trim : up > 0.72 ? light : y < red ? m.side : y === red ? C.bone : y < keel - 5 ? C.red : C.redDark);
+      for (let x = left; x < right; x++) {
+        const b = BAYER[(y % 4) * 4 + (x % 4)] / 16;
+        if (y > water - high && y < red && b > (x - left) / (w * 0.16)) rect(g, x, y, 1, 1, dark); // Schatten zum Heck hin
+        else if (y >= red - 8 && y < red && b < (y - red + 8) / 10) rect(g, x, y, 1, 1, dark);
+        else if (y >= keel - 9 && y < keel - 4 && b < (y - keel + 10) / 6) rect(g, x, y, 1, 1, C.redDark);
       }
-      for (const x of [-p.stern + 12, p.nose - 14]) if (x > -half && x < nose - 2 && v > -16 && v < 18) rect(g, CX + x, CY + y, 1, 1, v < 4 ? C.hullDark : C.redDark);
     }
-    const flat = Math.round(row(-R + 3)[0]) - 2;
-    for (let x = -flat; x < p.nose * 0.75; x += 2) rect(g, CX + x, deck, 1, 1, C.hullDark); // Deckplanken
-    for (let x = -Math.round(p.stern * 0.67); x <= p.nose * 0.65; x += 7) rect(g, CX + x, deck + 5, 3, 1, C.hullDark); // Flutschlitze
-    for (let x = -Math.round(p.stern * 0.75); x <= p.nose * 0.75; x += 6) rect(g, CX + x, CY + Math.round(16 * z), 1, 1, C.redLight);
-    for (const y of [-6, 0]) rect(g, CX + p.nose - 11, CY + y, 7, 2, C.hullDark);
-    rect(g, CX + p.nose - 15, CY - 13, 2, 3, C.ink); rect(g, CX + p.nose - 17, CY - 11, 6, 1, C.ink);
-    for (const x of p.guns || []) { let y = -R + 3; while (x < 0 ? -x + 9 > row(y)[0] : x + 9 > row(y)[1]) y++; deckGun(g, CX + x, CY + y + 1, x > 0 ? 1 : -1); }
+    for (let x = -Math.round(p.stern * 0.67); x <= p.nose * 0.65; x += 7) rect(g, CX + x, water - high + 4, 3, 1, dark); // Flutschlitze
+    for (let x = -Math.round(p.stern * 0.75); x <= p.nose * 0.75; x += 6) rect(g, CX + x, keel - 6, 1, 1, C.redLight); // Nieten
+    for (const y of [4, 10]) rect(g, CX + p.nose - 13, water + y, 8, 2, dark); // Torpedorohre
   }
   function deckGun(g, x, deck, dir) {
     rect(g, x - 3, deck - 3, 7, 3, C.hullDark); rect(g, x - 4, deck - 8, 9, 6, C.hull); rect(g, x - 4, deck - 8, 9, 1, C.hullLight); rect(g, x + (dir > 0 ? 3 : -4), deck - 8, 2, 6, shade(C.hull, -0.25));
@@ -232,7 +232,7 @@
     const p = planOf(type), id = p.label + (color || '');
     if (!layers.has(id)) {
       const c = layer(p.w, p.h), g = c.getContext('2d');
-      p.surface ? shipHull(g, p, type, color) : submarineHull(g, p, color);
+      p.surface ? shipHull(g, p, type, color) : submarineHull(g, p, type, color);
       for (const r of p.rooms) room(g, r, p.cx, p.cy);
       layers.set(id, c);
     }
@@ -243,10 +243,10 @@
   function boat(g, ox, oy, time, spinning, mast, battery, type, color, alarm = 0, damage = 0, aircraft = false) {
     ox = Math.round(ox); oy = Math.round(oy);
     const p = planOf(type), cx = ox + p.cx, cy = oy + p.cy;
-    if (!p.surface && mast) {
-      const x = cx + p.tower[0] + Math.round(p.tower[1] * 0.28), top = cy - p.r + 9 - p.tower[2] - mast;
-      rect(g, x, top, 4, 12 + mast, C.hullDark); rect(g, x, top, 1, 12 + mast, C.hullLight);
-      rect(g, x - 1, top - 3, 9, 5, C.hullLight); rect(g, x - 1, top + 1, 9, 1, C.hullDark); rect(g, x + 7, top - 2, 2, 3, '#8fd0c4');
+    if (!p.surface && mast) { // Sehrohr aus dem Modell, fährt aus dem Turm aus
+      const m = craft(type, color || C.red), fit = modelFit({ ...p, cx }, m, modelOf(type).length);
+      for (const q of m.parts) if (q[6] === 'scope') modelPart(g, fit, oy + p.water + SCOPE_OUT - mast, q);
+      if (mast > SCOPE_OUT) { const [x, w, up, , c] = m.parts.find((q) => q[6] === 'scope'), foot = oy + p.water - Math.round(up * fit.k), pw = Math.max(1, Math.round(w * fit.w)); rect(g, fit.mid + Math.round(x * fit.w - pw / 2), foot + SCOPE_OUT - mast, pw, mast - SCOPE_OUT, c); }
     }
     if (p.surface && type !== 'speedboat') { // Schornsteinrauch
       const [fx, fy] = type === 'corvette' ? [-19, 36] : [-68, 25];
@@ -284,7 +284,7 @@
       sailor(g, cx + at + Math.sin(a) * 4, cy + p.deck - 14, '#e8b23c', '#f3e8cf', Math.cos(a) < 0, Math.floor(time * 4) % 2);
       const fx = cx - p.stern + 3, fy = cy + p.deck - 15; rect(g, fx, fy, 1, 15, '#6b5236'); for (let i = 0; i < 9; i++) rect(g, fx - 1 - i, fy + Math.sin(i * 0.8 - time * 5), 1, 5, i > 2 && i < 6 ? C.bone : color || C.redLight);
     }
-    const phase = spinning ? [1, 0.57, 0.14, 0.57][Math.floor(time * 12) % 4] : 1, size = Math.round((p.surface ? 8 : p.r * 0.58) * phase), px = p.surface ? cx - p.stern + 8 : cx - p.stern - 10, py = p.surface ? cy + p.keel - 8 : cy;
+    const phase = spinning ? [1, 0.57, 0.14, 0.57][Math.floor(time * 12) % 4] : 1, size = Math.round((p.surface ? 8 : p.r * 0.5) * phase), px = p.surface ? cx - p.stern + 8 : cx - p.stern - 10, py = p.surface ? cy + p.keel - 8 : cy + PROP_DROP;
     rect(g, px, py - size, 4, size * 2, C.lamp); rect(g, px, py - size, 1, size * 2, '#fff0bf'); rect(g, px + 3, py - size, 1, size * 2, '#c08a3e'); rect(g, px - 1, py - 3, 6, 6, C.boneDark); rect(g, px - 1, py - 3, 6, 1, C.bone);
   }
 
@@ -322,10 +322,10 @@
   const MODELS = {
     standard: { length: 80, model: submarine },
     small: { length: 55, model: (c) => ({ side: '#5e7a74', trim: '#b6c8b6', deck: 3.4, funnel: [], sub: true, rig: [[0.06, 9, 0.46, 3.5]], parts: [
-      [0.02, 0.22, 3.4, 1.4, '#8ea79b'], [0.02, 0.18, 3.4, 5.6, c, 't'], [0.02, 0.18, 5.4, 1.2, '#f3e8cf', 't'], [0.01, 0.12, 9, 1.4, '#c3cfc6', 'r'], [0.05, 0.022, 9, 5, '#39484b'], [0.06, 0.036, 13.4, 0.8, '#39484b'], [-0.42, 0.05, 3.4, 1.8, '#39484b']] }) },
+      [0.02, 0.22, 3.4, 1.4, '#8ea79b'], [0.02, 0.18, 3.4, 5.6, c, 't'], [0.02, 0.18, 5.4, 1.2, '#f3e8cf', 't'], [0.01, 0.12, 9, 1.4, '#c3cfc6', 'r'], [0.05, 0.022, 9, 5, '#39484b', '', 'scope'], [0.06, 0.036, 13.4, 0.8, '#39484b', '', 'scope'], [-0.42, 0.05, 3.4, 1.8, '#39484b']] }) },
     cruiser: { length: 105, model: (c) => ({ side: '#56706c', trim: '#b6c8b6', deck: 5, funnel: [], sub: true, rig: [[0.07, 14, 0.47, 5], [-0.05, 14, -0.47, 5]], parts: [
       [0.01, 0.3, 5, 2, '#8ea79b'], [0.01, 0.22, 5, 6, c, 't'], [0.03, 0.14, 11, 3.4, shade(c, 0.12), 't'], [0.01, 0.22, 7.2, 1.6, '#f3e8cf', 't'], [-0.05, 0.1, 11, 1.5, '#c3cfc6', 'r'], [0.03, 0.12, 14.4, 1.4, '#c3cfc6', 'r'],
-      [0.05, 0.014, 14, 6, '#39484b'], [0.055, 0.024, 19.4, 0.9, '#39484b'], [0.02, 0.012, 14, 4, '#5e7a74'], [0.23, 0.05, 5, 3, '#6f8180', 'g'], [-0.24, 0.05, 5, 3, '#6f8180', 'g'], [-0.43, 0.04, 5, 2.2, '#39484b']] }) },
+      [0.05, 0.014, 14, 6, '#39484b', '', 'scope'], [0.055, 0.024, 19.4, 0.9, '#39484b', '', 'scope'], [0.02, 0.012, 14, 4, '#5e7a74'], [0.23, 0.05, 5, 3, '#6f8180', 'g'], [-0.24, 0.05, 5, 3, '#6f8180', 'g'], [-0.43, 0.04, 5, 2.2, '#39484b']] }) },
     speedboat: { length: 45, model: (c) => ({ side: '#6f8180', trim: '#dfe6da', deck: 2.8, funnel: [], fast: true, rig: [[0, 11, 0.42, 4]], parts: [
       [0.0, 0.36, 2.8, 1.6, '#b6c4ba', 'h'], [0.02, 0.24, 4.4, 2.6, c, 'h'], [0.02, 0.28, 7, 0.5, '#39484b'], [0, 0.02, 7.5, 5, '#39484b'], [0, 0.08, 10.4, 0.4, '#39484b'], [0, 0.03, 12.4, 0.8, C.lamp],
       [0.27, 0.22, 2.8, 1, '#4d6863'], [-0.2, 0.22, 2.8, 1, '#4d6863'], [0.385, 0.03, 2.8, 1, C.red], [-0.38, 0.08, 2.8, 1.6, '#8a9b98', 'g'], [-0.38, 0.16, 2.8, 1.4, '#c3cfc6', 'r']] }) },
@@ -336,11 +336,16 @@
   };
   const modelOf = (type) => MODELS[type] || MODELS.standard;
   const craft = (type, color) => modelOf(type).model(color);
+  for (const [type, p] of Object.entries(PLANS)) if (!p.surface) {
+    const m = craft(type, C.red), { w, k, mid } = modelFit(p, m, modelOf(type).length), [x, wide, up, h] = m.parts.find((q) => q[5] === 't');
+    p.scope = Math.round(Math.max(...m.parts.map((q) => q[2] + q[3])) * k); // Oberkante des Sehrohrs über der Wasserlinie
+    p.tower = [Math.round(mid - p.cx + (x - wide / 2) * w), Math.round(wide * w), Math.round((up + h) * k) + p.cy - p.r + 7 - p.water];
+  }
   // Seitenansicht für Auswahllisten. x: Mitte, y: Wasserlinie, w: Breite in Pixeln
   function icon(g, type, color, x, y, w, time = 0) {
     const id = `icon/${type}/${color}`, length = modelOf(type).length;
     SHIPS[id] ||= craft(type, color);
     ship(g, id, length, x, y, w / length, 90, time);
   }
-  Object.assign(ART, { PLANS, BOAT: PLANS.standard, planOf, boat, craft, icon, plane, planeTop, sailor, modelLength: (type) => modelOf(type).length });
+  Object.assign(ART, { PLANS, SCOPE_OUT, BOAT: PLANS.standard, planOf, boat, craft, icon, plane, planeTop, sailor, modelLength: (type) => modelOf(type).length });
 })(globalThis);
