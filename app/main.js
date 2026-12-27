@@ -383,7 +383,7 @@
     set('speedText', T('speed', { order: T('throttle' + b.throttle), v: I18N.number(Math.abs(b.speed), 1) }));
     set('depthText', ordersFor ? `${T('bombs')}: ${game.bombs}` : T('depth', { d: Math.round(b.depth) }) + (b.maxHull ? `, ${T('hull')} ${b.hull}/${b.maxHull}` : ''));
     let text = '';
-    if (station === 'control') text = fixing ? T('fixing', { name: T('sys_' + fixing) }) : T('underKeel', { d: Math.max(0, Math.round(SIM.depthAt(b.x, b.y) - b.depth)) });
+    if (station === 'control') text = fixing ? T('fixing', { name: T('sys_' + fixing) }) : (SIM.snorkeling(game) ? T('snorkel') + '. ' : '') + T('underKeel', { d: Math.max(0, Math.round(SIM.depthAt(b.x, b.y) - b.depth)) });
     if (station === 'sea' && !game.waypoint && !game.drill) text = T('tapHint');
     if (station === 'look' && SIM.canLook(game)) {
       text = T('bearing', { a: deg(VIEWS.scope.bearing) });
