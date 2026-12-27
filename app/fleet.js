@@ -239,6 +239,16 @@
     return layers.get(id);
   }
 
+  // Schnorchel hinten am Turm: reicht bis knapp über die Wasserlinie bei y = surface, oben bläst der Diesel ab
+  function snorkel(g, ox, oy, type, surface, time) {
+    const p = planOf(type), x = Math.round(ox) + p.cx + p.tower[0] + 4, foot = Math.round(oy) + p.cy - p.r + 9 - p.tower[2], top = Math.min(surface - 9, foot - 6);
+    for (let i = 0; i < 8; i++) { const k = (time * 0.35 + i / 8) % 1; g.globalAlpha = 0.5 * (1 - k); disc(g, x - 3 - k * 26, top + 1 - k * 12 + Math.sin(i + k * 5) * 1.5, 1.5 + k * 3.5, '#5a566a'); }
+    g.globalAlpha = 1;
+    rect(g, x, top, 5, foot - top + 4, C.hullDark); rect(g, x, top, 1, foot - top + 4, C.hullLight);
+    for (let y = top + 12; y < foot; y += 9) rect(g, x, y, 5, 1, C.boneDark);
+    rect(g, x - 2, top - 3, 9, 5, C.hull); rect(g, x - 2, top - 3, 9, 1, C.hullLight); rect(g, x + 5, top - 1, 2, 2, C.ink); rect(g, x - 4, top, 3, 2, C.redDark);
+  }
+
   // Schnittbild des eigenen Fahrzeugs. mast: wie weit das Periskop ausgefahren ist. alarm: 0 bis 1
   function boat(g, ox, oy, time, spinning, mast, battery, type, color, alarm = 0, damage = 0, aircraft = false) {
     ox = Math.round(ox); oy = Math.round(oy);
@@ -347,5 +357,5 @@
     SHIPS[id] ||= craft(type, color);
     ship(g, id, length, x, y, w / length, 90, time);
   }
-  Object.assign(ART, { PLANS, SCOPE_OUT, BOAT: PLANS.standard, planOf, boat, craft, icon, plane, planeTop, sailor, modelLength: (type) => modelOf(type).length });
+  Object.assign(ART, { PLANS, SCOPE_OUT, BOAT: PLANS.standard, planOf, boat, snorkel, craft, icon, plane, planeTop, sailor, modelLength: (type) => modelOf(type).length });
 })(globalThis);
