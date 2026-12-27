@@ -9,7 +9,8 @@
 // respawn: versenkte Schiffe tauchen wieder auf.
 (function (root) {
   const CENTRE = { x: 2600, y: 4100 };
-  const near = (s, p) => Math.hypot(s.boat.x - p.x, s.boat.y - p.y) < 90;
+  const near = (s, p, r = 90) => Math.hypot(s.boat.x - p.x, s.boat.y - p.y) < r;
+  const aims = (s, p) => turned(s.boat.targetHeading, Math.atan2(p.x - s.boat.x, s.boat.y - p.y) * 180 / Math.PI) <= 6;
   const BUOYS = [{ x: 2600, y: 3750, step: 0 }, { x: 2950, y: 3500, step: 1 }, { x: 3250, y: 3900, step: 2 }];
   const MARK = { x: 3200, y: 3900, step: 6 };
   const turned = (a, b) => Math.abs(((a - b + 540) % 360 + 360) % 360 - 180);
@@ -45,8 +46,8 @@
       { mark: '#throttle', done: (s) => s.boat.throttle === 3 && s.boat.speed > 1.5 },
       { mark: '#dial', done: (s) => turned(s.boat.targetHeading, 90) <= 20 && turned(s.boat.heading, 90) <= 25 },
       { mark: '#tabs button:nth-child(2)', done: (s) => s.drill.view === 'sea' },
-      { mark: '#view', done: (s) => near(s, MARK) || (s.waypoint && Math.hypot(s.waypoint.x - MARK.x, s.waypoint.y - MARK.y) < 200) },
-      { mark: '#time', done: (s) => !s.waypoint },
+      { mark: '#tools button[data-value=angle]', done: (s) => near(s, MARK, 160) || aims(s, MARK) },
+      { mark: '#time', done: (s) => near(s, MARK, 160) },
       { mark: '#depth button:nth-child(2)', done: (s) => s.boat.depth >= 11.5 && s.boat.depth <= 13 },
       { mark: '#view', spawn: ['tanker'] },
       { mark: '#tabs button:nth-child(1)', done: (s) => s.drill.view === 'control' },

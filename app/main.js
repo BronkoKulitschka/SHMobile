@@ -93,12 +93,12 @@
     const { map, scope } = VIEWS;
     const sets = {
       control: [],
-      sea: [['+', 'in', T('zoomIn')], ['−', 'out', T('zoomOut')], [T('boat'), 'boat']].concat(game.waypoint ? [[T('clearWaypoint'), 'clear']] : []),
+      sea: game.arcade ? [['+', 'in', T('zoomIn')], ['−', 'out', T('zoomOut')], [T('boat'), 'boat']].concat(game.waypoint ? [[T('clearWaypoint'), 'clear']] : [])
+        : [...['angle', 'span', 'pencil', 'eraser'].map((k) => [T('tool_' + k), k, T('tool_' + k + '_aria')]), [T('tool_out'), 'out', T('zoomOut')], [T('tool_in'), 'in', T('zoomIn')], [T('boat'), 'boat', T('tool_boat_aria')]],
       look: [SIM.isSurfaced(game) ? [T(scope.zoom > 1 ? 'nakedEye' : 'binoculars'), 'zoom'] : [scope.zoom > 1 ? '1×' : '4×', 'zoom', T('zoom')], [T('toTarget'), 'target'], [T('bow'), 'bow'], [T('setCourse'), 'course', T('setCourseHint')]].concat(!game.drill || SIM.drillOf(game).torpedoes ? [[T('fire'), 'fire']] : []),
     };
     if (game.arcade) sets[station].push([T('sonar'), 'sonar']);
     if (!game.arcade && !game.drill) {
-      sets.sea.push([T('decoy'), 'decoy']);
       sets.control = [...SIM.SYSTEMS.filter((k) => game.damage[k] > 0).map((k) => [T('sys_' + k), 'fix_' + k, T('repairHint', { name: T('sys_' + k) })]), [T('decoy'), 'decoy']];
     }
     toolsFor = toolState();
@@ -109,8 +109,9 @@
       if (v === 'plane') { planeAim = !planeAim; if (planeAim) say(T('planeAim')); return; }
       if (v === 'decoy') { if (SIM.dropDecoy(game)) { SOUND.news('evDecoy'); say(T('evDecoy')); } return; }
       if (v.startsWith('fix_')) { game.repair = v.slice(4); return; }
+      if (['angle', 'span', 'pencil', 'eraser'].includes(v)) { const hint = TABLE.take(game, v, W, deskHeight()); if (hint) say(T(hint)); return; }
       if (v === 'in') map.zoom = Math.min(2, map.zoom + 1);
-      if (v === 'out') map.zoom = Math.max(0, map.zoom - 1);
+      if (v === 'out') { map.zoom = Math.max(0, map.zoom - 1); if (!map.zoom && !game.arcade) map.follow = true; }
       if (v === 'boat') map.follow = true;
       if (v === 'clear') { game.waypoint = null; game.boat.targetHeading = game.boat.heading; }
       if (v === 'zoom') scope.zoom = scope.zoom > 1 ? 1 : 4;
@@ -135,23 +136,28 @@
 
   // --- Wischen und Tippen in der Ansicht ---
   let drag = null;
-  view.addEventListener('pointerdown', (e) => { if (drag) return; view.setPointerCapture(e.pointerId); drag = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: 0 }; });
+  // Kartentisch: Unten liegt die Werkzeugablage, die Karte bekommt den Rest
+  const TRAY = 62, atTable = () => station === 'sea' && !game.arcade, deskHeight = () => (atTable() ? Math.max(1, H - Math.round(TRAY / scale)) : H);
+  const spot = (e) => { const box = view.getBoundingClientRect(); return { x: (e.clientX - box.left) / scale, y: (e.clientY - box.top) / scale }; };
+  view.addEventListener('pointerdown', (e) => { if (drag) return; view.setPointerCapture(e.pointerId); drag = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: 0, tool: atTable() && TABLE.down(game, spot(e), W, deskHeight()) }; });
   view.addEventListener('pointermove', (e) => {
     if (!drag || e.pointerId !== drag.id) return;
     const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
     drag.moved += Math.hypot(dx, dy); drag.x = e.clientX; drag.y = e.clientY;
     if (station === 'look') VIEWS.scope.bearing = SIM.norm(VIEWS.scope.bearing - (dx / scale / VIEWS.focal(W)) * 57.3);
     if (station === 'sea' && drag.moved > 8) {
-      const k = VIEWS.mapScale(W, H) * scale;
+      if (drag.tool) return TABLE.move(game, spot(e), W, deskHeight());
+      const k = VIEWS.mapScale(W, deskHeight()) * scale;
       VIEWS.map.follow = false; VIEWS.map.x -= dx / k; VIEWS.map.y -= dy / k;
     }
   });
   view.addEventListener('pointerup', (e) => {
     if (!drag || e.pointerId !== drag.id) return;
-    const tap = drag.moved <= 8; drag = null;
+    const tap = drag.moved <= 8; drag = null; TABLE.up();
     if (!tap || station === 'control') return;
     const box = view.getBoundingClientRect();
     if (station === 'look') return courseTo(VIEWS.scope.bearing + Math.atan(((e.clientX - box.left) / scale - W / 2) / VIEWS.focal(W)) * 57.2958);
+    if (!game.arcade) return TABLE.tap(game, spot(e), W, deskHeight());
     const p = VIEWS.unproject((e.clientX - box.left) / scale, (e.clientY - box.top) / scale, W, H);
     if (planeAim) { planeAim = false; ARCADE.plane(p); return refresh(); }
     if (game.zone) Object.assign(p, ARENA.inZone(p, game.zone, 60));
@@ -162,7 +168,7 @@
     say(SIM.pathClear(game.boat, p) ? T('courseSet') : T('courseBlocked'));
     tools(); refresh();
   });
-  view.addEventListener('pointercancel', () => { drag = null; });
+  view.addEventListener('pointercancel', () => { drag = null; TABLE.up(); });
 
   function steer(a) { const had = game.waypoint; game.waypoint = null; game.boat.targetHeading = SIM.norm(a); if (had) tools(); refresh(); }
   function turnDial(e) {
@@ -353,6 +359,8 @@
     $('tabs').children[0].textContent = T(ordersFor ? 'ship' : 'control');
     $('tabs').children[2].textContent = T(SIM.isSurfaced(game) ? 'bridge' : 'periscope');
     $('game').classList.toggle('arcade', !!game.arcade);
+    $('game').classList.toggle('table', atTable());
+    if (atTable()) for (const el of $('tools').children) if (['angle', 'span', 'pencil', 'eraser'].includes(el.dataset.value)) el.setAttribute('aria-pressed', String(TABLE.hand.tool === el.dataset.value));
     $('game').classList.toggle('glass', station === 'look' && VIEWS.scope.zoom > 1 && SIM.isSurfaced(game));
     if (game.arcade) { const n = game.arcade.clock; set('leftTime', `${Math.floor(n / 60)}:${String(n % 60).padStart(2, '0')}`); set('rank', T('arcRank', { n: game.arcade.rank, of: game.arcade.of })); }
     const steps = game.drill && SIM.drillOf(game).steps.length;
@@ -405,11 +413,8 @@
     set('depthText', ordersFor ? `${T('bombs')}: ${game.bombs}` : T('depth', { d: Math.round(b.depth) }) + (b.maxHull ? `, ${T('hull')} ${b.hull}/${b.maxHull}` : ''));
     let text = '';
     if (station === 'control') text = fixing ? T('fixing', { name: T('sys_' + fixing) }) : (SIM.snorkeling(game) ? T('snorkel') + '. ' : '') + T('underKeel', { d: Math.max(0, Math.round(SIM.depthAt(b.x, b.y) - b.depth)) });
-    if (station === 'sea') {
-      const news = game.report, age = news ? game.time - news.t : Infinity;
-      if (age < 300) text = T('report', { a: deg(news.bearing), n: Math.floor(age / 60) });
-      else if (!game.waypoint && !game.drill) text = T('tapHint');
-    }
+    if (atTable()) text = TABLE.notes(game).join('\n') || T(game.drill ? 'noteNone' : 'tableHint');
+    else if (station === 'sea' && !game.waypoint) text = T('tapHint');
     if (station === 'look' && SIM.canLook(game)) {
       text = T('bearing', { a: deg(VIEWS.scope.bearing) });
       const aim = game.aim;
@@ -426,7 +431,7 @@
     WORLD.use(game.plan?.chart || game.chart);
     if (!$('menu').hidden) return VIEWS.menu(menuG, menuW, menuH, t);
     labelCount = 0;
-    VIEWS[station](g, W, H, game, t, label);
+    VIEWS[station](g, W, deskHeight(), game, t, label, 56 / scale);
     for (let i = labelCount; i < labelPool.length; i++) labelPool[i].hidden = true;
     VIEWS.dial(dialG, game);
   }
@@ -480,7 +485,7 @@
   };
   const MAPS = EDITOR.create({ sheet, showMenu, guarded, chooseBoat, pixelSize });
   const BOARD = MISSIONBOARD.create({ sheet, afterChart: MAPS.after, chooseBoat, guarded, showMenu, readCareer, writeCareer: (c) => write(PATH, c), readLevel: () => { try { return JSON.parse(localStorage.getItem(LEVEL)); } catch { return null; } }, writeLevel: (n) => write(LEVEL, n) });
-  $('sheet').hidden = true; resize(); resizeMenu(); open('control'); setLanguage(I18N.pick(savedLanguage(), navigator.language)); showMenu(); ARCADE.init(arcadeHooks); refresh();
+  TABLE.icons(); $('sheet').hidden = true; resize(); resizeMenu(); open('control'); setLanguage(I18N.pick(savedLanguage(), navigator.language)); showMenu(); ARCADE.init(arcadeHooks); refresh();
   requestAnimationFrame(frame);
   // Nur auf einer eigenen Adresse, nicht eingebettet, als lokale Datei oder in der Android-App (die bringt alles mit)
   if ('serviceWorker' in navigator && !embedded && !inApp && location.protocol.startsWith('http')) keepFresh();

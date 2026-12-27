@@ -164,6 +164,7 @@
       s.ships = s.ships.map((x) => ({ ...fresh.ships.find((f) => f.id === x.id), ...x }));
     }
     if (s.report && !Number.isFinite(s.report.bearing)) s.report = null; // früher ein Kreis auf der Karte
+    s.waypoint = null; // Wegpunkte gibt es nur noch in der Arcade-Runde
     return s;
   }
   const fullAmmo = (s) => craftOf(s.boat).ammo;
