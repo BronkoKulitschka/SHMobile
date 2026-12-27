@@ -93,6 +93,7 @@
       const lines = [scene(won ? (mission ? 'victory' : 'harbour') : 'lost', { type })];
       if (!won) lines.push(T(game.reason === 'escaped' ? 'lostEscaped' : 'lostHull'));
       const title = T(won ? 'wonTitle' : 'failedTitle'), sunk = `${T('sunk')}: ${game.sunk}`, time = T('resultMin', { n: min });
+      if (plan.chart) return sheet(title, [...lines, sunk, time], [[T('chBack'), () => ui.afterChart(plan)], [T('mainMenu'), showMenu]]);
       if (!mission) return sheet(title, [...lines, sunk, time], [[T(won ? 'wonAgain' : 'retry'), freeTrip], [T('mainMenu'), showMenu]]);
       const c = ui.readCareer(), r = CAREER.record(c, game);
       ui.writeCareer(c);

@@ -304,7 +304,21 @@
   // Die Karte entsteht in Kacheln genau in Bildschirmauflösung, deshalb bleiben Küsten in jeder Stufe fein.
   const TILE = 128, tiles = new Map(); let tileScale = 0;
   const INK = ART.rgb('#8c7f58'), GROUND = [C.paper, C.paper1, C.paper2, '#bcc3a0', C.land, C.land1, '#aaa460', C.coast, '#6a6636'].map(ART.rgb);
-  const near = WORLD.islands.map((i) => ({ ...i, far: i.r * 1.25 + 45 * 6 + 60 }));
+  const reach = (i) => i.r * 1.25 + 45 * 6 + 60;
+  let near = [], stamp = -1;
+  // Andere Karte oder geändertes Land: alles Gezeichnete verwerfen. changed: Nur rund um diese Inseln hat sich etwas geändert.
+  function landChanged(changed = null) {
+    if (stamp === WORLD.stamp) return;
+    stamp = WORLD.stamp; near = WORLD.islands.map((i) => ({ ...i, far: reach(i) }));
+    for (const id of Object.keys(shores)) delete shores[id];
+    if (!changed) return tiles.clear();
+    // Kartenzeichen ragen etwas über ihren Ort hinaus
+    const size = TILE / tileScale, edge = 14 / tileScale;
+    for (const id of tiles.keys()) {
+      const [x, y] = id.split('/').map((v) => v * size);
+      if (changed.some((i) => i.x + reach(i) + edge > x && i.x - reach(i) - edge < x + size && i.y + reach(i) + edge > y && i.y - reach(i) - edge < y + size)) tiles.delete(id);
+    }
+  }
   // Außerhalb der Küstengewässer ist die Karte überall gleich, dort lohnt die genaue Tiefe nicht
   const shoal = (x, y) => near.some((i) => Math.abs(x - i.x) < i.far && Math.abs(y - i.y) < i.far) ? SIM.depthAt(x, y) : 90;
   function tile(tx, ty, k) {
@@ -350,19 +364,19 @@
       const px = Math.round(x * k - X0), py = Math.round(y * k - Y0);
       rect(g, px, py - 4, 1, 1, '#4f5a2c'); rect(g, px - 1, py - 3, 3, 1, '#4f5a2c'); rect(g, px - 1, py - 2, 3, 1, '#5f6a34'); rect(g, px - 2, py - 1, 5, 1, '#4f5a2c'); rect(g, px, py, 1, 1, C.coast);
     }
-    for (const q of TOWN) { const px = Math.round(q.x * k - X0), py = Math.round(q.y * k - Y0); if (px < -9 || py < -14 || px > TILE + 9 || py > TILE + 9 || k < 0.06) continue; if (q.tower) { rect(g, px - 1, py - 8, 3, 8, C.bone); rect(g, px - 1, py - 6, 3, 2, C.red); rect(g, px - 2, py - 10, 5, 2, C.red); rect(g, px, py - 11, 1, 1, C.lamp); } else { rect(g, px - 2, py - 3, 5, 4, C.redDark); rect(g, px - 3, py - 4, 7, 1, C.coast); rect(g, px - 2, py - 5, 5, 1, C.coast); rect(g, px, py - 1, 1, 2, C.lamp); } }
-    for (const [wx, wy] of [[3500, 7100], [6600, 2700], [8600, 3900], [4100, 1300]]) { const px = Math.round(wx * k - X0), py = Math.round(wy * k - Y0); if (px < -12 || py < -12 || px > TILE + 12 || py > TILE + 12) continue; rect(g, px - 6, py, 13, 1, '#8c7f58'); for (const q of [-3, 0, 3]) rect(g, px + q, py - 2, 1, 5, '#8c7f58'); }
+    if (!WORLD.chart) for (const q of TOWN) { const px = Math.round(q.x * k - X0), py = Math.round(q.y * k - Y0); if (px < -9 || py < -14 || px > TILE + 9 || py > TILE + 9 || k < 0.06) continue; if (q.tower) { rect(g, px - 1, py - 8, 3, 8, C.bone); rect(g, px - 1, py - 6, 3, 2, C.red); rect(g, px - 2, py - 10, 5, 2, C.red); rect(g, px, py - 11, 1, 1, C.lamp); } else { rect(g, px - 2, py - 3, 5, 4, C.redDark); rect(g, px - 3, py - 4, 7, 1, C.coast); rect(g, px - 2, py - 5, 5, 1, C.coast); rect(g, px, py - 1, 1, 2, C.lamp); } }
+    if (!WORLD.chart) for (const [wx, wy] of [[3500, 7100], [6600, 2700], [8600, 3900], [4100, 1300]]) { const px = Math.round(wx * k - X0), py = Math.round(wy * k - Y0); if (px < -12 || py < -12 || px > TILE + 12 || py > TILE + 12) continue; rect(g, px - 6, py, 13, 1, '#8c7f58'); for (const q of [-3, 0, 3]) rect(g, px + q, py - 2, 1, 5, '#8c7f58'); }
     tiles.set(id, c);
     return c;
   }
-  function chart(g, W, H, k) {
+  function chart(g, W, H, k, budget = 10) {
     if (k !== tileScale) { tiles.clear(); tileScale = k; }
     const x0 = Math.round(map.x * k - W / 2), y0 = Math.round(map.y * k - H / 2), size = Math.round(WORLD.size * k);
     const started = performance.now();
     g.save(); g.beginPath(); g.rect(-x0, -y0, size, size); g.clip();
     for (let ty = Math.max(0, Math.floor(y0 / TILE)); ty * TILE < Math.min(size, y0 + H); ty++) for (let tx = Math.max(0, Math.floor(x0 / TILE)); tx * TILE < Math.min(size, x0 + W); tx++) {
       // Neue Kacheln nur, solange im Bild Zeit ist, der Rest folgt im nächsten
-      if (!tiles.has(tx + '/' + ty) && performance.now() - started > 10) { rect(g, tx * TILE - x0, ty * TILE - y0, TILE, TILE, C.paper); continue; }
+      if (!tiles.has(tx + '/' + ty) && performance.now() - started > budget) { rect(g, tx * TILE - x0, ty * TILE - y0, TILE, TILE, C.paper); continue; }
       g.drawImage(tile(tx, ty, k), tx * TILE - x0, ty * TILE - y0);
     }
     g.restore();
@@ -415,23 +429,29 @@
     }
     if (s.decoy) { const p = project(s.decoy, W, H); for (const i of [0, 1, 2]) ring(g, p.x, p.y, 3 + ((t * 5 + i * 5) % 15), C.sea2, 30); }
   }
-  function sea(g, W, H, s, t, label) {
-    if (map.follow) { map.x = s.boat.x; map.y = s.boat.y; }
+  // Karte ohne Schiffe: Land, Windrose, Inselnamen und Hafen. Auch für den Karteneditor.
+  function paper(g, W, H, label, budget) {
+    landChanged();
     centre(W, H);
     const k = mapScale(W, H), compass = project({ x: 7600, y: 8600 }, W, H), rr = Math.min(60, 900 * k);
     rect(g, 0, 0, W, H, C.paper2);
-    chart(g, W, H, k);
-    if (compass.x > -rr && compass.x < W + rr && compass.y > -rr && compass.y < H + rr) {
+    chart(g, W, H, k, budget);
+    if (SIM.depthAt(7600, 8600) > 60 && compass.x > -rr && compass.x < W + rr && compass.y > -rr && compass.y < H + rr) {
       const size = Math.ceil(rr) * 2 + 3;
       g.drawImage(cached('rose', size, size, (c) => rose(c, size >> 1, size >> 1, rr)), Math.round(compass.x) - (size >> 1), Math.round(compass.y) - (size >> 1));
     }
-    for (const i of WORLD.islands) if (i.name !== WORLD.harbour.name) { const p = project(i, W, H); label(p.x, p.y, i.name, 'paper isle'); }
+    for (const i of WORLD.islands) if (i.name && i.name !== WORLD.harbour.name) { const p = project(i, W, H); label(p.x, p.y, i.name, 'paper isle'); }
     const h = project(WORLD.harbour, W, H), hr = WORLD.harbour.r * k;
     ring(g, h.x, h.y, hr, C.red, 6, 2);
     // Anker als Hafenzeichen
     rect(g, h.x - 1, h.y - 6, 2, 13, C.red); rect(g, h.x - 3, h.y - 3, 6, 2, C.red); disc(g, h.x - 1, h.y - 7, 2, C.red); rect(g, h.x - 1, h.y - 7, 1, 1, C.paper);
     rect(g, h.x - 5, h.y + 5, 10, 2, C.red); rect(g, h.x - 7, h.y + 2, 2, 4, C.red); rect(g, h.x + 5, h.y + 2, 2, 4, C.red);
     label(h.x, h.y + Math.max(18, hr + 12), WORLD.harbour.name, 'paper');
+  }
+  function sea(g, W, H, s, t, label) {
+    if (map.follow) { map.x = s.boat.x; map.y = s.boat.y; }
+    paper(g, W, H, label);
+    const k = mapScale(W, H);
     const buoys = (s.drill && SIM.drillOf(s).buoys) || [];
     buoys.forEach((q, i) => {
       const p = project(q, W, H), next = q.step === s.drill.step;
@@ -585,6 +605,7 @@
   const scope = { bearing: 0, zoom: 1 };
   const focal = (W) => (W / 2 / Math.tan(21 * RAD)) * scope.zoom;
   function look(g, W, H, s, t, label) {
+    landChanged();
     const b = s.boat, surfaced = SIM.isSurfaced(s);
     if (!SIM.canLook(s)) {
       gradientDeep(g, W, H);
@@ -654,7 +675,7 @@
         }
         g.drawImage(shore.c, 0, 0, W, shore.top + 2, 0, horizon - shore.top, W, shore.top + 2);
         for (let j = 0; j < shore.low; j += 3) g.drawImage(shore.c, 0, shore.top + 2 + j, W, 3, Math.round(Math.sin(t * 1.6 + j * 0.7) * (1 + j * 0.06)), horizon + 2 + j, W, 3);
-        if (i.name === WORLD.harbour.name && th.d < 6000) for (const q of TOWN) {
+        if (!WORLD.chart && i.name === WORLD.harbour.name && th.d < 6000) for (const q of TOWN) {
           const d = Math.hypot(q.x - b.x, q.y - b.y), k = f / Math.max(60, d), qb = SIM.bearing(b, q);
           if (!inFront(qb)) continue;
           const x = Math.round(toX(qb)), y = Math.round(horizon - q.up * k), w = q.w * k, h = q.h * k;
@@ -825,5 +846,5 @@
     disc(g, x(o, 46), y(o, 46), 5, C.redDark); disc(g, x(o, 46), y(o, 46), 4, C.red); rect(g, x(o, 46) - 2, y(o, 46) - 2, 2, 2, '#e88a6c');
     marker(g, c, c, b.heading, C.ink, 27); marker(g, c, c, b.heading, C.sea2, 23); disc(g, c, c, 4, C.ink); disc(g, c, c, 3, C.lamp); rect(g, c - 1, c - 2, 2, 1, '#fff0bf');
   }
-  root.VIEWS = { sky, menu, control, travel, sea, look, dial, map, scope, unproject, mapScale, focal };
+  root.VIEWS = { sky, menu, control, travel, paper, landChanged, project, marker, ring, sea, look, dial, map, scope, unproject, mapScale, focal };
 })(globalThis);

@@ -198,7 +198,7 @@
   // Vor jeder Fahrt: Womit geht es raus?
   function chooseBoat(plan, back) {
     let type = savedBoat();
-    const career = plan.id !== 'free';
+    const career = !!MISSIONS.find(plan.id);
     sheet(T('craftTitle'), [PICKER.create(CRAFT.submarines, type, ART.C.red, (v) => { type = v; })], [[T('castOff'), () => { write(BOAT, type); start(plan, type, career ? CAREER.mods(readCareer()) : null); }], [T('back'), back]]);
   }
   // Eine laufende Fahrt wird nur nach Rückfrage ersetzt
@@ -206,7 +206,7 @@
   function savedBoat() { try { const v = JSON.parse(localStorage.getItem(BOAT)); return CRAFT.submarines.includes(v) ? v : 'standard'; } catch { return 'standard'; } }
   function start(plan, type, mods) {
     game = SIM.newGame(type, plan, mods); rate = 1; VIEWS.map.follow = true; VIEWS.map.zoom = 0;
-    open('sea'); say(T(plan.id === 'free' ? 'freeHint' : 'missionHint')); save(); resume();
+    open('sea'); say(T({ free: 'freeHint', chart: 'chartHint' }[plan.id] || 'missionHint')); save(); resume();
   }
   const guide = (back) => sheet(T('guide'), [
     T('guide1', { harbour: WORLD.harbour.name }),
@@ -250,9 +250,12 @@
     if (game.drill) return finishDrill();
     save();
     const min = Math.round((game.time - (game.began || 0)) / 60), won = game.status === 'won', log = readLog();
-    log.trips++; log.sunk += game.sunk;
-    if (won) { log.wins++; log.best = log.best ? Math.min(log.best, min) : min; }
-    write(LOG, log);
+    // Fahrten auf eigenen Karten zählen nicht, sonst wäre jede Bestzeit gebaut statt gefahren
+    if (!game.plan.chart) {
+      log.trips++; log.sunk += game.sunk;
+      if (won) { log.wins++; log.best = log.best ? Math.min(log.best, min) : min; }
+      write(LOG, log);
+    }
     BOARD.result(game, min);
   }
 
@@ -276,7 +279,7 @@
     // Wer noch nie gespielt hat, bekommt das Tutorial zuerst angeboten
     const isNew = !old && !readLog().trips && !drillsDone().includes('tutorial');
     items[isNew ? 'unshift' : 'push']([T('drill_tutorial'), () => startDrill('tutorial')]);
-    items.push([T('arcade'), ARCADE.open], [T('drills'), drillMenu], [T('guide'), () => guide(showMenu)], [T('log'), () => {
+    items.push([T('arcade'), ARCADE.open], [T('editor'), MAPS.workshop], [T('drills'), drillMenu], [T('guide'), () => guide(showMenu)], [T('log'), () => {
       const log = readLog();
       sheet(T('log'), log.trips
         ? [T('logTrips', { n: log.trips }), T('logWins', { n: log.wins }), T('logSunk', { n: log.sunk }), log.best ? T('logBest', { n: log.best }) : T('logNoWin')]
@@ -301,6 +304,7 @@
   $('pause').addEventListener('click', pause);
   // Zurück-Taste der Android-App. Gibt false zurück, wenn es nichts zu schließen gibt.
   function goBack() {
+    if (MAPS.open) { MAPS.done(); return true; }
     const host = !$('arcade').hidden ? $('arcade').querySelector('.actions') : !$('sheet').hidden ? $('sheetButtons') : null;
     if (host) (host.id === 'sheetButtons' ? host.children[backButton] : host.lastElementChild)?.click();
     else if (!$('menu').hidden) return false;
@@ -354,7 +358,7 @@
     const steps = game.drill && SIM.drillOf(game).steps.length;
     if (toolsFor !== toolState()) tools();
     const task = !steps && !game.arcade && !game.drill ? BOARD.task(game) : null;
-    set('goalName', task ? task.name : T(steps ? 'drill' : 'sunk'));
+    set('goalName', task ? task.name : T(steps ? 'drill' : game.arcade?.points ? 'points' : 'sunk'));
     set('goal', task ? task.value : steps ? `${Math.min(game.drill.step + 1, steps)}/${steps}` : game.arcade ? `${game.sunk}/${game.arcade.goal}` : game.drill ? String(game.sunk) : `${game.sunk}/${SIM.targetCount(game)}`);
     const fire = $('tools').querySelector('[data-value=fire]');
     if (fire) {
@@ -414,6 +418,8 @@
   }
   function draw() {
     const t = reduced.matches ? 0 : clock;
+    if (MAPS.open) return MAPS.frame();
+    WORLD.use(game.plan?.chart || game.chart);
     if (!$('menu').hidden) return VIEWS.menu(menuG, menuW, menuH, t);
     labelCount = 0;
     VIEWS[station](g, W, H, game, t, label);
@@ -445,7 +451,7 @@
   // Sucht beim Start sofort nach einer neuen Fassung. Ist sie fertig geladen, startet sie im Hauptmenü von selbst,
   // sonst beim nächsten Öffnen des Hauptmenüs. Eine laufende Fahrt oder Arcade-Runde wird nie unterbrochen.
   let updated = false;
-  function freshen() { if (updated && !running && !ARCADE.room && !$('menu').hidden && $('sheet').hidden && $('arcade').hidden) { updated = false; location.reload(); } }
+  function freshen() { if (updated && !running && !ARCADE.room && !MAPS.open && !$('menu').hidden && $('sheet').hidden && $('arcade').hidden) { updated = false; location.reload(); } }
   function keepFresh() {
     const sw = navigator.serviceWorker, had = !!sw.controller;
     sw.addEventListener('controllerchange', () => { if (had) { updated = true; freshen(); } });
@@ -468,7 +474,8 @@
     play(next) { game = next; rate = 1; messageUntil = 0; VIEWS.map.follow = true; VIEWS.map.zoom = 1; VIEWS.scope.zoom = 1; $('sheet').hidden = true; open('sea'); resume(); },
     stop() { running = false; $('sheet').hidden = true; if (game.arcade) game = SIM.newGame(); },
   };
-  const BOARD = MISSIONBOARD.create({ sheet, chooseBoat, guarded, showMenu, readCareer, writeCareer: (c) => write(PATH, c), readLevel: () => { try { return JSON.parse(localStorage.getItem(LEVEL)); } catch { return null; } }, writeLevel: (n) => write(LEVEL, n) });
+  const MAPS = EDITOR.create({ sheet, showMenu, guarded, chooseBoat, pixelSize });
+  const BOARD = MISSIONBOARD.create({ sheet, afterChart: MAPS.after, chooseBoat, guarded, showMenu, readCareer, writeCareer: (c) => write(PATH, c), readLevel: () => { try { return JSON.parse(localStorage.getItem(LEVEL)); } catch { return null; } }, writeLevel: (n) => write(LEVEL, n) });
   $('sheet').hidden = true; resize(); resizeMenu(); open('control'); setLanguage(I18N.pick(savedLanguage(), navigator.language)); showMenu(); ARCADE.init(arcadeHooks); refresh();
   requestAnimationFrame(frame);
   // Nur auf einer eigenen Adresse, nicht eingebettet, als lokale Datei oder in der Android-App (die bringt alles mit)

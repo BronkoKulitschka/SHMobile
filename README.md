@@ -20,6 +20,9 @@ Vorbild für den Spielablauf. Name, Welt, Grafik, Texte und Regeln sind neu.
 - **Tutorial:** Führt Schritt für Schritt durch alle Anzeigen und Befehle bis zum ersten Treffer.
 - **Übungsplatz:** Steuern, Tauchen, Periskop, Schießen und Ausweichen einzeln üben, ohne die laufende Fahrt zu gefährden.
 - **Arcade:** 2 bis 6 Spieler jagen sich, jeder an seinem eigenen Handy im selben WLAN. Der erste Treffer gewinnt die Runde (`goal` in `app/arena.js`). Das Sonar zeigt Boote in der Nähe ungefähr und verrät dafür die eigene Richtung.
+- **Karteneditor:** Inseln setzen, verschieben und verformen, Frachter und Begleitboote mit eigenen Wegen, Hafen, Arcade-Revier, Tageszeit und Nebel.
+  Start mit Zufallskarte, leerem Meer oder der Spielwelt als Vorlage. Eigene Karten spielt man solo oder wählt sie als Gastgeber in der Arcade-Lobby.
+  Dort zählen dann Punkte (`points` in `app/arena.js`), und Begleitboote jagen U-Boote. Fahrten auf eigenen Karten zählen nicht für Logbuch und Karriere.
 - **Fahrzeuge:** Vor jeder Fahrt wählst du Küstenboot, Standardboot oder U-Kreuzer. In der Arcade-Lobby kommen
   Schnellboot, Korvette und Fischkutter dazu. Sie tauchen nicht und haben Wasserbomben.
   Korvette und Kutter schicken außerdem ein Suchflugzeug los, das U-Boote ungefähr meldet.
@@ -48,6 +51,8 @@ Texte und Bilder für den Store liegen in `store/`, die Datenschutzerklärung in
 | `app/craft.js` | Alle steuerbaren Boote und Schiffe mit ihren Spielwerten |
 | `app/drills.js` | Übungen für den Übungsplatz |
 | `app/sim.js` | Spielregeln ohne Darstellung |
+| `app/charts.js` | Eigene Karten: Aufbau, Prüfung, Zufallskarten |
+| `app/editor.js` | Karteneditor und Liste der eigenen Karten |
 | `app/missions.js` | Einsätze der Karriere und zufällige freie Fahrten |
 | `app/career.js` | Sterne, Ansehen, Ränge und Ausbauten |
 | `app/board.js` | Tafeln für Karriere, Werft, Besprechung und Ergebnis |

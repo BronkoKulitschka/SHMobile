@@ -170,3 +170,25 @@ button { box-shadow: inset 0 -4px 0 #0003, inset 0 2px 0 #fff3, inset 2px 0 0 #f
 .levels { margin-top: 6px; } .levels button { background: var(--petrol); } .levels button[aria-pressed=true] { background: var(--bone); }
 #tools button[data-value=decoy], #tools button[data-value^=fix_] { min-width: 96px; }
 #tools button[data-value^=fix_] { background: var(--red-dark); } #tools button[aria-pressed=true][data-value^=fix_] { background: var(--sun); color: var(--ink); }
+/* Karteneditor */
+#editor { position: absolute; inset: 0; z-index: 2; display: grid; grid-template-rows: auto minmax(0, 1fr) auto auto; background: var(--red); padding-bottom: env(safe-area-inset-bottom); }
+#editor[hidden] { display: none; }
+.edHead { display: flex; gap: 4px; padding: 6px; }
+.edHead input { flex: 1; padding: 0 8px; border: 0; border-radius: 0; background: var(--ink); color: var(--bone); font: inherit; font-size: 22px; user-select: text; -webkit-user-select: text; }
+.edHead button { min-width: 76px; } .edHead button:last-child { background: var(--bone); color: var(--ink); }
+#editor button:disabled { background: var(--ink); color: #c3b795; }
+.edStage { position: relative; overflow: hidden; background: var(--ink); }
+.edStage canvas { position: absolute; inset: 0; }
+.labels { position: absolute; inset: 0; pointer-events: none; overflow: hidden; color: #2b2a22; }
+.labels span { position: absolute; transform: translate(-50%, -50%); font-size: 19px; white-space: nowrap; }
+.labels .mark { color: #8c2416; outline: 0; animation: none; }
+.zoom { position: absolute; top: 8px; right: 8px; display: grid; gap: 4px; } .zoom button { width: 44px; background: var(--petrol); }
+.hint { position: absolute; left: 8px; right: 8px; bottom: 8px; padding: 4px 8px; pointer-events: none; background: var(--bone); color: var(--ink); font-size: 19px; }
+#editor > .seg { padding: 4px 4px 0; } #editor > .seg button { flex: 1 1 auto; font-size: 20px; }
+.options { display: flex; gap: 4px; min-height: 56px; padding: 4px 4px 8px; overflow-x: auto; }
+.options button { flex: 1 0 auto; padding-inline: 10px; background: var(--petrol); } .options button.guard { background: var(--red-dark); }
+.options button[aria-pressed=true] { background: var(--bone); color: var(--ink); }
+.missionList .chartRow { justify-content: flex-start; min-height: 56px; }
+.chartRow small { display: block; font-size: 17px; line-height: 1; color: #c3b795; }
+.chartThumb { flex: none; box-shadow: 0 0 0 2px var(--ink); }
+.chartHead { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }

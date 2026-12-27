@@ -13,7 +13,7 @@
   function savedCraft() { try { const v = localStorage.getItem(CHOICE); return CRAFT.has(v) ? v : 'standard'; } catch { return 'standard'; } }
 
   let ui = null; // Haken in main.js: play(game), stop(), menu(), say(text), refreshTools()
-  let room = null; // { host, me, links: Map(Platz → Leitung), players: [Plätze], crafts: { Platz: Typ }, arena, scores }
+  let room = null; // { host, me, links: Map(Platz → Leitung), players: [Plätze], crafts: { Platz: Typ }, chart: eigene Karte oder null, arena, scores }
   let game = null; // Sicht des eigenen Boots während einer Runde
   let screen = null, camera = null, wake = null;
 
@@ -99,7 +99,7 @@
   function quit() { closeRoom(); hide(); ui.menu(); }
   function newRoom(isHost) {
     closeRoom();
-    const mine = room = { host: isHost, me: 0, links: new Map(), players: [0], crafts: { 0: savedCraft() }, arena: null, scores: null, pending: null, meeting: null, code: undefined, knocking: 0, sent: 0, last: performance.now() };
+    const mine = room = { host: isHost, me: 0, links: new Map(), players: [0], crafts: { 0: savedCraft() }, chart: null, arena: null, scores: null, pending: null, meeting: null, code: undefined, knocking: 0, sent: 0, last: performance.now() };
     mine.beat = setInterval(() => {
       const now = performance.now(), slept = now - mine.last > 5000; mine.last = now;
       for (const l of [...mine.links.values()]) {
@@ -167,6 +167,7 @@
     const enough = players.length > 1, actions = [];
     if (room.host) {
       if (enough) actions.push([T(scores ? 'arcAgain' : 'arcStart'), startRound]);
+      actions.push([T('arcMap', { name: mapName(room.chart) }), chooseMap]);
       if (players.length < ARENA.RULES.players) actions.push([T('arcAdd'), invite]);
     }
     actions.push([T('arcLeave'), quit]);
@@ -176,12 +177,26 @@
     if (room.host && players.length < ARENA.RULES.players) lines.push(room.code
       ? el('div', { className: 'code' }, el('span', { textContent: T('arcCode') }), el('b', { textContent: room.code }))
       : paragraph(T(room.code === null ? 'arcNoCode' : 'arcCodeSoon')));
+    if (room.chart || !room.host) lines.push(el('div', { className: 'chartHead' }, EDITOR.thumb(room.chart, 72), paragraph(T('arcMap', { name: mapName(room.chart) }) + (withShips(room.chart) ? '. ' + T('arcPoints', { goal: ARENA.RULES.points.goal, player: ARENA.RULES.points.player }) : ''))));
     lines.push(list, paragraph(T('craftPick')), PICKER.create(CRAFT.ids, crafts[me], ARENA.BOATS[me].color, choose), paragraph(T(room.host ? (enough ? 'arcReady' : 'arcAlone') : 'arcWait')));
     show('lobby', T(scores ? 'arcOver' : 'arcLobby'), lines, actions);
     panel.scrollTop = top; if (focus) panel.querySelector(`[data-value=${focus}]`)?.focus({ preventScroll: true });
   }
+  const mapName = (chart) => (chart ? EDITOR.nameOf(chart) : WORLD.title);
+  const withShips = (chart) => !!chart && chart.ships.length > 0;
+  // Der Gastgeber wählt die Karte, die anderen bekommen sie geschickt
+  function chooseMap() {
+    const mine = room, take = (chart) => () => { if (room !== mine) return; mine.chart = chart && CHARTS.read(JSON.parse(JSON.stringify(chart))); tellRoom(); lobby(); };
+    const rows = [EDITOR.row(null, WORLD.title, T('arcMapUsual'), take(null))];
+    const dice = el('button', { type: 'button', className: 'chartRow', textContent: T('chRandom') }); dice.addEventListener('click', () => take(CHARTS.random(T('chRandom')))()); rows.push(dice);
+    for (const c of EDITOR.list()) {
+      const bad = CHARTS.problems(c).multi[0], b = EDITOR.row(c, EDITOR.nameOf(c), bad ? T(bad) : EDITOR.facts(c), take(c));
+      b.disabled = !!bad; rows.push(b);
+    }
+    show('maps', T('arcMaps'), [paragraph(T('arcMapsText')), el('div', { className: 'missionList' }, ...rows)], [[T('back'), lobby]]);
+  }
   const broadcast = (data) => { for (const l of room.links.values()) l.send(data); };
-  const tellRoom = () => { for (const [slot, l] of room.links) l.send({ t: 'room', you: slot, players: room.players, crafts: room.crafts, scores: room.scores }); };
+  const tellRoom = () => { for (const [slot, l] of room.links) l.send({ t: 'room', you: slot, players: room.players, crafts: room.crafts, scores: room.scores, chart: room.chart }); };
 
   async function invite() {
     const mine = room, id = Math.floor(Math.random() * 65536), link = NET.createLink();
@@ -241,7 +256,7 @@
   }
   function startRound() {
     if (!room || room.players.length < 2) return;
-    room.arena = ARENA.newArena(room.players, { crafts: room.crafts }); room.scores = null; room.sent = 0;
+    room.arena = ARENA.newArena(room.players, { crafts: room.crafts, chart: room.chart }); room.scores = null; room.sent = 0;
     for (const [slot, l] of room.links) l.send({ t: 'start', crafts: room.crafts, view: ARENA.viewFor(room.arena, slot) });
     begin(ARENA.viewFor(room.arena, room.me));
   }
@@ -312,7 +327,7 @@
     if (room !== mine) return;
     if (m.t === 'room') {
       const first = !mine.joined; mine.joined = true;
-      mine.me = m.you; mine.players = m.players; mine.crafts = m.crafts; mine.scores = m.scores;
+      mine.me = m.you; mine.players = m.players; mine.crafts = m.crafts; mine.scores = m.scores; mine.chart = CHARTS.read(m.chart);
       if (first && savedCraft() !== m.crafts[m.you]) choose(savedCraft()); else lobby();
     }
     if (m.t === 'no') { closeRoom(); return fail(m.why in I18N.TEXTS.de ? m.why : 'arcNoWay', enterCode); }
@@ -327,7 +342,8 @@
   const wishes = () => ({ throttle: game.boat.throttle, depthOrder: game.boat.depthOrder, targetHeading: Math.round(game.boat.targetHeading * 10) / 10, waypoint: game.waypoint });
   function begin(view) {
     orders = 0; lookSent = null; lookAt = 0;
-    game = { status: 'playing', ...view };
+    game = { status: 'playing', chart: room.chart, ...view };
+    WORLD.use(room.chart);
     heardAt = performance.now(); known = JSON.stringify(wishes());
     hide(); ui.play(game);
     SOUND.news('arcGo'); ui.say(T('arcGo'));
