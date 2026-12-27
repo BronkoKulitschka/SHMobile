@@ -49,3 +49,13 @@ test('Entkommt das Ziel, ist der Einsatz gescheitert', () => {
   for (let i = 0; i < 16000 && s.status === 'playing'; i++) SIM.step(s, 0.25, null);
   assert.equal(s.status, 'lost'); assert.equal(s.reason, 'escaped');
 });
+
+test('Funkmeldung nennt nur die Peilung zum Ziel', () => {
+  const s = SIM.newGame('standard', find('mail')); let news = null;
+  for (let i = 0; i < 400 && !news; i++) news = SIM.step(s, 0.25, null).find((e) => e.type === 'report');
+  const lead = s.ships.find((x) => x.id === 'post');
+  assert.ok(Math.abs(SIM.angleDiff(news.bearing, SIM.bearing(s.boat, lead))) < 0.5);
+  assert.deepEqual(Object.keys(s.report).sort(), ['bearing', 't']);
+  // Spielstände von früher kennen nur den Kreis
+  assert.equal(SIM.upgrade({ ...s, report: { x: 1, y: 2, r: 800, t: s.time } }).report, null);
+});

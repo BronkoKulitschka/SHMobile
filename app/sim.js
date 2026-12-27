@@ -163,6 +163,7 @@
       s.convoy = [s.convoy]; s.began = 0;
       s.ships = s.ships.map((x) => ({ ...fresh.ships.find((f) => f.id === x.id), ...x }));
     }
+    if (s.report && !Number.isFinite(s.report.bearing)) s.report = null; // früher ein Kreis auf der Karte
     return s;
   }
   const fullAmmo = (s) => craftOf(s.boat).ammo;
@@ -514,12 +515,11 @@
     const done = s.plan.goals.filter((q) => met(s, q)).length;
     if (done > s.lastGoal) events.push({ type: 'goal', key: goalsMet(s) ? 'evHome' : 'evGoal' });
     s.lastGoal = done;
-    // Funkmeldung: Der Geleitzug ist irgendwo in einem Kreis
+    // Funkmeldung: nennt nur die Peilung zum Geleitzug, keine Entfernung
     const all = s.ships.filter((x) => x.sunkAt === undefined && !isEscort(x.id));
     if (s.plan.reports && s.time >= s.nextReport && all.length && !goalsMet(s)) {
-      const lead = all[0], a = random(s) * 360 * RAD, r = 800, off = Math.sqrt(random(s)) * r;
-      s.nextReport = s.time + s.plan.reports; s.report = { x: lead.x + Math.sin(a) * off, y: lead.y + Math.cos(a) * off, r, t: s.time };
-      events.push({ type: 'report', key: 'evReport' });
+      s.nextReport = s.time + s.plan.reports; s.report = { bearing: bearing(s.boat, all[0]), t: s.time };
+      events.push({ type: 'report', key: 'evReport', bearing: s.report.bearing });
     }
     if (!possible(s)) { s.status = 'lost'; s.reason = 'escaped'; events.push({ type: 'end' }); }
   }
