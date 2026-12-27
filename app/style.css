@@ -113,11 +113,11 @@ header { display: flex; gap: 10px; align-items: center; padding: 6px 8px; }
   #tabs { grid-area: 2 / 2; }
   #controls { grid-area: 3 / 2; align-content: start; }
   #sheet h1 { font-size: 32px; }
-  #menu { padding: 16px 24px; }
+  #menu { padding: 16px 24px; gap: 8px; }
   #menuTitle { font-size: 48px; text-align: left; }
   #menuPanel { max-width: none; }
   #menuButtons button:first-child, #menuButtons button:last-child:nth-child(even) { grid-column: auto; }
-  #menuButtons { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+  #menuButtons { grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); }
 }
 
 /* Metallplatten: Nieten, Kanten und Plattenstöße an allen Tafeln */

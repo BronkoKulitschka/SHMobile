@@ -182,7 +182,7 @@
     show('lobby', T(scores ? 'arcOver' : 'arcLobby'), lines, actions);
     panel.scrollTop = top; if (focus) panel.querySelector(`[data-value=${focus}]`)?.focus({ preventScroll: true });
   }
-  const mapName = (chart) => (chart ? EDITOR.nameOf(chart) : WORLD.title);
+  const mapName = (chart) => (!chart ? WORLD.title : room.host ? EDITOR.nameOf(chart) : T('arcOwnMap'));
   const withShips = (chart) => !!chart && chart.ships.length > 0;
   // Der Gastgeber wählt die Karte, die anderen bekommen sie geschickt
   function chooseMap() {
@@ -196,7 +196,8 @@
     show('maps', T('arcMaps'), [paragraph(T('arcMapsText')), el('div', { className: 'missionList' }, ...rows)], [[T('back'), lobby]]);
   }
   const broadcast = (data) => { for (const l of room.links.values()) l.send(data); };
-  const tellRoom = () => { for (const [slot, l] of room.links) l.send({ t: 'room', you: slot, players: room.players, crafts: room.crafts, scores: room.scores, chart: room.chart }); };
+  // Der frei getippte Name der Karte bleibt beim Gastgeber: Zwischen Handys reist kein Text, siehe datenschutz.html
+  const tellRoom = () => { const chart = room.chart && { ...room.chart, name: '' }; for (const [slot, l] of room.links) l.send({ t: 'room', you: slot, players: room.players, crafts: room.crafts, scores: room.scores, chart }); };
 
   async function invite() {
     const mine = room, id = Math.floor(Math.random() * 65536), link = NET.createLink();
