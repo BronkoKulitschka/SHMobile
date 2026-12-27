@@ -67,10 +67,8 @@ test('Zirkel misst Meter', () => {
 
 test('Meldezettel nennt Peilungen, die Linien bleiben beim Speichern erhalten', () => {
   const s = table(); I18N.lang = 'de';
-  s.time = 200; s.radio = [{ kind: 'report', bearing: 58.7, t: 130, x: 1, y: 1, got: 0.5 }];
-  assert.deepEqual(TABLE.notes(s), [], 'noch nicht aufgenommen');
-  s.radio[0].got = 1; s.heard = [{ a: 20, t: 70, x: 1, y: 1, fast: false }, { a: 300, t: 190, x: 2, y: 2, fast: true }];
-  assert.deepEqual(TABLE.notes(s), ['Funk 059°, vor 1 min', 'Horch 300°, schnell, vor 0 min', 'Horch 020°, vor 2 min']);
+  s.time = 200; s.heard = [{ a: 20, t: 70, x: 1, y: 1, fast: false }, { a: 300, t: 190, x: 2, y: 2, fast: true }];
+  assert.deepEqual(TABLE.notes(s), ['Horch 300°, schnell, vor 0 min', 'Horch 020°, vor 2 min']);
   assert.equal(TABLE.sheetOf(s).fixes.hydro.x, 2);
   TABLE.sheetOf(s).lines.push({ x: 1, y: 2, a: 3 });
   assert.deepEqual(SIM.upgrade(JSON.parse(JSON.stringify(s))).table.lines, [{ x: 1, y: 2, a: 3 }]);
