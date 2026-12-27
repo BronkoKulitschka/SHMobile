@@ -110,8 +110,9 @@
       waves: up ? (inside ? 0.45 : 1) : 0.12 * (1 - deep), wind: up ? (inside ? 0.1 : 0.7) : 0, deep: up ? 0 : 0.5 + 0.5 * deep, wash: clamp(v / 8, 0, 1) * (up ? 1 : 0.35),
       room: inside ? 1 : up ? 0 : 0.45, cut: up ? 9000 : 2600 - 1300 * deep, wet: up ? 0.12 : 0.45,
     };
-    // Aufgetaucht läuft der Motor auch im Stand, getaucht ist ein gestopptes Boot still
+    // Aufgetaucht und am Schnorchel läuft der Diesel auch im Stand, tiefer ist ein gestopptes Boot still
     if (!down && up) m.engine = { loop: type.engine, rate: clamp(type.pitch * (0.55 + v * type.gear), 0.3, 2.2), gain: type.loud * (0.35 + 0.65 * clamp(v / 6, 0, 1)) * (inside ? 1 : 0.75), cut: inside ? 1500 : 3200 };
+    else if (!down && SIM.snorkeling(game)) m.engine = { loop: type.engine, rate: clamp(type.pitch * (0.5 + v * type.gear * 1.6), 0.3, 2.2), gain: type.loud * (0.25 + 0.45 * clamp(v / 3.5, 0, 1)), cut: 1100 };
     else if (!down && v > 0.1) m.engine = { loop: 'electric', rate: clamp(type.pitch * (0.5 + v * 0.22), 0.3, 2.2), gain: type.loud * (0.25 + 0.6 * clamp(v / 3.5, 0, 1)), cut: 3000 };
 
     // Schrauben anderer Schiffe: nur, was das eigene Boot auch bemerkt. Ganz nah geht es durch die Bordwand.
