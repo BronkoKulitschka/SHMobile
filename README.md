@@ -1,7 +1,7 @@
 # Nebelsund (Arbeitstitel)
 
 Ein eigenes Pixelart-U-Boot-Spiel fürs Handy. Klassische U-Boot-Simulationen der 90er sind das
-Vorbild für den Spielablauf. Name, Welt, Grafik, Texte und Regeln sind neu.
+Vorbild für den Spielablauf. Name, Grafik, Schiffe, Texte und Regeln sind neu, die Küsten der meisten Karten echt.
 
 ## Spielen
 
@@ -9,10 +9,13 @@ Vorbild für den Spielablauf. Name, Welt, Grafik, Texte und Regeln sind neu.
 
 - **Karriere:** Acht Einsätze bauen aufeinander auf. Jeder bringt bis zu drei Sterne und Ansehen. Ansehen steigert den Rang
   und bezahlt Ausbauten in der Werft.
-- **Freie Fahrt:** Strecke, Schiffe, Tageszeit und Wetter sind jedes Mal anders, in drei Schwierigkeiten.
+  Jeder Einsatz spielt in einem Seegebiet mit echter Küste.
+- **Freie Fahrt:** Seegebiet wählen oder dem Zufall überlassen. Strecke, Schiffe, Tageszeit und Wetter sind jedes Mal anders, in drei Schwierigkeiten.
+- **Seegebiete:** Zwölf Karten mit echten Küstenlinien, vom Kattegat bis zu den Kykladen, auf 10 × 10 km verkleinert. Es gibt sie in der Karriere,
+  in der freien Fahrt, in der Arcade-Lobby und als Vorlage im Karteneditor. Dazu kommt die erfundene Inselwelt.
 - **Begleitboote:** Sie suchen dich nach jedem Treffer mit Wasserbomben, aufgetaucht mit dem Geschütz. Schleichfahrt, Tiefe und
   Köder helfen beim Entkommen. Beschädigte Anlagen repariert die Besatzung, die Reihenfolge bestimmst du in der Zentrale.
-- **Hafen:** Eikhaven beendet einen erfüllten Auftrag. Vorher gibt es dort neue Torpedos, Köder und eine Reparatur.
+- **Hafen:** Die Rückkehr in den Hafen beendet einen erfüllten Auftrag. Vorher gibt es dort neue Torpedos, Köder und eine Reparatur.
 - **Zentrale:** Boot und Besatzung im Schnittbild.
 - **Karte:** Tippen setzt einen Wegpunkt, Wischen verschiebt den Ausschnitt.
 - **Periskop oder Brücke:** Wischen dreht den Blick. Erfasst wird ein Schiff im Fadenkreuz bis 1.800 m.
@@ -21,7 +24,7 @@ Vorbild für den Spielablauf. Name, Welt, Grafik, Texte und Regeln sind neu.
 - **Übungsplatz:** Steuern, Tauchen, Periskop, Schießen und Ausweichen einzeln üben, ohne die laufende Fahrt zu gefährden.
 - **Arcade:** 2 bis 6 Spieler jagen sich, jeder an seinem eigenen Handy im selben WLAN. Der erste Treffer gewinnt die Runde (`goal` in `app/arena.js`). Das Sonar zeigt Boote in der Nähe ungefähr und verrät dafür die eigene Richtung.
 - **Karteneditor:** Inseln setzen, verschieben und verformen, Frachter und Begleitboote mit eigenen Wegen, Hafen, Arcade-Revier, Tageszeit und Nebel.
-  Start mit Zufallskarte, leerem Meer oder der Spielwelt als Vorlage. Eigene Karten spielt man solo oder wählt sie als Gastgeber in der Arcade-Lobby.
+  Start mit Zufallskarte, echter Küste, leerem Meer oder der erfundenen Inselwelt als Vorlage. Eigene Karten spielt man solo oder wählt sie als Gastgeber in der Arcade-Lobby.
   Dort zählen dann Punkte (`points` in `app/arena.js`), und Begleitboote jagen U-Boote. Fahrten auf eigenen Karten zählen nicht für Logbuch und Karriere.
 - **Fahrzeuge:** Vor jeder Fahrt wählst du Küstenboot, Standardboot oder U-Kreuzer. In der Arcade-Lobby kommen
   Schnellboot, Korvette und Fischkutter dazu. Sie tauchen nicht und haben Wasserbomben.
@@ -47,7 +50,10 @@ Texte und Bilder für den Store liegen in `store/`, die Datenschutzerklärung in
 | Datei | Inhalt |
 | --- | --- |
 | `app/i18n.js` | Alle Texte auf Deutsch und Englisch |
-| `app/world.js` | Alle Namen, Orte, Schiffe und die Route |
+| `app/world.js` | Alle Schiffe, die erfundene Inselwelt und ihre Route |
+| `app/regions.js` | Seegebiete mit echter Küste: Häfen, Ortsnamen, Rundkurse |
+| `app/coasts.js` | Küstenlinien dazu, erzeugt von `tools/make-coasts.js` |
+| `app/coast.js` | Rechnet Küstenlinien in Abstände zum Ufer um |
 | `app/craft.js` | Alle steuerbaren Boote und Schiffe mit ihren Spielwerten |
 | `app/drills.js` | Übungen für den Übungsplatz |
 | `app/sim.js` | Spielregeln ohne Darstellung |
@@ -74,6 +80,7 @@ Texte und Bilder für den Store liegen in `store/`, die Datenschutzerklärung in
 | `sw.js`, `manifest.webmanifest` | Installation und Offline-Betrieb |
 | `tools/autoplay.js` | Spielt Einsätze ohne Oberfläche durch, zum Testen und Abstimmen |
 | `tools/stamp.js` | Vergibt die Versionskennung |
+| `tools/make-coasts.js` | Erzeugt die Küstenlinien aus Natural Earth |
 | `tools/make-icons.js` | Erzeugt das App-Symbol, auch für Android und den Store |
 | `tools/store-shots.js` | Erzeugt Screenshots und Grafik für den Store |
 
@@ -100,6 +107,6 @@ Zum Lesen und Zeichnen der QR-Codes dienen [jsQR](https://github.com/cozmo/jsQR)
 Die Ansichten sind etwa 360 Bildpunkte breit. Jeder Bildpunkt ist eine ganze Zahl echter Bildschirmpixel groß,
 damit alle Kanten scharf bleiben (`pixelSize` in `app/main.js`).
 
-Alle Zahlen sind erfundene Spielwerte.
+Alle Zahlen sind erfundene Spielwerte. Die Küstenlinien stammen aus [Natural Earth](https://www.naturalearthdata.com) 1:10 Mio. und sind gemeinfrei.
 
 Tests: `npm test` (Node 18 oder neuer)

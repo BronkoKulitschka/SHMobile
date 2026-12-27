@@ -251,7 +251,7 @@
     save();
     const min = Math.round((game.time - (game.began || 0)) / 60), won = game.status === 'won', log = readLog();
     // Fahrten auf eigenen Karten zählen nicht, sonst wäre jede Bestzeit gebaut statt gefahren
-    if (!game.plan.chart) {
+    if (game.plan.id !== 'chart') {
       log.trips++; log.sunk += game.sunk;
       if (won) { log.wins++; log.best = log.best ? Math.min(log.best, min) : min; }
       write(LOG, log);
@@ -442,7 +442,7 @@
       for (const ev of SIM.step(game, dt, looking ? { bearing: VIEWS.scope.bearing } : null)) {
         if (ev.type === 'end') { finish(); break; }
         SOUND.news(ev.key, ev.ship);
-        say(T(ev.key, { ship: ev.ship && I18N.pickText(SIM.defs[ev.ship].name) }));
+        say(T(ev.key, { ship: ev.ship && I18N.pickText(SIM.defs[ev.ship].name), harbour: WORLD.harbour.name }));
         if (rate > 1) { rate = 1; left = 0; }
       }
       if (hadWaypoint && !game.waypoint) tools();

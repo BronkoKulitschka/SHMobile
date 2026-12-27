@@ -77,23 +77,35 @@
     }
     function briefing(m, back) {
       const again = () => briefing(m, back);
-      sheet(name(m.id), [scene('briefing'), T(`mis_${m.id}_text`), ...m.goals.map((q) => line(goalText(q))), line(T('bonusLine', { text: bonusText(m.bonus) })), line(T('starHull'))],
+      sheet(name(m.id), [scene('briefing'), T(`mis_${m.id}_text`), areaOf(m), ...m.goals.map((q) => line(goalText(q))), line(T('bonusLine', { text: bonusText(m.bonus) })), line(T('starHull'))],
         [[T('toBoat'), () => guarded(() => chooseBoat(m, again), again)], [T('back'), back]]);
     }
+    // Bild und Name des Seegebiets
+    const areaOf = (m) => el('div', 'chartHead', EDITOR.thumb(m.chart, 96), el('p', '', T('briefArea', { name: EDITOR.nameOf(m.chart), harbour: REGIONS[m.chart.coast].harbour.name })));
     function freeTrip() {
       const saved = ui.readLevel(); let level = [0, 1, 2].includes(saved) ? saved : 0;
       const row = el('div', 'seg levels'); row.setAttribute('role', 'group'); row.setAttribute('aria-label', T('freeLevel'));
       const mark = () => [...row.children].forEach((b, i) => b.setAttribute('aria-pressed', String(i === level)));
       for (let i = 0; i < MISSIONS.LEVELS; i++) { const b = el('button', '', T('level' + i)); b.type = 'button'; b.addEventListener('click', () => { level = i; ui.writeLevel(i); mark(); }); row.append(b); }
       mark();
-      sheet(T('freeTrip'), [scene('convoy'), T('freeText'), T('freeLevel') + ':', row], [[T('toBoat'), () => guarded(() => chooseBoat(MISSIONS.free(level), freeTrip), freeTrip)], [T('back'), showMenu]]);
+      sheet(T('freeTrip'), [scene('convoy'), T('freeText'), T('freeLevel') + ':', row], [[T('toBoat'), () => guarded(() => chooseBoat(MISSIONS.free(level, Math.random, place), freeTrip), freeTrip)],
+        [T('freeMap', { name: placeName(place) }), pickPlace], [T('back'), showMenu]]);
+    }
+    // Seegebiet der freien Fahrt: null = jedes Mal ein anderes
+    let place = null;
+    const placeName = (id) => (id === null ? T('freeAny') : id === MISSIONS.HOME ? WORLD.title : pickText(REGIONS[id].name));
+    function pickPlace() {
+      const take = (id) => () => { place = id; freeTrip(); }, any = el('button', 'chartRow', T('freeAny'));
+      any.type = 'button'; any.addEventListener('click', take(null));
+      const rows = MISSIONS.PLACES.map((id) => (id === MISSIONS.HOME ? EDITOR.row(null, WORLD.title, T('freeHome'), take(id)) : EDITOR.row(CHARTS.region(id), placeName(id), T('chCoastNote'), take(id))));
+      sheet(T('freeMaps'), [T('freeMapsText'), el('div', 'missionList', any, ...rows)], [[T('back'), freeTrip]]);
     }
     function result(game, min) {
       const won = game.status === 'won', plan = game.plan, mission = MISSIONS.find(plan.id), type = game.boat.type;
       const lines = [scene(won ? (mission ? 'victory' : 'harbour') : 'lost', { type })];
       if (!won) lines.push(T(game.reason === 'escaped' ? 'lostEscaped' : 'lostHull'));
       const title = T(won ? 'wonTitle' : 'failedTitle'), sunk = `${T('sunk')}: ${game.sunk}`, time = T('resultMin', { n: min });
-      if (plan.chart) return sheet(title, [...lines, sunk, time], [[T('chBack'), () => ui.afterChart(plan)], [T('mainMenu'), showMenu]]);
+      if (plan.id === 'chart') return sheet(title, [...lines, sunk, time], [[T('chBack'), () => ui.afterChart(plan)], [T('mainMenu'), showMenu]]);
       if (!mission) return sheet(title, [...lines, sunk, time], [[T(won ? 'wonAgain' : 'retry'), freeTrip], [T('mainMenu'), showMenu]]);
       const c = ui.readCareer(), r = CAREER.record(c, game);
       ui.writeCareer(c);
