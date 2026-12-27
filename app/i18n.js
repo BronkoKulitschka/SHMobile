@@ -316,6 +316,7 @@
     T(key, values = {}) { return TEXTS[I18N.lang][key].replace(/\{(\w+)\}/g, (_, k) => values[k]); },
     // Text aus world.js: entweder für alle Sprachen gleich oder { de, en }
     pickText(value) { return typeof value === 'string' ? value : value[I18N.lang]; },
+    date(iso) { return new Date(iso + 'T00:00:00Z').toLocaleDateString(I18N.lang === 'de' ? 'de-DE' : 'en-GB', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'UTC' }); },
     number(value, digits = 0) { return value.toLocaleString(I18N.lang === 'de' ? 'de-DE' : 'en-GB', { minimumFractionDigits: digits, maximumFractionDigits: digits }); },
   };
   root.I18N = I18N;

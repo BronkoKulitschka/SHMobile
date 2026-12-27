@@ -88,8 +88,9 @@ Texte und Bilder für den Store liegen in `store/`, die Datenschutzerklärung in
 | `tools/make-icons.js` | Erzeugt das App-Symbol, auch für Android und den Store |
 | `tools/store-shots.js` | Erzeugt Screenshots und Grafik für den Store |
 
-Nach jeder Änderung `npm run stamp` aufrufen. Das vergibt die Versionskennung, damit installierte Apps
-die neue Fassung als Ganzes laden. Neue Dateien gehören zusätzlich in die Liste in `sw.js`.
+Nach jeder Änderung `git fetch origin main` und `npm run stamp` aufrufen. Das vergibt die Versionskennung, damit installierte Apps
+die neue Fassung als Ganzes laden. Dabei steigt auch die Versionsnummer, die unten im Hauptmenü steht: Sie ist
+immer eins höher als auf `main`. Bei Konflikten nach dem Zusammenführen einfach neu stempeln. Neue Dateien gehören zusätzlich in die Liste in `sw.js`.
 `js/main.js` repariert nur noch sehr alte Installationen. Die Schriften VT323 und
 Pixelify Sans stehen unter der SIL Open Font License (`fonts/`).
 
