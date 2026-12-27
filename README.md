@@ -17,7 +17,9 @@ Vorbild für den Spielablauf. Name, Grafik, Schiffe, Texte und Regeln sind neu, 
   Köder helfen beim Entkommen. Beschädigte Anlagen repariert die Besatzung, die Reihenfolge bestimmst du in der Zentrale.
 - **Hafen:** Die Rückkehr in den Hafen beendet einen erfüllten Auftrag. Vorher gibt es dort neue Torpedos, Köder und eine Reparatur.
 - **Zentrale:** Boot und Besatzung im Schnittbild.
-- **Karte:** Tippen setzt einen Wegpunkt, Wischen verschiebt den Ausschnitt.
+- **Kartentisch:** Das Spiel nennt nur Peilungen (Funk, Horchgerät, Sicht), Schiffe stehen nicht auf der Karte. Mit Winkelmesser und Lineal misst du
+  den Kurs, liest ihn unter der Lupe ab und stellst ihn am Kompass ein. Der Bleistift zieht Peillinien, der Zirkel misst Entfernungen.
+  In der Arcade-Runde trägt die Besatzung alles selbst ein: Dort setzt Tippen weiter einen Wegpunkt.
 - **Periskop oder Brücke:** Wischen dreht den Blick. Erfasst wird ein Schiff im Fadenkreuz bis 1.800 m.
   Danach zeigt eine gelbe Marke den Vorhalt: Fadenkreuz darauf und „Feuer“.
 - **Tutorial:** Führt Schritt für Schritt durch alle Anzeigen und Befehle bis zum ersten Treffer.
@@ -67,6 +69,7 @@ Texte und Bilder für den Store liegen in `store/`, die Datenschutzerklärung in
 | `app/fleet.js` | Schnittbilder und Modelle aller spielbaren Boote und Schiffe |
 | `app/scenes.js` | Szenenbilder, Porträts, Abzeichen und Symbole |
 | `app/water.js` | Bewegte Wasseroberfläche |
+| `app/table.js` | Kartentisch: Tisch, Werkzeuge, Bleistiftlinien, Meldezettel |
 | `app/views.js` | Zentrale, Karte, Periskop |
 | `app/sound.js` | Alle Geräusche, im Code erzeugt |
 | `app/net.js` | Direkte Verbindung zwischen Handys, Inhalt der QR-Codes |

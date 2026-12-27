@@ -76,7 +76,7 @@ test('Ein normaler Einsatz enthält keine Übung', () => {
 
 test('Tutorial lässt sich wie beschrieben durchspielen', () => {
   const s = SIM.newDrill('tutorial'), b = s.boat, mark = DRILLS.tutorial.buoys[0];
-  const act = [,,, () => { b.throttle = 3; }, () => { b.targetHeading = 90; }, () => { s.drill.view = 'sea'; }, () => { s.waypoint = { x: mark.x, y: mark.y }; }, null,
+  const act = [,,, () => { b.throttle = 3; }, () => { b.targetHeading = 90; }, () => { s.drill.view = 'sea'; }, () => { b.targetHeading = SIM.bearing(b, mark); }, null,
     () => { b.depthOrder = 1; }, null, () => { s.drill.view = 'control'; }, null, () => { s.drill.view = 'look'; b.scopeUp = true; }, () => { s.drill.zoom = 4; }, null, null, null,
     () => { b.depthOrder = 2; b.scopeUp = false; }, () => { b.throttle = 3; }, () => { b.depthOrder = 0; }];
   let step = -1;
