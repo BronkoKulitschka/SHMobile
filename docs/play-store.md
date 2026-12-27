@@ -33,7 +33,7 @@ Stand der Regeln: 27. Dezember 2026. Google ändert sie oft, im Zweifel gilt die
 | Werbung | Nein |
 | Zugriff auf die App | Alles ohne Anmeldung zugänglich |
 | Zielgruppe | 13 und älter. Jüngere Altersgruppen lösen Googles strengere Familienregeln aus. |
-| Altersfreigabe | Spiel. Gewalt: ja, gegen Schiffe, unblutig, Pixelgrafik, keine Menschen als Ziel. Sexualität, Drogen, Glücksspiel, Schimpfwörter: nein. Austausch zwischen Nutzern: nein, es gibt weder Chat noch Namen. Käufe: nein. |
+| Altersfreigabe | Spiel. Gewalt: ja, gegen Schiffe, unblutig, Pixelgrafik, keine Menschen als Ziel. Sexualität, Drogen, Glücksspiel, Schimpfwörter: nein. Austausch zwischen Nutzern: Es gibt weder Chat noch Namen. Im Arcade-Modus bekommen Mitspieler im selben Raum aber die selbst gebaute Karte des Gastgebers (nur Inseln und Schiffe, ohne Titel). Fragt Google nach geteilten Inhalten, gib das an. Käufe: nein. |
 | Datensicherheit | Vorschlag: keine Daten erhoben oder geteilt. Prüfe dabei den Raumcode: Die Netzadressen laufen kurz über PeerJS, nur um die gewünschte Verbindung herzustellen. |
 | Behörden-, Finanz-, Gesundheits-App | Nein |
 
@@ -42,6 +42,7 @@ Stand der Regeln: 27. Dezember 2026. Google ändert sie oft, im Zweifel gilt die
 - Start im Flugmodus, Tutorial, Ton
 - Zurück-Geste in Fahrt (öffnet das Menü) und im Hauptmenü (verlässt die App)
 - Anruf oder anderes Programm: Die Fahrt wartet im Pausenmenü. Danach App ganz schließen: „Weiterfahren“ ist da.
+- Karteneditor: Karte bauen, spielen, „Zurück“
 - Arcade mit zwei Handys, einmal per Raumcode und einmal per QR-Code
 
 ## Neue Fassung bauen

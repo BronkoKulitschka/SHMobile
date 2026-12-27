@@ -12,8 +12,8 @@ android {
         applicationId 'io.github.bronkokulitschka.nebelsund' // nach dem ersten Hochladen für immer fest
         minSdk 26
         targetSdk 36
-        versionCode 1      // für jeden Upload um 1 erhöhen
-        versionName '1.0.0'
+        versionCode 2      // für jeden Upload um 1 erhöhen
+        versionName '1.0.1'
         testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
     }
     buildFeatures { buildConfig true }
