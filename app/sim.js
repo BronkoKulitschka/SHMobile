@@ -132,7 +132,7 @@
         speed: 0, throttle: 1, depth: 0, depthOrder: 0, battery: 1, scopeUp: false, type, hull, maxHull: hull, mods },
       waypoint: null, convoy: plan.groups.map((q) => q.start || 0), alarm: plan.groups.map(() => 0), ships: [], contacts: {}, recorded: {}, suspicion: 0,
       lastKnown: null, aground: false, torpedoes: [], ammo: 0, reload: 0, fired: 0, sunk: 0, lost: [], alerts: 0, visited: 0, lastGoal: 0,
-      charges: [], blasts: [], shells: [], damage: noDamage(), repair: null, decoys: decoysOf(mods), decoy: null, decoyWait: 0, radio: [], heard: [], nextReport: began + 20,
+      charges: [], blasts: [], shells: [], damage: noDamage(), repair: null, decoys: decoysOf(mods), decoy: null, decoyWait: 0, radio: [], heard: [],
     };
     s.ammo = fullAmmo(s);
     plan.groups.forEach((q, group) => {
@@ -165,9 +165,9 @@
       s.convoy = [s.convoy]; s.began = 0;
       s.ships = s.ships.map((x) => ({ ...fresh.ships.find((f) => f.id === x.id), ...x }));
     }
-    // Funksprüche lagen früher einzeln in report. Fehlt der Befehl, kommt er nach
-    delete s.report;
-    if (!Array.isArray(s.radio)) s.radio = [];
+    // Früher kamen auch Peilungen über Funk. Fehlt der Befehl, kommt er nach
+    delete s.report; delete s.nextReport; delete s.table?.fixes?.radio;
+    s.radio = Array.isArray(s.radio) ? s.radio.filter((q) => q.kind !== 'report') : [];
     if (!Array.isArray(s.heard)) s.heard = [];
     s.waypoint = null; // Wegpunkte gibt es nur noch in der Arcade-Runde
     return s;
@@ -549,23 +549,26 @@
     if (!possible(s)) { s.status = 'lost'; s.reason = 'escaped'; events.push({ type: 'end' }); }
   }
   // --- Funk ---
-  // kind: orders = Auftrag zu Beginn, report = Peilung zum Geleitzug ohne Entfernung, home = Rückruf. got: 0 bis 1, so viel davon ist aufgenommen (radio.js).
+  // Über Funk kommen nur Befehle. Wo die Schiffe genau sind, verrät allein das Horchgerät.
+  // kind: orders = Auftrag zu Beginn, home = Rückruf. got: 0 bis 1, so viel davon ist aufgenommen (radio.js).
   // Die Antenne reicht bis Periskoptiefe. Tiefer kommt nichts an, der Spruch wird dann nach dem Auftauchen gesendet.
   function stepRadio(s, events) {
     if (!canLook(s)) return;
-    const send = (kind, more) => {
-      s.radio.push({ kind, t: s.time, x: s.boat.x, y: s.boat.y, got: 0, ...more });
-      const old = s.radio.filter((q) => q.kind === 'report');
-      if (old.length > 3) s.radio.splice(s.radio.indexOf(old[0]), 1);
-      events.push({ type: 'radio', key: 'evRadio', kind });
-    };
+    const send = (kind) => { s.radio.push({ kind, t: s.time, got: 0 }); events.push({ type: 'radio', key: 'evRadio', kind }); };
     const has = (kind) => s.radio.some((q) => q.kind === kind);
     if (!has('orders')) { if (s.time - s.began >= 3) send('orders'); return; }
-    if (goalsMet(s)) { s.doneAt ??= s.time; if (!has('home') && s.time - s.doneAt >= 8) send('home'); return; }
-    const all = s.ships.filter((x) => x.sunkAt === undefined && !isEscort(x.id));
-    if (!s.plan.reports || s.time < s.nextReport || !all.length) return;
-    s.nextReport = s.time + s.plan.reports;
-    send('report', { bearing: bearing(s.boat, all[0]) });
+    if (!goalsMet(s)) return;
+    s.doneAt ??= s.time;
+    if (!has('home') && s.time - s.doneAt >= 8) send('home');
+  }
+  // Die Seekarte ist in 5 × 5 Sektoren zu 2 km geteilt: A bis E von West nach Ost, 1 bis 5 von Nord nach Süd
+  const SECTOR = 2000;
+  const sectorOf = (p) => { const n = (v) => clamp(Math.floor(v / SECTOR), 0, WORLD.size / SECTOR - 1); return 'ABCDE'[n(p.x)] + (n(p.y) + 1); };
+  // Was der Befehl verrät: die Sektoren der Treffpunkte (visit) und die, in denen die gesuchten Schiffe beim Ablegen stehen (ships)
+  function sectors(plan) {
+    const hunt = plan.goals.filter((q) => q.type !== 'visit'), once = (list) => [...new Set(list.map(sectorOf))];
+    const ships = plan.groups.flatMap((group) => (group.ships || []).filter((x) => hunt.some((q) => !q.ids || q.ids.includes(x.id))).map((x) => pathPoint(pathOf(group), (group.start || 0) + (x.offset || 0))));
+    return { visit: once(plan.goals.filter((q) => q.type === 'visit')), ships: once(ships) };
   }
   function stepHarbour(s, events) {
     const h = WORLD.harbour, b = s.boat;
@@ -597,7 +600,7 @@
   }
 
   const SIM = { THROTTLE, DEPTHS, RANGE, TORPEDO, GUN, SINK_SECONDS, SYSTEMS, ATTACK, DECOY, DAY, defs, isEscort, night, sight, routeLength, makePath, pathPoint, pathOf, classicPlan, clamp, norm, angleDiff, dist, bearing, coastRadius, depthAt, pathClear, lineClear, usable,
-    routePoint, escortStation, goalState, met, goalsMet, bonusMet, repairing, dropDecoy, hullOf, newGame, newDrill, drillOf, nextStep, targetCount, upgrade, canShoot, fire, launch, moveTorpedo, torpedoHits, leadBearing, aimBearing, step, stepBoat, isSurfaced, canLook, snorkeling, noticeRange, listening, hydrophone, onTarget, noteBearing };
+    routePoint, escortStation, goalState, met, goalsMet, bonusMet, repairing, dropDecoy, hullOf, newGame, newDrill, drillOf, nextStep, targetCount, upgrade, canShoot, fire, launch, moveTorpedo, torpedoHits, leadBearing, aimBearing, step, stepBoat, isSurfaced, canLook, snorkeling, noticeRange, listening, hydrophone, onTarget, noteBearing, SECTOR, sectorOf, sectors };
   root.SIM = SIM;
   if (typeof module !== 'undefined') module.exports = SIM;
 })(globalThis);

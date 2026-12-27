@@ -17,9 +17,9 @@
   function clockText(time) { const m = Math.floor((18 * 60 + time / 2.5) % 1440); return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`; }
   function wording(s, q) {
     const { T } = I18N;
-    if (q.kind === 'report') return T('radioReport', { a: degrees(q.bearing) });
     if (q.kind === 'home') return T('radioHome', { harbour: WORLD.harbour.name });
-    return [T('radioOrders'), ...s.plan.goals.map((g) => MISSIONBOARD.goalText(g) + '.'), ...(s.plan.bonus ? [T('bonusLine', { text: MISSIONBOARD.bonusText(s.plan.bonus) }) + '.'] : [])].join('\n');
+    const { visit, ships } = SIM.sectors(s.plan);
+    return [T('radioOrders'), ...s.plan.goals.map((g) => MISSIONBOARD.goalText(g) + '.'), ...(visit.length ? [T('radioMeet', { where: visit.join(', ') })] : []), ...(ships.length ? [T('radioSector', { where: ships.join(', ') })] : []), ...(s.plan.bonus ? [T('bonusLine', { text: MISSIONBOARD.bonusText(s.plan.bonus) }) + '.'] : [])].join('\n');
   }
   // Nimmt den ältesten offenen Spruch auf, solange der Spieler im Funkraum ist. true = es läuft gerade einer ein
   function receive(s, seconds) {

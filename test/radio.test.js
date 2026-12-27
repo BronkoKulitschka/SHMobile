@@ -49,12 +49,20 @@ test('Handrad: Ziehen dreht ohne Sprung, Tippen auf die Skala stellt sie ein', (
 test('Funksprüche laufen erst im Funkraum ein und lassen sich blättern', () => {
   I18N.lang = 'de';
   const s = SIM.newGame('standard', MISSIONS.find('mail'));
-  for (let i = 0; i < 120; i++) SIM.step(s, 0.25, null);
-  assert.ok(RADIO.unread(s)); assert.equal(s.radio.length, 2);
+  for (let i = 0; i < 20; i++) SIM.step(s, 0.25, null);
+  s.radio.push({ kind: 'home', t: s.time, got: 0 });
+  assert.ok(RADIO.unread(s));
   assert.ok(RADIO.receive(s, 0.5)); assert.match(RADIO.form(s), /^Funkspruch 1\/2.*\nBefehl der L.*_$/s);
   for (let i = 0; i < 40; i++) RADIO.receive(s, 0.5);
-  assert.ok(!RADIO.unread(s)); assert.match(RADIO.form(s), /^Funkspruch 2\/2.*Peilung \d{3}°/s);
+  assert.ok(!RADIO.unread(s)); assert.match(RADIO.form(s), /^Funkspruch 2\/2.*Kehrt nach/s);
   RADIO.leaf(s); assert.match(RADIO.form(s), /1\/2/); RADIO.leaf(s); assert.match(RADIO.form(s), /2\/2/);
+});
+
+test('Jeder Befehl nennt einen Sektor, aber keine Peilung', () => {
+  for (const m of MISSIONS.MISSIONS) {
+    const s = SIM.newGame('standard', m), text = RADIO.wording(s, { kind: 'orders' });
+    assert.match(text, /Sektor [A-E][1-5]/, m.id); assert.doesNotMatch(text, /°|Peilung/, m.id);
+  }
 });
 
 test('Kopfhörer: Laut ist nur, worauf das Horchgerät zeigt, und die Seite verrät die Drehrichtung', () => {

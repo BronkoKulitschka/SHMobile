@@ -9,19 +9,16 @@
   let owner = null, grab = null;
 
   // Was mit Bleistift auf der Karte steht, gehört zur Fahrt und wird mit ihr gespeichert.
-  // lines: { x, y, a }, crosses: { x, y }, fixes: eigener Ort bei der letzten Funkmeldung (radio), Peilung am Horchgerät (hydro) und Sichtung (sight)
+  // lines: { x, y, a }, crosses: { x, y }, fixes: eigener Ort bei der letzten Peilung am Horchgerät (hydro) und Sichtung (sight)
   function sheetOf(s) {
     const q = s.table;
     if (!q || !Array.isArray(q.lines) || !Array.isArray(q.crosses) || !q.fixes) s.table = { lines: [], crosses: [], fixes: {}, sights: {} };
     return s.table;
   }
-  // Der letzte Funkspruch mit einer Peilung, sobald er im Funkraum aufgenommen ist
-  const lastReport = (s) => (s.radio || []).findLast((q) => q.kind === 'report' && q.got >= 1);
   function follow(s) {
     if (owner !== s) { owner = s; grab = null; Object.assign(hand, { tool: null, angle: null, span: null }); }
     const q = sheetOf(s), here = { x: s.boat.x, y: s.boat.y };
-    const radio = lastReport(s), heard = s.heard?.at(-1);
-    if (radio) q.fixes.radio = { x: radio.x, y: radio.y, t: radio.t };
+    const heard = s.heard?.at(-1);
     if (heard) q.fixes.hydro = { x: heard.x, y: heard.y, t: heard.t };
     for (const ship of s.ships) {
       if (!s.contacts[ship.id]?.seen || ship.sunkAt !== undefined) continue;
@@ -32,11 +29,9 @@
     return q;
   }
 
-  // Meldezettel: aufgenommene Funksprüche, selbst notierte Horchpeilungen und Sichtungen. Eintragen muss sie der Spieler
+  // Meldezettel: selbst notierte Horchpeilungen und Sichtungen. Eintragen muss sie der Spieler
   function notes(s) {
     const q = follow(s), T = I18N.T, deg = (a) => String(Math.round(SIM.norm(a)) % 360).padStart(3, '0') + '°', min = (t) => Math.floor((s.time - t) / 60), out = [];
-    const radio = lastReport(s);
-    if (radio && s.time - radio.t < 900) out.push(T('noteRadio', { a: deg(radio.bearing), n: min(radio.t) }));
     for (const n of (s.heard || []).filter((q) => s.time - q.t < 900).slice(-3).reverse()) out.push(T(n.fast ? 'noteFast' : 'noteHeard', { a: deg(n.a), n: min(n.t) }));
     const near = s.ships.filter((x) => x.sunkAt === undefined).sort((a, b) => SIM.isEscort(b.id) - SIM.isEscort(a.id) || SIM.dist(a, s.boat) - SIM.dist(b, s.boat));
     for (const ship of near) {
@@ -177,8 +172,12 @@
     props(g, x, y, size, t);
     g.globalAlpha = 0.35; rect(g, x - m + 5, y - m + 6, size + m * 2, size + m * 2, '#1a0c0c'); g.globalAlpha = 0.25; rect(g, x - m + 2, y - m + 3, size + m * 2 + 5, size + m * 2 + 5, '#1a0c0c'); g.globalAlpha = 1;
     rect(g, x - m, y - m, size + m * 2, size + m * 2, '#efe1bd'); rect(g, x - m, y - m, size + m * 2, 1, '#fff6dc'); rect(g, x - m, y + size + m - 1, size + m * 2, 1, c.paper2); rect(g, x + size + m - 1, y - m, 1, size + m * 2, c.paper2);
-    // Gradnetz am Rand: ein Kilometer je Feld
-    for (let i = 1; i < 10; i++) { const at = i * size / 10; text(g, String(i), x + at, y - 11, '#8c7f58'); text(g, String(i), x + at, y + size + 6, '#8c7f58'); text(g, String(i), x - 9, y + at - 2, '#8c7f58'); text(g, String(i), x + size + 9, y + at - 2, '#8c7f58'); }
+    // Sektoren am Rand: Buchstaben von West nach Ost, Zahlen von Nord nach Süd
+    for (let i = 0; i < 5; i++) {
+      const at = (i + 0.5) * size / 5, name = SIM.sectorOf({ x: (i + 0.5) * SIM.SECTOR, y: (i + 0.5) * SIM.SECTOR });
+      for (const v of [y - 12, y + size + 6]) text(g, name[0], x + at, v, '#6b5f3c');
+      for (const u of [x - 9, x + size + 9]) text(g, name[1], u, y + at - 2, '#6b5f3c');
+    }
   }
   // Gegenstände rund um den Kartenbogen
   function props(g, x, y, size, t) {
@@ -250,7 +249,7 @@
     for (const [kind, o] of Object.entries(q.fixes)) {
       const p = at(o), b = at(s.boat);
       if (s.time - o.t > 900 || Math.hypot(p.x - b.x, p.y - b.y) < 14) continue; // Am Boot selbst stört das Zeichen nur
-      VIEWS.ring(g, p.x, p.y, 5, GRAPHITE, 14); ART.rect(g, p.x, p.y, 1, 1, GRAPHITE); label(p.x, p.y + 15, I18N.T({ radio: 'fixRadio', hydro: 'fixHydro', sight: 'fixSight' }[kind]), 'paper small');
+      VIEWS.ring(g, p.x, p.y, 5, GRAPHITE, 14); ART.rect(g, p.x, p.y, 1, 1, GRAPHITE); label(p.x, p.y + 15, I18N.T(kind === 'hydro' ? 'fixHydro' : 'fixSight'), 'paper small');
     }
   }
   function tools(g, W, H) {

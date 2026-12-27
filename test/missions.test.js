@@ -59,32 +59,45 @@ test('Entkommt das Ziel, ist der Einsatz gescheitert', () => {
   assert.equal(s.status, 'lost'); assert.equal(s.reason, 'escaped');
 });
 
-test('Funk: erst der Befehl, dann nur die Peilung zum Ziel', () => {
-  const s = SIM.newGame('standard', find('mail')); let news = null;
-  for (let i = 0; i < 400 && !news; i++) news = SIM.step(s, 0.25, null).find((e) => e.kind === 'report');
-  const lead = s.ships.find((x) => x.id === 'post');
-  assert.deepEqual(s.radio.map((q) => q.kind), ['orders', 'report']);
-  assert.ok(Math.abs(SIM.angleDiff(s.radio[1].bearing, SIM.bearing(s.boat, lead))) < 0.5);
-  assert.deepEqual(Object.keys(s.radio[1]).sort(), ['bearing', 'got', 'kind', 't', 'x', 'y']); // keine Entfernung
-  // Spielstände von früher kennen nur eine einzelne Meldung und bekommen den Befehl nachgereicht
-  const { radio, heard, ...old } = s, now = SIM.upgrade({ ...old, report: { bearing: 5, t: 1 } });
-  assert.deepEqual([now.radio, now.heard, now.report], [[], [], undefined]);
-  SIM.step(now, 0.25, null); assert.equal(now.radio[0].kind, 'orders');
+test('Funk bringt nur Befehle, nie eine Peilung', () => {
+  const s = SIM.newGame('standard', find('mail')); s.ships = s.ships.filter((x) => x.id === 'post');
+  for (let i = 0; i < 4000; i++) SIM.step(s, 0.25, null);
+  assert.equal(s.radio.length, 1);
+  assert.deepEqual(Object.keys(s.radio[0]).sort(), ['got', 'kind', 't']);
+  const post = s.ships[0]; post.sunkAt = s.time; Object.assign(s.boat, { x: post.x, y: post.y }); // nicht im Hafen, sonst endet die Fahrt
+  for (let i = 0; i < 60; i++) SIM.step(s, 0.25, null);
+  assert.deepEqual(s.radio.map((q) => q.kind), ['orders', 'home']);
+});
+
+test('Ältere Spielstände verlieren Funkpeilungen und bekommen den Befehl nachgereicht', () => {
+  const { radio, heard, ...old } = SIM.newGame('standard', find('mail'));
+  old.time += 100; old.report = { bearing: 5, t: 1 };
+  const a = SIM.upgrade(old);
+  assert.deepEqual([a.radio, a.heard, a.report], [[], [], undefined]);
+  SIM.step(a, 0.25, null); assert.equal(a.radio[0].kind, 'orders');
+  const b = SIM.upgrade({ ...old, radio: [{ kind: 'orders', t: 3, got: 1 }, { kind: 'report', bearing: 7, t: 20, got: 1 }], table: { lines: [], crosses: [], sights: {}, fixes: { radio: { x: 1, y: 1, t: 20 } } } });
+  assert.deepEqual([b.radio.map((q) => q.kind), b.table.fixes], [['orders'], {}]);
 });
 
 test('Funk reicht nur bis Periskoptiefe, danach kommt der Spruch nach', () => {
-  const s = SIM.newGame('standard', find('mail')); s.boat.depth = 45; s.boat.depthOrder = 2;
+  const s = SIM.newGame('standard', find('mail')); s.boat.depthOrder = 2;
   for (let i = 0; i < 400; i++) { s.boat.depth = 45; SIM.step(s, 0.25, null); }
   assert.equal(s.radio.length, 0);
-  s.boat.depth = 12; s.boat.depthOrder = 1; SIM.step(s, 0.25, null); SIM.step(s, 0.25, null);
-  assert.deepEqual(s.radio.map((q) => q.kind), ['orders', 'report']);
+  s.boat.depth = 12; s.boat.depthOrder = 1; SIM.step(s, 0.25, null);
+  assert.deepEqual(s.radio.map((q) => q.kind), ['orders']);
 });
 
-test('Nach erfülltem Auftrag kommt der Rückruf, und die Liste bleibt kurz', () => {
-  const s = SIM.newGame('standard', find('mail')); s.ships = s.ships.filter((x) => x.id === 'post');
-  for (let i = 0; i < 4000; i++) { SIM.step(s, 0.25, null); }
-  assert.deepEqual(s.radio.map((q) => q.kind), ['orders', 'report', 'report', 'report']);
-  const post = s.ships[0]; post.sunkAt = s.time; Object.assign(s.boat, { x: post.x, y: post.y }); // nicht im Hafen, sonst endet die Fahrt
-  for (let i = 0; i < 60; i++) SIM.step(s, 0.25, null);
-  assert.equal(s.radio.at(-1).kind, 'home');
+test('Sektoren: A1 liegt im Nordwesten, E5 im Südosten, der Rand gehört dazu', () => {
+  for (const [x, y, name] of [[0, 0, 'A1'], [1999, 2000, 'A2'], [5000, 7000, 'C4'], [10000, 10000, 'E5'], [-300, 9999, 'A5']]) assert.equal(SIM.sectorOf({ x, y }), name);
+});
+
+test('Der Befehl nennt die Sektoren, in denen die Ziele beim Ablegen stehen', () => {
+  const plans = [...MISSIONS, ...PLACES.flatMap((place) => [0.1, 0.6, 0.9].map((r) => free(1, () => r, place)))];
+  for (const plan of plans) {
+    const s = SIM.newGame('standard', plan), { visit, ships } = SIM.sectors(plan), wanted = plan.goals.flatMap((q) => q.ids || []), all = plan.goals.some((q) => q.type === 'sink' && !q.ids);
+    assert.ok(visit.length + ships.length, plan.id);
+    const at = s.ships.filter((x) => !SIM.isEscort(x.id) && (all || wanted.includes(x.id))).map((x) => SIM.sectorOf(x));
+    assert.deepEqual([...new Set(at)].sort(), [...ships].sort(), `${plan.id} ${plan.place || ''}`);
+  }
+  assert.deepEqual(SIM.sectors(find('pickup')), { visit: ['D4'], ships: [] });
 });

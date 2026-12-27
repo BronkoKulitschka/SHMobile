@@ -136,7 +136,7 @@
   // Plan für SIM.newGame, siehe missions.js. Die Karte reist im Spielstand mit, spätere Änderungen stören die Fahrt nicht.
   function toPlan(chart, random = Math.random) {
     const copy = read(JSON.parse(JSON.stringify(chart)));
-    return on(copy, () => ({ id: 'chart', chart: copy, seed: 1 + Math.floor(random() * 1e9), hour: TIMES[copy.time], sight: copy.fog ? 0.6 : 1, reports: 240,
+    return on(copy, () => ({ id: 'chart', chart: copy, seed: 1 + Math.floor(random() * 1e9), hour: TIMES[copy.time], sight: copy.fog ? 0.6 : 1,
       goals: [{ type: 'sink', n: goalOf(copy) }], groups: copy.ships.map(groupOf) }));
   }
 
