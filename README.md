@@ -40,6 +40,7 @@ Auf iPhone und iPad zeigt derselbe Knopf eine Anleitung, weil iOS Webseiten kein
 ## Android-App
 
 `android/` packt dieselben Spieldateien in eine App für Google Play. Bauen und veröffentlichen: [docs/play-store.md](docs/play-store.md).
+Zurzeit steht die Web-Version im Vordergrund. App-Dateien werden nur auf ausdrückliche Anweisung gebaut.
 Texte und Bilder für den Store liegen in `store/`, die Datenschutzerklärung in `datenschutz.html`.
 
 ## Aufbau
