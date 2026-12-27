@@ -9,6 +9,9 @@ Twelve areas have real coastlines, plus an invented island sea. Route, ships, ti
 YOUR BOAT
 Three types of submarine, from the quiet coastal boat to the heavy cruiser. Keep an eye on battery, depth and noise. When the boat is damaged, you decide what the crew repairs first.
 
+MAP EDITOR
+Build your own waters: islands, ships, routes, harbour, time of day and fog. Play them alone or bring them to your Arcade round.
+
 ARCADE WITH FRIENDS
 Two to six players hunt each other on the same Wi-Fi, each on their own phone. A four-letter room code is all it takes. Here you can also steer a speedboat, a corvette or a trawler with a spotter plane.
 

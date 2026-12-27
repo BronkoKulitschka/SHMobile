@@ -52,6 +52,8 @@ function meet({ range, side, depth, type, view, zoom }) {
       await page.evaluate(meet, { range: 1000, side: 100, depth: 0, view: 'look', zoom: 4 }); await shot('5-bridge');
       await page.reload(); await page.waitForFunction(() => window.NEBELSUND);
       await press(await T('career')); await press(await T('missions')); await shot('6-missions');
+      await page.reload(); await page.waitForFunction(() => window.NEBELSUND);
+      await press(await T('editor')); await press(await T('chNew')); await press(await page.evaluate(() => I18N.T('chClassic', { name: WORLD.title }))); await shot('7-editor');
       await page.close();
 
       const wide = await browser.newPage({ viewport: { width: 1024, height: 500 }, locale: store, serviceWorkers: 'block' });

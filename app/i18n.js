@@ -120,7 +120,7 @@
       chGoal: 'Versenken: {n}', chTime0: 'Tag', chTime1: 'Abend', chTime2: 'Nacht', chFog: 'Nebel', chZone: 'Arcade-Revier',
       chShipLand: 'Ein Schiff oder sein Weg liegt auf Land. Er ist im Editor rot markiert.', chNoCargo: 'Solo braucht mindestens ein Schiff, das kein Begleitboot ist.', chHarbourLand: 'Der Hafen liegt auf Land oder zu flach.', chNoWay: 'Vom Hafen führt kein Wasserweg zu jedem Schiff.', chNoRoom: 'Für Arcade ist im Revier zu wenig tiefes Wasser.',
       chPathLand: 'Dazwischen liegt Land. Setz den Punkt näher heran.', chPathFull: 'Mehr Wegpunkte gehen nicht.', chLandFull: 'Mehr Inseln gehen nicht.', chAllShips: 'Alle Schiffe sind schon auf der Karte.', chNotSaved: 'Der Speicher ist voll oder gesperrt. Die Karte geht beim Schließen verloren.',
-      points: 'Punkte', arcMap: 'Karte: {name}', arcMaps: 'Welche Karte?', arcMapsText: 'Eigene Karten baust du im Karteneditor. Die anderen Handys bekommen sie automatisch.', arcMapUsual: 'Die bekannte Karte',
+      points: 'Punkte', arcMap: 'Karte: {name}', arcMaps: 'Welche Karte?', arcMapsText: 'Eigene Karten baust du im Karteneditor. Die anderen Handys bekommen sie automatisch.', arcMapUsual: 'Die bekannte Karte', arcOwnMap: 'vom Gastgeber',
       arcPoints: 'Ein Schiff bringt 1 Punkt, ein Mitspieler {player}. Wer zuerst {goal} hat, gewinnt.',
       // Karriere und Einsätze
       career: 'Karriere', freeTrip: 'Freie Fahrt', orders: 'Auftrag', meeting: 'Treffpunkt', report: 'Funk, vor {n} min', decoy: 'Köder',
@@ -268,7 +268,7 @@
       chGoal: 'Sink: {n}', chTime0: 'Day', chTime1: 'Dusk', chTime2: 'Night', chFog: 'Fog', chZone: 'Arcade zone',
       chShipLand: 'A ship or its route is on land. It is marked red in the editor.', chNoCargo: 'Solo needs at least one ship that is not an escort.', chHarbourLand: 'The harbour is on land or in shallow water.', chNoWay: 'There is no way by water from the harbour to every ship.', chNoRoom: 'There is too little deep water in the arcade zone.',
       chPathLand: 'There is land in between. Set the point closer.', chPathFull: 'No more waypoints possible.', chLandFull: 'No more islands possible.', chAllShips: 'All ships are on the map already.', chNotSaved: 'Storage is full or blocked. The map will be lost when you close the game.',
-      points: 'Points', arcMap: 'Map: {name}', arcMaps: 'Which map?', arcMapsText: 'Build your own maps in the map editor. The other phones receive them automatically.', arcMapUsual: 'The familiar map',
+      points: 'Points', arcMap: 'Map: {name}', arcMaps: 'Which map?', arcMapsText: 'Build your own maps in the map editor. The other phones receive them automatically.', arcMapUsual: 'The familiar map', arcOwnMap: 'the host’s own',
       arcPoints: 'A ship is worth 1 point, a player {player}. First to {goal} wins.',
       career: 'Career', freeTrip: 'Free patrol', orders: 'Orders', meeting: 'Meeting point', report: 'Radio, {n} min ago', decoy: 'Decoy',
       rank0: 'Boatswain', rank1: 'Helmsman', rank2: 'Watch leader', rank3: 'Boat leader', rank4: 'Sound captain', rank5: 'Flotilla leader', rank6: 'Commodore', rank7: 'Legend of the Sound',

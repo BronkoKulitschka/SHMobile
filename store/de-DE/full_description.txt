@@ -9,6 +9,9 @@ Zwölf Seegebiete haben echte Küstenlinien, dazu kommt ein erfundenes Inselmeer
 DEIN BOOT
 Drei U-Boot-Typen, vom leisen Küstenboot bis zum schweren U-Kreuzer. Behalte Batterie, Tiefe und Lärm im Blick. Wird das Boot beschädigt, bestimmst du, was die Besatzung zuerst repariert.
 
+KARTENEDITOR
+Bau dein eigenes Seegebiet: Inseln, Schiffe, Routen, Hafen, Tageszeit und Nebel. Spiel es allein oder nimm es mit in die Arcade-Runde.
+
 ARCADE MIT FREUNDEN
 Zwei bis sechs Spieler jagen sich im selben WLAN, jeder am eigenen Handy. Ein Raumcode mit vier Buchstaben genügt. Hier steuerst du auch Schnellboot, Korvette oder Fischkutter mit Suchflugzeug.
 
