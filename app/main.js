@@ -281,11 +281,17 @@
   const embedded = window.top !== window;
   const installed = () => navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
   const iosGuide = () => sheet(T('install'), ['iosText', 'ios1', 'ios2', 'ios3', 'iosNote'].map((k) => T(k)), [[T('back'), showMenu]]);
+  // Fortlaufende Nummer und Datum dieser Fassung, vergeben von tools/stamp.js
+  function buildText() {
+    const { build, date } = document.documentElement.dataset;
+    return `${build} · ${I18N.date(date)}`;
+  }
   function showMenu() {
     running = false;
     const old = load();
     $('menuTitle').textContent = WORLD.title;
     $('sound').textContent = soundText();
+    $('version').textContent = T('aboutVersion', { v: buildText() });
     const items = [[T('career'), BOARD.career], [T('freeTrip'), BOARD.freeTrip]];
     if (old) items.unshift([T('resume'), () => { game = old; rate = 1; VIEWS.map.follow = true; open('control'); resume(); }]);
     // Wer noch nie gespielt hat, bekommt das Tutorial zuerst angeboten
@@ -325,7 +331,7 @@
   }
   const about = () => {
     const link = Object.assign(document.createElement('a'), { href: PRIVACY, target: '_blank', rel: 'noopener', textContent: T('privacy') });
-    const version = (inApp ? inApp[1] + ', ' : '') + document.documentElement.dataset.version;
+    const version = `${buildText()} (${inApp ? `App ${inApp[1]}, ` : ''}${document.documentElement.dataset.version})`;
     sheet(T('about'), [T('aboutText'), T('aboutData'), link, T('aboutCredits'), T('aboutVersion', { v: version })], [[T('back'), showMenu]]);
   };
   addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installPrompt = e; if (!$('menu').hidden && $('sheet').hidden) showMenu(); });

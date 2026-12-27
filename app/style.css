@@ -100,6 +100,7 @@ header { display: flex; gap: 10px; align-items: center; padding: 6px 8px; }
 #menuButtons button:first-child, #menuButtons button:last-child:nth-child(even) { grid-column: 1 / -1; }
 #language { display: flex; gap: 2px; justify-content: center; }
 #options { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+#version { margin: 0; text-align: center; font-size: 18px; text-shadow: 0 1px 0 var(--ink), 0 0 4px var(--ink); }
 #sound { min-width: 84px; background: var(--petrol); }
 #language button { min-width: 84px; background: var(--petrol); }
 #language button[aria-pressed=true] { background: var(--bone); }
