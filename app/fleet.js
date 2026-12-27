@@ -125,8 +125,8 @@
   // spots: weitere Stellen, die man betreten kann (stations.js), als [x, y, Breite, Höhe] zur Rumpfmitte. Beim U-Boot folgt der Turm unten
   // Schiffe: deck und keel als Höhe zur Mitte, stern/nose wie oben
   const PLANS = {
-    small: { w: 206, h: 84, cx: 106, cy: 56, water: 48, r: 22, stern: 88, nose: 92, label: 'K3', rooms: [['engine', -66, 40], ['control', -24, 42], ['torpedo', 20, 27]] },
-    standard: { w: 264, h: 92, cx: 136, cy: 62, water: 54, r: 24, stern: 116, nose: 120, label: 'U7', rooms: [['engine', -92, 40], ['mess', -50, 38], ['control', -10, 48], ['bunks', 40, 34], ['torpedo', 76, 26]] },
+    small: { w: 206, h: 84, cx: 106, cy: 56, water: 48, r: 22, stern: 88, nose: 92, label: 'K3', rooms: [['engine', -66, 40], ['control', -24, 42], ['radio', 20, 28], ['torpedo', 50, 22]] },
+    standard: { w: 264, h: 92, cx: 136, cy: 62, water: 54, r: 24, stern: 116, nose: 120, label: 'U7', rooms: [['engine', -92, 40], ['mess', -50, 38], ['control', -10, 48], ['radio', 40, 34], ['torpedo', 76, 26]] },
     cruiser: { w: 268, h: 120, cx: 138, cy: 76, water: 56, r: 36, stern: 120, nose: 124, label: 'U20', rooms: [
       ['mess', -84, 38, -13], ['radio', -44, 34, -13], ['control', -8, 48, -13], ['bunks', 42, 36, -13], ['engine', -92, 44, 13], ['charges', -46, 36, 13], ['ammo', -8, 34, 13], ['bunks', 28, 30, 13], ['torpedo', 60, 30, 13]] },
     speedboat: { surface: true, w: 220, h: 78, cx: 108, cy: 48, water: 54, deck: -16, keel: 20, stern: 98, nose: 108, label: 'S5', spots: { tower: [-20, -38, 32, 13] }, rooms: [['engine', -84, 40, 0], ['engine', -42, 30, 0], ['radio', -10, 32, 0], ['bunks', 24, 34, 0]] },

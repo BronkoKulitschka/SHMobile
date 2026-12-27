@@ -30,6 +30,8 @@
   const SYSTEMS = ['engine', 'battery', 'scope', 'tubes'];
   const FIXED = { engine: 'evFixed_engine', battery: 'evFixed_battery', scope: 'evFixed_scope', tubes: 'evFixed_tubes' };
   const REPAIR_SECONDS = 80;
+  // Horchgerät, alles in Grad: Breite der lauten Mitte, Breite des schwachen Rests, erlaubter Abstand beim Notieren
+  const HYDRO = { width: 4, skirt: 24, reach: 6 };
   const DAY = 3600; // Länge eines Tages in Bordzeit, wie in views.js
   const SINK_SECONDS = 25;
   const RECORD_SECONDS = 4;
@@ -130,7 +132,7 @@
         speed: 0, throttle: 1, depth: 0, depthOrder: 0, battery: 1, scopeUp: false, type, hull, maxHull: hull, mods },
       waypoint: null, convoy: plan.groups.map((q) => q.start || 0), alarm: plan.groups.map(() => 0), ships: [], contacts: {}, recorded: {}, suspicion: 0,
       lastKnown: null, aground: false, torpedoes: [], ammo: 0, reload: 0, fired: 0, sunk: 0, lost: [], alerts: 0, visited: 0, lastGoal: 0,
-      charges: [], blasts: [], shells: [], damage: noDamage(), repair: null, decoys: decoysOf(mods), decoy: null, decoyWait: 0, report: null, nextReport: began + 8,
+      charges: [], blasts: [], shells: [], damage: noDamage(), repair: null, decoys: decoysOf(mods), decoy: null, decoyWait: 0, radio: [], heard: [], nextReport: began + 20,
     };
     s.ammo = fullAmmo(s);
     plan.groups.forEach((q, group) => {
@@ -163,7 +165,10 @@
       s.convoy = [s.convoy]; s.began = 0;
       s.ships = s.ships.map((x) => ({ ...fresh.ships.find((f) => f.id === x.id), ...x }));
     }
-    if (s.report && !Number.isFinite(s.report.bearing)) s.report = null; // früher ein Kreis auf der Karte
+    // Funksprüche lagen früher einzeln in report. Fehlt der Befehl, kommt er nach
+    delete s.report;
+    if (!Array.isArray(s.radio)) s.radio = [];
+    if (!Array.isArray(s.heard)) s.heard = [];
     s.waypoint = null; // Wegpunkte gibt es nur noch in der Arcade-Runde
     return s;
   }
@@ -437,10 +442,34 @@
     if (s.drill && s.suspicion >= 1) { s.status = 'lost'; events.push({ type: 'end' }); }
   }
 
+  // --- Horchgerät ---
+  // Es braucht Wasser um sich, und die eigene Schraube darf nicht lauter sein als alles andere.
+  const listening = (s) => !isSurfaced(s) && Math.abs(s.boat.speed) < 2;
+  // Was in Richtung a zu hören ist, das Lauteste zuerst. off: Abstand zur genauen Peilung in Grad, power: Stärke in Peilrichtung, level: Stärke jetzt.
+  // Genau in der Peilung ist es am lautesten, ein schwacher Rest verrät schon aus einigem Abstand, dass dort etwas ist.
+  function hydrophone(s, a) {
+    if (!listening(s)) return [];
+    return s.ships.filter((x) => x.sunkAt === undefined && dist(x, s.boat) < RANGE.listen).map((x) => {
+      const off = angleDiff(bearing(s.boat, x), a), power = 0.35 + 0.65 * (1 - dist(x, s.boat) / RANGE.listen);
+      return { id: x.id, off, power, level: power * (0.85 * Math.exp(-((off / HYDRO.width) ** 2)) + 0.15 * Math.exp(-((off / HYDRO.skirt) ** 2))) };
+    }).sort((p, q) => q.level - p.level);
+  }
+  // Das Geräusch, auf das das Gerät gerade zeigt, oder null
+  const onTarget = (s, a) => hydrophone(s, a).find((q) => Math.abs(q.off) <= HYDRO.reach) || null;
+  // Schreibt die eingestellte Peilung auf, so genau oder ungenau, wie der Spieler sie getroffen hat
+  function noteBearing(s, a) {
+    const hit = onTarget(s, a);
+    if (!hit) return null;
+    const note = { a: Math.round(norm(a)) % 360, t: s.time, x: s.boat.x, y: s.boat.y, fast: isEscort(hit.id) };
+    s.heard.push(note);
+    if (s.heard.length > 6) s.heard.shift();
+    return note;
+  }
+
   function stepContacts(s, events) {
     const b = s.boat;
     const see = isSurfaced(s) || (canLook(s) && b.scopeUp) ? sight(s) : 0;
-    const hear = !isSurfaced(s) && Math.abs(b.speed) < 2 ? RANGE.listen : 0;
+    const hear = listening(s) ? RANGE.listen : 0;
     let fresh = false;
     for (const ship of s.ships) {
       if (ship.sunkAt !== undefined) continue;
@@ -454,7 +483,7 @@
         s.contacts[ship.id] = { time: -1e9, seen: false, heard: true, x: 0, y: 0, heading: 0 };
       } else if (c) { c.seen = false; c.heard = heard; }
     }
-    if (fresh) events.push({ type: 'contact', key: see ? 'evSeen' : 'evHeard' });
+    if (fresh) events.push({ type: 'contact', key: see ? 'evSeen' : 'evNoise' });
   }
 
   // view: { bearing } bei Blick durch Periskop oder von der Brücke, sonst null
@@ -516,13 +545,27 @@
     const done = s.plan.goals.filter((q) => met(s, q)).length;
     if (done > s.lastGoal) events.push({ type: 'goal', key: goalsMet(s) ? 'evHome' : 'evGoal' });
     s.lastGoal = done;
-    // Funkmeldung: nennt nur die Peilung zum Geleitzug, keine Entfernung
-    const all = s.ships.filter((x) => x.sunkAt === undefined && !isEscort(x.id));
-    if (s.plan.reports && s.time >= s.nextReport && all.length && !goalsMet(s)) {
-      s.nextReport = s.time + s.plan.reports; s.report = { bearing: bearing(s.boat, all[0]), t: s.time };
-      events.push({ type: 'report', key: 'evReport', bearing: s.report.bearing });
-    }
+    stepRadio(s, events);
     if (!possible(s)) { s.status = 'lost'; s.reason = 'escaped'; events.push({ type: 'end' }); }
+  }
+  // --- Funk ---
+  // kind: orders = Auftrag zu Beginn, report = Peilung zum Geleitzug ohne Entfernung, home = Rückruf. got: 0 bis 1, so viel davon ist aufgenommen (radio.js).
+  // Die Antenne reicht bis Periskoptiefe. Tiefer kommt nichts an, der Spruch wird dann nach dem Auftauchen gesendet.
+  function stepRadio(s, events) {
+    if (!canLook(s)) return;
+    const send = (kind, more) => {
+      s.radio.push({ kind, t: s.time, x: s.boat.x, y: s.boat.y, got: 0, ...more });
+      const old = s.radio.filter((q) => q.kind === 'report');
+      if (old.length > 3) s.radio.splice(s.radio.indexOf(old[0]), 1);
+      events.push({ type: 'radio', key: 'evRadio', kind });
+    };
+    const has = (kind) => s.radio.some((q) => q.kind === kind);
+    if (!has('orders')) { if (s.time - s.began >= 3) send('orders'); return; }
+    if (goalsMet(s)) { s.doneAt ??= s.time; if (!has('home') && s.time - s.doneAt >= 8) send('home'); return; }
+    const all = s.ships.filter((x) => x.sunkAt === undefined && !isEscort(x.id));
+    if (!s.plan.reports || s.time < s.nextReport || !all.length) return;
+    s.nextReport = s.time + s.plan.reports;
+    send('report', { bearing: bearing(s.boat, all[0]) });
   }
   function stepHarbour(s, events) {
     const h = WORLD.harbour, b = s.boat;
@@ -554,7 +597,7 @@
   }
 
   const SIM = { THROTTLE, DEPTHS, RANGE, TORPEDO, GUN, SINK_SECONDS, SYSTEMS, ATTACK, DECOY, DAY, defs, isEscort, night, sight, routeLength, makePath, pathPoint, pathOf, classicPlan, clamp, norm, angleDiff, dist, bearing, coastRadius, depthAt, pathClear, lineClear, usable,
-    routePoint, escortStation, goalState, met, goalsMet, bonusMet, repairing, dropDecoy, hullOf, newGame, newDrill, drillOf, nextStep, targetCount, upgrade, canShoot, fire, launch, moveTorpedo, torpedoHits, leadBearing, aimBearing, step, stepBoat, isSurfaced, canLook, snorkeling, noticeRange };
+    routePoint, escortStation, goalState, met, goalsMet, bonusMet, repairing, dropDecoy, hullOf, newGame, newDrill, drillOf, nextStep, targetCount, upgrade, canShoot, fire, launch, moveTorpedo, torpedoHits, leadBearing, aimBearing, step, stepBoat, isSurfaced, canLook, snorkeling, noticeRange, listening, hydrophone, onTarget, noteBearing };
   root.SIM = SIM;
   if (typeof module !== 'undefined') module.exports = SIM;
 })(globalThis);

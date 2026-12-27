@@ -122,5 +122,5 @@
     }
     return { career, freeTrip, orders, task, result };
   }
-  root.MISSIONBOARD = { create };
+  root.MISSIONBOARD = { create, goalText, bonusText };
 })(globalThis);

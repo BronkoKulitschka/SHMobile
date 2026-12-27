@@ -4,11 +4,15 @@
 //   at: wo der Raum im Schnittbild liegt. Entweder eine Raumart aus PLANS[…].rooms oder eine Stelle aus PLANS[…].spots
 //       (beides in fleet.js). Es gilt der erste Treffer, denn nicht jedes Boot hat jeden Raum. Ohne Treffer fehlt der Zugang.
 //   name: Textschlüssel, abhängig vom Spielzustand
+//   solo: gibt es nicht in der Arcade-Runde, dort horcht und meldet die Besatzung selbst
 (function (root) {
   const LIST = [
     { id: 'sea', at: ['chart', 'control', 'radio'], name: () => 'map' },
+    { id: 'radio', at: ['radio'], name: () => 'radioRoom', solo: true },
     { id: 'look', at: ['tower'], name: (s) => (SIM.isSurfaced(s) ? 'bridge' : 'periscope') },
   ];
+
+  const open = (game) => LIST.filter((q) => !q.solo || !game.arcade);
 
   // Fläche des Raums relativ zur Rumpfmitte: { x, y, w, h }
   function spot(plan, station) {
@@ -48,6 +52,6 @@
     }
     return placed;
   }
-  root.STATIONS = { LIST, doors, hit, arrange };
+  root.STATIONS = { LIST, open, doors, hit, arrange };
   if (typeof module !== 'undefined') module.exports = root.STATIONS;
 })(globalThis);

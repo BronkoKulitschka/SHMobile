@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert');
-for (const f of ['i18n', 'world', 'craft', 'drills', 'sim', 'art', 'fleet', 'water', 'stations', 'views']) require(`../app/${f}.js`);
+for (const f of ['i18n', 'world', 'craft', 'drills', 'sim', 'art', 'fleet', 'water', 'stations', 'views', 'radio']) require(`../app/${f}.js`);
 const { ART, STATIONS, VIEWS, I18N, DRILLS } = globalThis;
 
 const SIZE = { w: 120, h: 44 }, AREA = { left: 4, right: 356, top: 4, bottom: 560 };
@@ -16,8 +16,8 @@ test('Jeder Raum hat eine Ansicht und einen Namen', () => {
 
 test('Jedes Boot und Schiff hat zu jedem Raum einen Zugang, und Tippen darauf öffnet ihn', () => {
   for (const [type, plan] of Object.entries(ART.PLANS)) {
-    const list = STATIONS.doors(plan, 40, 100);
-    assert.deepEqual(list.map((d) => d.id), STATIONS.LIST.map((q) => q.id), type);
+    const own = STATIONS.open({ arcade: plan.surface }), list = STATIONS.doors(plan, 40, 100, own); // Überwasserschiffe gibt es nur in der Arcade-Runde
+    assert.deepEqual(list.map((d) => d.id), own.map((q) => q.id), type);
     for (const d of list) {
       assert.equal(STATIONS.hit(list, d.x + d.w / 2, d.y + d.h / 2, 10), d.id, type);
       assert.ok(d.x >= 40 && d.x + d.w <= 40 + plan.w, `${type} ${d.id}`);
