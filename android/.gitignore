@@ -1,0 +1,7 @@
+.gradle/
+build/
+local.properties
+# Der Upload-Schlüssel gehört niemals ins Repository
+keystore.properties
+*.jks
+*.keystore

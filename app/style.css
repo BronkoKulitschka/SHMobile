@@ -85,6 +85,7 @@ header { display: flex; gap: 10px; align-items: center; padding: 6px 8px; }
 #sheet h1 { font: 600 44px/1 'Pixelify Sans', ui-monospace, monospace; }
 #sheetText { font-size: 21px; line-height: 1.15; }
 #sheetText p + p { margin-top: 8px; }
+#sheetText a { display: inline-block; padding: 11px 0; color: var(--sun); }
 #sheetButtons { display: grid; gap: 6px; }
 #sheetButtons button { min-height: 52px; font-size: 24px; }
 #sheetButtons button:first-child { background: var(--bone); color: var(--ink); }

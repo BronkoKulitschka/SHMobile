@@ -184,8 +184,10 @@
   });
 
   // --- Tafeln ---
-  function sheet(title, lines, actions) {
-    running = false;
+  // „Zurück“ am Handy drückt in jeder Tafel den letzten Knopf, im Pausenmenü den ersten (back = 0)
+  let backButton = 0;
+  function sheet(title, lines, actions, back = actions.length - 1) {
+    running = false; backButton = back;
     $('sheetTitle').textContent = title;
     $('sheetText').replaceChildren(...lines.map((l) => (l instanceof Node ? l : Object.assign(document.createElement('p'), { textContent: l }))));
     buttons($('sheetButtons'), actions.map(([text], i) => [text, i]), (i) => { $('sheet').hidden = true; actions[i][1](); });
@@ -256,6 +258,8 @@
 
   // --- Haupt- und Pausenmenü ---
   let installPrompt = null;
+  const inApp = navigator.userAgent.match(/NebelsundApp\/([\d.]+)/); // Android-App, siehe android/
+  const PRIVACY = 'https://bronkokulitschka.github.io/SHMobile/datenschutz.html';
   // iOS kennt keinen Installationsdialog für Webseiten, dort hilft nur eine Anleitung.
   // iPads melden sich als Mac, haben aber einen Touchscreen.
   const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -277,7 +281,7 @@
       sheet(T('log'), log.trips
         ? [T('logTrips', { n: log.trips }), T('logWins', { n: log.wins }), T('logSunk', { n: log.sunk }), log.best ? T('logBest', { n: log.best }) : T('logNoWin')]
         : [T('logEmpty')], [[T('back'), showMenu]]);
-    }]);
+    }], [T('about'), about]);
     if (installPrompt) items.push([T('install'), async () => { const p = installPrompt; installPrompt = null; try { await p.prompt(); } catch { /* Der Browser hat abgelehnt */ } showMenu(); }]);
     else if (isIOS && !embedded && !installed()) items.push([T('install'), iosGuide]);
     buttons($('menuButtons'), items.map(([text], i) => [text, i]), (i) => items[i][1]());
@@ -286,15 +290,28 @@
   }
   function pause() {
     // Die anderen spielen weiter, deshalb hält hier nichts an
-    if (game.arcade) return sheet(T('arcade'), [T('arcNoPause')], [[T('continue'), resume], [soundText(), () => { SOUND.toggle(); pause(); }], ...(ARCADE.room?.host ? [[T('arcEnd'), ARCADE.endNow]] : []), [T('arcLeave'), ARCADE.quit]]);
+    if (game.arcade) return sheet(T('arcade'), [T('arcNoPause')], [[T('continue'), resume], [soundText(), () => { SOUND.toggle(); pause(); }], ...(ARCADE.room?.host ? [[T('arcEnd'), ARCADE.endNow]] : []), [T('arcLeave'), ARCADE.quit]], 0);
     if (game.drill) {
       const id = game.drill.id;
-      return sheet(T('pause'), [T('drillPause', { name: drillName(id) })], [[T('continue'), resume], [soundText(), () => { SOUND.toggle(); pause(); }], [T('restartDrill'), () => startDrill(id)], [T('drills'), drillMenu], [T('mainMenu'), showMenu]]);
+      return sheet(T('pause'), [T('drillPause', { name: drillName(id) })], [[T('continue'), resume], [soundText(), () => { SOUND.toggle(); pause(); }], [T('restartDrill'), () => startDrill(id)], [T('drills'), drillMenu], [T('mainMenu'), showMenu]], 0);
     }
     save();
-    sheet(T('pause'), [...BOARD.orders(game), T('pauseText')], [[T('continue'), resume], [soundText(), () => { SOUND.toggle(); pause(); }], [T('guide'), () => guide(pause)], [T('mainMenu'), showMenu]]);
+    sheet(T('pause'), [...BOARD.orders(game), T('pauseText')], [[T('continue'), resume], [soundText(), () => { SOUND.toggle(); pause(); }], [T('guide'), () => guide(pause)], [T('mainMenu'), showMenu]], 0);
   }
   $('pause').addEventListener('click', pause);
+  // Zurück-Taste der Android-App. Gibt false zurück, wenn es nichts zu schließen gibt.
+  function goBack() {
+    const host = !$('arcade').hidden ? $('arcade').querySelector('.actions') : !$('sheet').hidden ? $('sheetButtons') : null;
+    if (host) (host.id === 'sheetButtons' ? host.children[backButton] : host.lastElementChild)?.click();
+    else if (!$('menu').hidden) return false;
+    else pause();
+    return true;
+  }
+  const about = () => {
+    const link = Object.assign(document.createElement('a'), { href: PRIVACY, target: '_blank', rel: 'noopener', textContent: T('privacy') });
+    const version = (inApp ? inApp[1] + ', ' : '') + document.documentElement.dataset.version;
+    sheet(T('about'), [T('aboutText'), T('aboutData'), link, T('aboutCredits'), T('aboutVersion', { v: version })], [[T('back'), showMenu]]);
+  };
   addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installPrompt = e; if (!$('menu').hidden && $('sheet').hidden) showMenu(); });
   addEventListener('appinstalled', () => { installPrompt = null; if (!$('menu').hidden && $('sheet').hidden) showMenu(); });
 
@@ -444,7 +461,8 @@
   new ResizeObserver(resize).observe($('stage'));
   new ResizeObserver(resizeMenu).observe($('game'));
   setInterval(() => { if (running) save(); }, 5000);
-  addEventListener('visibilitychange', () => { if (document.hidden && running) save(); });
+  // Anruf, gesperrter Bildschirm oder andere App: Die Fahrt hält an und wartet im Pausenmenü
+  addEventListener('visibilitychange', () => { if (document.hidden && running && !game.arcade) pause(); });
   const arcadeHooks = {
     say, menu: showMenu, refreshTools: tools,
     play(next) { game = next; rate = 1; messageUntil = 0; VIEWS.map.follow = true; VIEWS.map.zoom = 1; VIEWS.scope.zoom = 1; $('sheet').hidden = true; open('sea'); resume(); },
@@ -453,7 +471,7 @@
   const BOARD = MISSIONBOARD.create({ sheet, chooseBoat, guarded, showMenu, readCareer, writeCareer: (c) => write(PATH, c), readLevel: () => { try { return JSON.parse(localStorage.getItem(LEVEL)); } catch { return null; } }, writeLevel: (n) => write(LEVEL, n) });
   $('sheet').hidden = true; resize(); resizeMenu(); open('control'); setLanguage(I18N.pick(savedLanguage(), navigator.language)); showMenu(); ARCADE.init(arcadeHooks); refresh();
   requestAnimationFrame(frame);
-  // Nur auf einer eigenen Adresse, nicht eingebettet oder als lokale Datei
-  if ('serviceWorker' in navigator && !embedded && location.protocol.startsWith('http')) keepFresh();
-  window.NEBELSUND = { get game() { return game; }, open, advance };
+  // Nur auf einer eigenen Adresse, nicht eingebettet, als lokale Datei oder in der Android-App (die bringt alles mit)
+  if ('serviceWorker' in navigator && !embedded && !inApp && location.protocol.startsWith('http')) keepFresh();
+  window.NEBELSUND = { get game() { return game; }, open, advance, startDrill, back: goBack };
 })();

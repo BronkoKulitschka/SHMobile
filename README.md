@@ -34,6 +34,11 @@ Das Spiel ist eine PWA: Über eine `https`-Adresse geöffnet, lässt es sich ins
 auch offline. In Chrome auf Android erscheint dafür „App installieren“ im Hauptmenü.
 Auf iPhone und iPad zeigt derselbe Knopf eine Anleitung, weil iOS Webseiten keinen Installationsdialog erlaubt.
 
+## Android-App
+
+`android/` packt dieselben Spieldateien in eine App für Google Play. Bauen und veröffentlichen: [docs/play-store.md](docs/play-store.md).
+Texte und Bilder für den Store liegen in `store/`, die Datenschutzerklärung in `datenschutz.html`.
+
 ## Aufbau
 
 | Datei | Inhalt |
@@ -64,7 +69,8 @@ Auf iPhone und iPad zeigt derselbe Knopf eine Anleitung, weil iOS Webseiten kein
 | `sw.js`, `manifest.webmanifest` | Installation und Offline-Betrieb |
 | `tools/autoplay.js` | Spielt Einsätze ohne Oberfläche durch, zum Testen und Abstimmen |
 | `tools/stamp.js` | Vergibt die Versionskennung |
-| `tools/make-icons.js` | Erzeugt das App-Symbol |
+| `tools/make-icons.js` | Erzeugt das App-Symbol, auch für Android und den Store |
+| `tools/store-shots.js` | Erzeugt Screenshots und Grafik für den Store |
 
 Nach jeder Änderung `npm run stamp` aufrufen. Das vergibt die Versionskennung, damit installierte Apps
 die neue Fassung als Ganzes laden. Neue Dateien gehören zusätzlich in die Liste in `sw.js`.

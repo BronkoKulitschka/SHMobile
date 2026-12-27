@@ -7,6 +7,8 @@
   const name = (slot) => I18N.pickText(ARENA.BOATS[slot].name);
 
   ARENA.BOATS.forEach((b, i) => { for (const type of CRAFT.ids) ART.SHIPS[`${type}_${i}`] = ART.craft ? ART.craft(type, b.color) : ART.submarine(b.color); });
+  // Der QR-Code muss auf jedem Handy aufgehen, auch wenn der Gastgeber die Android-App nutzt
+  const invitePage = () => (/NebelsundApp\//.test(navigator.userAgent) ? 'https://bronkokulitschka.github.io/SHMobile/' : location.href.split(/[?#]/)[0]);
   const CHOICE = 'nebelsund-arcade-fahrzeug';
   function savedCraft() { try { const v = localStorage.getItem(CHOICE); return CRAFT.has(v) ? v : 'standard'; } catch { return 'standard'; } }
 
@@ -199,7 +201,7 @@
       if (!current()) return stopCamera();
       const code = await link.invite(id);
       if (!current()) return;
-      show('invite', T('arcAdd'), [paragraph(T('arcInvite1')), qrCode(location.href.split(/[?#]/)[0] + '#j=' + code), paragraph(T('arcInvite2')), video], [[T('cancel'), back]]);
+      show('invite', T('arcAdd'), [paragraph(T('arcInvite1')), qrCode(invitePage() + '#j=' + code), paragraph(T('arcInvite2')), video], [[T('cancel'), back]]);
       video.play().catch(() => {});
     } catch (e) { if (current()) { link.close(); mine.pending = null; fail(errorKey(e), lobby); } }
 
