@@ -40,7 +40,8 @@ header { display: flex; gap: 10px; align-items: center; padding: 6px 8px; }
 #bottom { position: absolute; left: 8px; right: 8px; bottom: 8px; display: grid; gap: 4px; justify-items: start; pointer-events: none; z-index: 1; }
 #message { position: static; background: var(--bone); color: var(--ink); }
 #next { pointer-events: auto; justify-self: end; min-width: 120px; background: var(--red); font-size: 22px; }
-#next[hidden] { display: none; }
+#next[hidden], #takeCourse[hidden] { display: none; }
+#takeCourse { pointer-events: auto; justify-self: end; padding-inline: 14px; background: var(--red); font-size: 22px; }
 .mark { outline: 3px solid var(--sun); outline-offset: 1px; animation: mark 1s steps(2) infinite; }
 #view.mark { outline-offset: -3px; }
 @keyframes mark { 50% { outline-color: #12262a; } }
