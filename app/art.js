@@ -145,7 +145,7 @@
   // U-Boot eines Mitspielers, zu erkennen am farbigen Turm. mast: nur das Periskop über Wasser
   const submarine = (color) => ({ side: '#5e7a74', trim: '#b6c8b6', deck: 4, funnel: [], sub: true, rig: [[0.06, 11, 0.47, 4], [0, 11, -0.46, 4]], parts: [
     [0.03, 0.2, 4, 1.6, '#8ea79b'], [0.03, 0.17, 4, 7, color, 't'], [0.03, 0.17, 6.5, 1.5, '#f3e8cf', 't'], [0.02, 0.12, 11, 1.5, '#c3cfc6', 'r'],
-    [0.05, 0.018, 11, 6, '#39484b'], [0.057, 0.03, 16.4, 0.9, '#39484b'], [0.02, 0.014, 11, 3.5, '#5e7a74'], [0.24, 0.05, 4, 2.2, '#39484b', 'g'], [-0.42, 0.04, 4, 2, '#39484b']] });
+    [0.05, 0.018, 11, 6, '#39484b', '', 'scope'], [0.057, 0.03, 16.4, 0.9, '#39484b', '', 'scope'], [0.02, 0.014, 11, 3.5, '#5e7a74'], [0.24, 0.05, 4, 2.2, '#39484b', 'g'], [-0.42, 0.04, 4, 2, '#39484b']] });
   SHIPS.mast = { side: '#cfe3d2', trim: '#cfe3d2', deck: 0.5, funnel: [], rig: [], parts: [[0, 0.3, 0, 5, '#39484b'], [0.1, 0.5, 5, 1.6, '#12262a'], [0.28, 0.14, 5.3, 1, '#8fd0c4']] };
 
   // Ein Bauteil mit Licht oben, Schatten hinten und Einzelheiten je nach Größe. px: Pixel pro Meter
@@ -296,5 +296,5 @@
     }
   }
 
-  root.ART = { C, BAYER, SHIPS, submarine, layer, rgb, hash, shade, mix, rect, gradient, line, disc, text, cloud, streak, ship, sinking, splash, burst, smoke };
+  root.ART = { C, BAYER, SHIPS, submarine, part, layer, rgb, hash, shade, mix, rect, gradient, line, disc, text, cloud, streak, ship, sinking, splash, burst, smoke };
 })(globalThis);
