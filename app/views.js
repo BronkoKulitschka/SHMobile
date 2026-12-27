@@ -416,16 +416,11 @@
   }
   function ring(g, x, y, r, color, step, size = 1) { for (let a = 0; a < 360; a += step) rect(g, x + Math.cos(a * RAD) * r, y + Math.sin(a * RAD) * r, size, size, color); }
   function cross(g, x, y, r, color) { line(g, x - r, y - r, x + r, y + r, color, 0, 2); line(g, x - r, y + r, x + r, y - r, color, 0, 2); }
-  // Einsatzziele, Funkmeldung und Täuschkörper auf der Karte
+  // Einsatzziele und Täuschkörper auf der Karte
   function orders(g, W, H, k, s, t, label) {
     for (const q of s.plan?.goals || []) if (q.type === 'visit' && !SIM.met(s, q)) {
       const p = project(q, W, H), r = Math.max(9, q.r * k);
       ring(g, p.x, p.y, r, C.red, 8, 2); cross(g, p.x, p.y, 4, C.red); label(p.x, p.y + r + 14, I18N.T('meeting'), 'paper mark');
-    }
-    if (s.report && s.time - s.report.t < 300) {
-      const p = project(s.report, W, H), r = s.report.r * k, age = (s.time - s.report.t) / 300;
-      g.globalAlpha = 1 - age * 0.7; ring(g, p.x, p.y, r, C.sea2, 6, 2); ring(g, p.x, p.y, r - 4, C.sea2, 12); g.globalAlpha = 1;
-      label(p.x, p.y, I18N.T('report', { n: Math.floor((s.time - s.report.t) / 60) }), 'paper');
     }
     if (s.decoy) { const p = project(s.decoy, W, H); for (const i of [0, 1, 2]) ring(g, p.x, p.y, 3 + ((t * 5 + i * 5) % 15), C.sea2, 30); }
   }
