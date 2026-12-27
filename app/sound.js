@@ -178,6 +178,7 @@
       // Suchflugzeug: Katapultstart, Funkmeldung, Landung auf dem Wasser
       takeoff: ['out', 1.7, (o) => { hiss(o, 5200, 900, 0.3, 0.5, 0, 0.01, 'bandpass'); clank(o, 280, 0.16); for (const f of [108, 216, 432]) tone(o, 'sawtooth', f * 0.6, f * 1.1, 0.07, 1.8, 0.1, 0.4); hiss(o, 900, 1700, 0.14, 1.8, 0.15, 0.5, 'bandpass'); }],
       radio: ['in', 2.1, (o) => { let d = 0.06; hiss(o, 2600, 2200, 0.05, 1.5, 0, 0.03, 'bandpass', 2); for (const l of [0.06, 0.06, 0.06, 0.18, 0.06, 0.18]) { tone(o, 'triangle', 820, 820, 0.22, l + 0.03, d, 0.004); d += l + 0.09; } }],
+      morse: ['in', 1.6, (o) => { let d = 0; for (let i = 0; i < 4; i++) { const l = Math.random() < 0.5 ? 0.05 : 0.15; tone(o, 'triangle', 820, 820, 0.12, l + 0.02, d, 0.004); d += l + 0.05; } }],
       landing: ['out', 1.8, (o) => { for (const f of [108, 216, 432]) tone(o, 'sawtooth', f, f * 0.4, 0.06, 1.3, 0, 0.1); hiss(o, 3200, 700, 0.28, 1.2, 0.5, 0.15, 'bandpass'); bubbles(o, 6, 0.8, 0.06, 0.8); }],
       // Bedienung und Musik
       tick: ['ui', 9.9, (o) => { hiss(o, 2800, 1700, 0.09, 0.035, 0, 0.002, 'bandpass', 2); tone(o, 'triangle', 620, 420, 0.05, 0.04, 0, 0.002); }],

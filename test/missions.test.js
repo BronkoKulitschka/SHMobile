@@ -59,12 +59,32 @@ test('Entkommt das Ziel, ist der Einsatz gescheitert', () => {
   assert.equal(s.status, 'lost'); assert.equal(s.reason, 'escaped');
 });
 
-test('Funkmeldung nennt nur die Peilung zum Ziel', () => {
+test('Funk: erst der Befehl, dann nur die Peilung zum Ziel', () => {
   const s = SIM.newGame('standard', find('mail')); let news = null;
-  for (let i = 0; i < 400 && !news; i++) news = SIM.step(s, 0.25, null).find((e) => e.type === 'report');
+  for (let i = 0; i < 400 && !news; i++) news = SIM.step(s, 0.25, null).find((e) => e.kind === 'report');
   const lead = s.ships.find((x) => x.id === 'post');
-  assert.ok(Math.abs(SIM.angleDiff(news.bearing, SIM.bearing(s.boat, lead))) < 0.5);
-  assert.deepEqual(Object.keys(s.report).sort(), ['bearing', 't']);
-  // Spielstände von früher kennen nur den Kreis
-  assert.equal(SIM.upgrade({ ...s, report: { x: 1, y: 2, r: 800, t: s.time } }).report, null);
+  assert.deepEqual(s.radio.map((q) => q.kind), ['orders', 'report']);
+  assert.ok(Math.abs(SIM.angleDiff(s.radio[1].bearing, SIM.bearing(s.boat, lead))) < 0.5);
+  assert.deepEqual(Object.keys(s.radio[1]).sort(), ['bearing', 'got', 'kind', 't', 'x', 'y']); // keine Entfernung
+  // Spielstände von früher kennen nur eine einzelne Meldung und bekommen den Befehl nachgereicht
+  const { radio, heard, ...old } = s, now = SIM.upgrade({ ...old, report: { bearing: 5, t: 1 } });
+  assert.deepEqual([now.radio, now.heard, now.report], [[], [], undefined]);
+  SIM.step(now, 0.25, null); assert.equal(now.radio[0].kind, 'orders');
+});
+
+test('Funk reicht nur bis Periskoptiefe, danach kommt der Spruch nach', () => {
+  const s = SIM.newGame('standard', find('mail')); s.boat.depth = 45; s.boat.depthOrder = 2;
+  for (let i = 0; i < 400; i++) { s.boat.depth = 45; SIM.step(s, 0.25, null); }
+  assert.equal(s.radio.length, 0);
+  s.boat.depth = 12; s.boat.depthOrder = 1; SIM.step(s, 0.25, null); SIM.step(s, 0.25, null);
+  assert.deepEqual(s.radio.map((q) => q.kind), ['orders', 'report']);
+});
+
+test('Nach erfülltem Auftrag kommt der Rückruf, und die Liste bleibt kurz', () => {
+  const s = SIM.newGame('standard', find('mail')); s.ships = s.ships.filter((x) => x.id === 'post');
+  for (let i = 0; i < 4000; i++) { SIM.step(s, 0.25, null); }
+  assert.deepEqual(s.radio.map((q) => q.kind), ['orders', 'report', 'report', 'report']);
+  const post = s.ships[0]; post.sunkAt = s.time; Object.assign(s.boat, { x: post.x, y: post.y }); // nicht im Hafen, sonst endet die Fahrt
+  for (let i = 0; i < 60; i++) SIM.step(s, 0.25, null);
+  assert.equal(s.radio.at(-1).kind, 'home');
 });

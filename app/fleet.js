@@ -122,15 +122,16 @@
   // --- Baupläne -------------------------------------------------------------
   // cx, cy: Rumpfmitte im Bild. water: Wasserlinie aufgetaucht. draft: tiefster Punkt unter der Wasserlinie.
   // U-Boote: r Rumpfhöhe halb, stern/nose Länge zu Heck und Bug. tower [x, Breite, Höhe] kommt aus dem Modell
+  // spots: weitere Stellen, die man betreten kann (stations.js), als [x, y, Breite, Höhe] zur Rumpfmitte. Beim U-Boot folgt der Turm unten
   // Schiffe: deck und keel als Höhe zur Mitte, stern/nose wie oben
   const PLANS = {
-    small: { w: 206, h: 84, cx: 106, cy: 56, water: 48, r: 22, stern: 88, nose: 92, label: 'K3', rooms: [['engine', -66, 40], ['control', -24, 42], ['torpedo', 20, 27]] },
-    standard: { w: 264, h: 92, cx: 136, cy: 62, water: 54, r: 24, stern: 116, nose: 120, label: 'U7', rooms: [['engine', -92, 40], ['mess', -50, 38], ['control', -10, 48], ['bunks', 40, 34], ['torpedo', 76, 26]] },
+    small: { w: 206, h: 84, cx: 106, cy: 56, water: 48, r: 22, stern: 88, nose: 92, label: 'K3', rooms: [['engine', -66, 40], ['control', -24, 42], ['radio', 20, 28], ['torpedo', 50, 22]] },
+    standard: { w: 264, h: 92, cx: 136, cy: 62, water: 54, r: 24, stern: 116, nose: 120, label: 'U7', rooms: [['engine', -92, 40], ['mess', -50, 38], ['control', -10, 48], ['radio', 40, 34], ['torpedo', 76, 26]] },
     cruiser: { w: 268, h: 120, cx: 138, cy: 76, water: 56, r: 36, stern: 120, nose: 124, label: 'U20', rooms: [
       ['mess', -84, 38, -13], ['radio', -44, 34, -13], ['control', -8, 48, -13], ['bunks', 42, 36, -13], ['engine', -92, 44, 13], ['charges', -46, 36, 13], ['ammo', -8, 34, 13], ['bunks', 28, 30, 13], ['torpedo', 60, 30, 13]] },
-    speedboat: { surface: true, w: 220, h: 78, cx: 108, cy: 48, water: 54, deck: -16, keel: 20, stern: 98, nose: 108, label: 'S5', rooms: [['engine', -84, 40, 0], ['engine', -42, 30, 0], ['radio', -10, 32, 0], ['bunks', 24, 34, 0]] },
-    corvette: { surface: true, w: 266, h: 112, cx: 134, cy: 80, water: 84, deck: -18, keel: 22, stern: 122, nose: 130, label: 'W12', rooms: [['charges', -106, 38, 0], ['engine', -66, 44, 0], ['mess', -20, 38, 0], ['radio', 20, 34, 0], ['ammo', 56, 28, 0]] },
-    trawler: { surface: true, w: 206, h: 112, cx: 102, cy: 78, water: 82, deck: -18, keel: 24, stern: 88, nose: 98, label: 'F31', rooms: [['engine', -72, 40, 0], ['bunks', -30, 34, 0], ['hold', 6, 50, 0]] },
+    speedboat: { surface: true, w: 220, h: 78, cx: 108, cy: 48, water: 54, deck: -16, keel: 20, stern: 98, nose: 108, label: 'S5', spots: { tower: [-20, -38, 32, 13] }, rooms: [['engine', -84, 40, 0], ['engine', -42, 30, 0], ['radio', -10, 32, 0], ['bunks', 24, 34, 0]] },
+    corvette: { surface: true, w: 266, h: 112, cx: 134, cy: 80, water: 84, deck: -18, keel: 22, stern: 122, nose: 130, label: 'W12', spots: { tower: [2, -54, 34, 23] }, rooms: [['charges', -106, 38, 0], ['engine', -66, 44, 0], ['mess', -20, 38, 0], ['radio', 20, 34, 0], ['ammo', 56, 28, 0]] },
+    trawler: { surface: true, w: 206, h: 112, cx: 102, cy: 78, water: 82, deck: -18, keel: 24, stern: 88, nose: 98, label: 'F31', spots: { tower: [-55, -49, 37, 18], chart: [-62, -31, 44, 13] }, rooms: [['engine', -72, 40, 0], ['bunks', -30, 34, 0], ['hold', 6, 50, 0]] },
   };
   for (const p of Object.values(PLANS)) p.draft = p.surface ? p.cy + p.keel - p.water : p.cy + p.r - 2 - p.water;
   const PROP_DROP = 4, SCOPE_OUT = 22; // Schraube unter der Rumpfmitte, Hub des Sehrohrs
@@ -350,6 +351,7 @@
     const m = craft(type, C.red), { w, k, mid } = modelFit(p, m, modelOf(type).length), [x, wide, up, h] = m.parts.find((q) => q[5] === 't');
     p.scope = Math.round(Math.max(...m.parts.map((q) => q[2] + q[3])) * k); // Oberkante des Sehrohrs über der Wasserlinie
     p.tower = [Math.round(mid - p.cx + (x - wide / 2) * w), Math.round(wide * w), Math.round((up + h) * k) + p.cy - p.r + 7 - p.water];
+    p.spots = { tower: [p.tower[0], 7 - p.r - p.tower[2], p.tower[1], Math.round(h * k)] };
   }
   // Seitenansicht für Auswahllisten. x: Mitte, y: Wasserlinie, w: Breite in Pixeln
   function icon(g, type, color, x, y, w, time = 0) {

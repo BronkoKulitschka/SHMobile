@@ -70,8 +70,10 @@ header { display: flex; gap: 10px; align-items: center; padding: 6px 8px; }
   #time button { min-width: 32px; padding: 0 3px; }
 }
 
-#tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2px; padding: 4px 4px 0; }
-#tabs button { font-size: 22px; }
+#overview { margin: 4px 4px 0; font-size: 22px; }
+#overview[hidden], #doors[hidden] { display: none; }
+/* Schilder an den Räumen: 44 px hoch zum Tippen, sichtbar ist nur die Mitte */
+#doors button { position: absolute; border: solid transparent; border-width: 6px 0; padding: 0 10px; background: var(--bone) padding-box; color: var(--ink); font-size: 22px; line-height: 1; white-space: nowrap; box-shadow: inset 0 -4px 0 #0003; }
 #controls { display: grid; grid-template-columns: 124px minmax(0, 1fr); gap: 12px; padding: 10px 8px max(10px, env(safe-area-inset-bottom)); }
 #dial { width: 124px; height: 124px; cursor: grab; }
 .dial p { text-align: center; margin-top: 4px; }
@@ -112,7 +114,7 @@ header { display: flex; gap: 10px; align-items: center; padding: 6px 8px; }
   header { grid-area: 1 / 2; gap: 6px; }
   .stat { font-size: 15px; }
   #stage { grid-area: 1 / 1 / 4 / 2; }
-  #tabs { grid-area: 2 / 2; }
+  #overview { grid-area: 2 / 2; }
   #controls { grid-area: 3 / 2; align-content: start; }
   #sheet h1 { font-size: 32px; }
   #menu { padding: 16px 24px; gap: 8px; }
@@ -126,7 +128,6 @@ header { display: flex; gap: 10px; align-items: center; padding: 6px 8px; }
 header, #controls, #sheet > div, #arcade { background-color: var(--red); background-repeat: repeat, no-repeat; background-size: 4px 4px, auto; background-image: conic-gradient(#7f2b2230 25%, #0000 0 50%, #7f2b2230 0 75%, #0000 0); }
 header { box-shadow: inset 0 2px 0 var(--red-light), inset 0 -2px 0 #5f1f19; }
 #controls { box-shadow: inset 0 -2px 0 #5f1f19; }
-#tabs { background: var(--red-dark); box-shadow: inset 0 2px 0 #5f1f19; padding-bottom: 4px; }
 #stage::after, #controls::before, #controls::after { content: ''; position: absolute; pointer-events: none; }
 #stage::after { inset: 0; box-shadow: inset 0 3px 0 #0b181b80, inset 0 -2px 0 #0b181b80; }
 #controls { position: relative; }
@@ -149,15 +150,19 @@ button { box-shadow: inset 0 -4px 0 #0003, inset 0 2px 0 #fff3, inset 2px 0 0 #f
 #tools button[data-value=plane] { min-width: 96px; }
 #tools button[data-value=plane][aria-pressed=true] { background: var(--sun); color: var(--ink); }
 /* Symbole auf Knöpfen, gezeichnet in scenes.js */
-#tabs button::before, #tools button[data-value=fire]::before, #tools button[data-value=sonar]::before, #tools button[data-value=plane]::before, #depth button[data-value=bomb]::before { content: ''; display: inline-block; width: 18px; height: 18px; margin-right: 6px; vertical-align: -3px; background: currentColor; -webkit-mask: var(--icon) 0 0 / 100% 100% no-repeat; mask: var(--icon) 0 0 / 100% 100% no-repeat; image-rendering: pixelated; }
-#tabs button[data-value=control] { --icon: var(--icon-control); }
-#tabs button[data-value=sea] { --icon: var(--icon-sea); }
-#tabs button[data-value=look] { --icon: var(--icon-look); }
+#overview::before, #doors button::before, #tools button[data-value=fire]::before, #tools button[data-value=sonar]::before, #tools button[data-value=plane]::before, #depth button[data-value=bomb]::before { content: ''; display: inline-block; width: 18px; height: 18px; margin-right: 6px; vertical-align: -3px; background: currentColor; -webkit-mask: var(--icon) 0 0 / 100% 100% no-repeat; mask: var(--icon) 0 0 / 100% 100% no-repeat; image-rendering: pixelated; }
+#overview { --icon: var(--icon-control); }
+#doors button[data-value=sea] { --icon: var(--icon-sea); }
+#doors button[data-value=radio] { --icon: var(--icon-radio); }
+/* Ein Funkspruch wartet: rote Lampe am Schild */
+#doors button.news::after { content: ''; display: inline-block; width: 10px; height: 10px; margin-left: 8px; background: var(--red); outline: 2px solid var(--ink); animation: news 1s steps(2) infinite; }
+@keyframes news { 50% { background: #ff9a5c; } }
+@media (prefers-reduced-motion: reduce) { #doors button.news::after { animation: none; } }
+#doors button[data-value=look] { --icon: var(--icon-look); }
 #tools button[data-value=fire] { --icon: var(--icon-fire); }
 #tools button[data-value=sonar] { --icon: var(--icon-sonar); }
 #tools button[data-value=plane] { --icon: var(--icon-plane); }
 #depth button[data-value=bomb] { --icon: var(--icon-bomb); }
-@media (max-width: 370px), (orientation: landscape) and (max-width: 900px) { #tabs button::before { display: none; } }
 /* Karriere, Einsätze und Werft */
 .scene { width: 100%; height: auto; margin-bottom: 10px; }
 .rankRow { display: flex; align-items: center; gap: 10px; font-size: 26px; margin-bottom: 8px; }
@@ -207,7 +212,15 @@ button { box-shadow: inset 0 -4px 0 #0003, inset 0 2px 0 #fff3, inset 2px 0 0 #f
 .table #bottom { bottom: 68px; }
 .table #readout { top: 6px; left: 6px; padding: 9px 10px 6px; white-space: pre-line; background: linear-gradient(#a5382b, #a5382b) 50% 3px / 8px 4px no-repeat, #f7eed3; color: #2b2a22; box-shadow: 3px 3px 0 #1a0c0c59, inset 0 -1px 0 #cbb98d; }
 #labels .small { font-size: 16px; color: #4a463e; }
-#tabs button { white-space: nowrap; padding-inline: 2px; }
-@media (max-width: 480px) { #tabs button[data-value=sea] { font-size: 20px; } #tabs button[data-value=sea]::before { margin-right: 4px; } }
 @media (max-width: 345px) { .table #tools button { font-size: 14px; } }
 #labels .mark { outline: 0; animation: none; }
+/* Funkraum: Spruchformular oben, Bedienung des Horchgeräts unten. wide: beide Geräte nebeneinander, siehe layout() in radio.js */
+.radio #readout { top: 6px; left: 6px; width: min(300px, calc(100% - 92px)); max-width: none; min-height: 58px; padding: 10px 10px 7px; white-space: pre-line; line-height: 1.05; background: linear-gradient(#a5382b, #a5382b) 0 0 / 100% 4px no-repeat, #f7eed3; color: #2b2a22; box-shadow: 3px 3px 0 #1a0c0c59, inset 0 -1px 0 #cbb98d; }
+.radio #tools { inset: auto 0 0; height: 62px; padding: 8px 8px 6px; display: grid; grid: 1fr / 1fr 2fr 1fr; gap: 6px; justify-items: stretch; pointer-events: auto; background: #2f3b3c; box-shadow: inset 0 2px 0 #56625e, inset 0 4px 0 #1b2426; }
+.radio #tools button { grid-column: auto; justify-self: stretch; min-width: 0; font-size: 22px; }
+.radio #tools button[data-value=note] { background: var(--red); }
+.radio #bottom { bottom: calc(62px + (100% - 62px) * .54 + 4px); }
+#labels .hydro { padding: 2px 8px; background: #0e1719; color: var(--sun); font-size: 19px; }
+.radio.wide #readout { width: calc(46% - 12px); }
+.radio.wide #bottom { bottom: 68px; right: calc(54% + 6px); }
+@container (max-height: 380px) { .radio.wide :is(#readout, #message) { font-size: 16px; line-height: 1; } }

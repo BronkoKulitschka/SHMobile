@@ -14,16 +14,20 @@ Vorbild für den Spielablauf. Name, Grafik, Schiffe, Texte und Regeln sind neu, 
 - **Seegebiete:** Zwölf Karten mit echten Küstenlinien, vom Kattegat bis zu den Kykladen, auf 10 × 10 km verkleinert. Es gibt sie in der Karriere,
   in der freien Fahrt, in der Arcade-Lobby und als Vorlage im Karteneditor. Dazu kommt die erfundene Inselwelt.
 - **Begleitboote:** Sie suchen dich nach jedem Treffer mit Wasserbomben, aufgetaucht mit dem Geschütz. Schleichfahrt, Tiefe und
-  Köder helfen beim Entkommen. Beschädigte Anlagen repariert die Besatzung, die Reihenfolge bestimmst du in der Zentrale.
+  Köder helfen beim Entkommen. Beschädigte Anlagen repariert die Besatzung, die Reihenfolge bestimmst du in der Übersicht.
 - **Hafen:** Die Rückkehr in den Hafen beendet einen erfüllten Auftrag. Vorher gibt es dort neue Torpedos, Köder und eine Reparatur.
-- **Zentrale:** Boot und Besatzung im Schnittbild.
-- **Kartentisch:** Das Spiel nennt nur Peilungen (Funk, Horchgerät, Sicht), Schiffe stehen nicht auf der Karte. Mit Winkelmesser und Lineal misst du
+- **Übersicht:** Boot und Besatzung im Schnittbild. Räume mit Schild betritt man durch Antippen, „Zur Übersicht“ führt zurück.
+  Der Kartentisch steht in der Zentrale, Periskop und Brücke sind im Turm, der Funkraum liegt daneben.
+- **Funkraum:** Befehle und Meldungen kommen über Funk, bis hinunter auf Periskoptiefe. Eine rote Lampe am Schild zeigt einen neuen Spruch, Tippen auf das Funkgerät blättert.
+  Am Horchgerät sucht man die Schiffe selbst: getaucht und langsam das Handrad drehen, bis es am lautesten ist und das grüne Auge sich schließt, dann „Notieren“.
+  Die Peilung liegt danach auf dem Zettel am Kartentisch. Schnelle Schrauben gehören zu Begleitbooten. In der Arcade-Runde gibt es den Raum nicht, dort horcht die Besatzung.
+- **Kartentisch:** Auf dem Zettel stehen nur Peilungen (aufgenommene Funksprüche, eigene Horchpeilungen, Sicht), Schiffe stehen nicht auf der Karte. Mit Winkelmesser und Lineal misst du
   den Kurs, liest ihn unter der Lupe ab und setzt ihn mit „Kurs übernehmen“ oder am Kompass. Der Bleistift zieht Peillinien, der Zirkel misst Entfernungen.
   In der Arcade-Runde trägt die Besatzung alles selbst ein: Dort setzt Tippen weiter einen Wegpunkt.
 - **Periskop oder Brücke:** Wischen dreht den Blick. Erfasst wird ein Schiff im Fadenkreuz bis 1.800 m.
   Danach zeigt eine gelbe Marke den Vorhalt: Fadenkreuz darauf und „Feuer“.
 - **Tutorial:** Führt Schritt für Schritt durch alle Anzeigen und Befehle bis zum ersten Treffer.
-- **Übungsplatz:** Steuern, Tauchen, Periskop, Schießen und Ausweichen einzeln üben, ohne die laufende Fahrt zu gefährden.
+- **Übungsplatz:** Steuern, Tauchen, Periskop, Horchen, Schießen und Ausweichen einzeln üben, ohne die laufende Fahrt zu gefährden.
 - **Arcade:** 2 bis 6 Spieler jagen sich, jeder an seinem eigenen Handy im selben WLAN. Der erste Treffer gewinnt die Runde (`goal` in `app/arena.js`). Das Sonar zeigt Boote in der Nähe ungefähr und verrät dafür die eigene Richtung.
 - **Karteneditor:** Inseln setzen, verschieben und verformen, Frachter und Begleitboote mit eigenen Wegen, Hafen, Arcade-Revier, Tageszeit und Nebel.
   Start mit Zufallskarte, echter Küste, leerem Meer oder der erfundenen Inselwelt als Vorlage. Eigene Karten spielt man solo oder wählt sie als Gastgeber in der Arcade-Lobby.
@@ -70,7 +74,9 @@ Texte und Bilder für den Store liegen in `store/`, die Datenschutzerklärung in
 | `app/scenes.js` | Szenenbilder, Porträts, Abzeichen und Symbole |
 | `app/water.js` | Bewegte Wasseroberfläche |
 | `app/table.js` | Kartentisch: Tisch, Werkzeuge, Bleistiftlinien, Meldezettel |
-| `app/views.js` | Zentrale, Karte, Periskop |
+| `app/stations.js` | Räume, die man von der Übersicht aus betritt, und ihre Schilder. Neue Räume hier eintragen |
+| `app/views.js` | Übersicht, Karte, Periskop |
+| `app/radio.js` | Funkraum: Funksprüche, Horchgerät mit Handrad |
 | `app/sound.js` | Alle Geräusche, im Code erzeugt |
 | `app/net.js` | Direkte Verbindung zwischen Handys, Inhalt der QR-Codes |
 | `app/meet.js` | Raumcode: Vermittlung über PeerJS |

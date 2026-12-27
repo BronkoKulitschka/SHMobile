@@ -77,15 +77,16 @@ test('Ein normaler Einsatz enthält keine Übung', () => {
 test('Tutorial lässt sich wie beschrieben durchspielen', () => {
   const s = SIM.newDrill('tutorial'), b = s.boat, mark = DRILLS.tutorial.buoys[0];
   const act = [,,, () => { b.throttle = 3; }, () => { b.targetHeading = 90; }, () => { s.drill.view = 'sea'; }, () => { b.targetHeading = SIM.bearing(b, mark); }, null,
-    () => { b.depthOrder = 1; }, null, () => { s.drill.view = 'control'; }, null, () => { s.drill.view = 'look'; b.scopeUp = true; }, () => { s.drill.zoom = 4; }, null, null, null,
+    () => { b.depthOrder = 1; }, () => { s.drill.view = 'radio'; b.throttle = 2; }, null, () => { s.drill.view = 'control'; }, null, () => { s.drill.view = 'look'; b.scopeUp = true; }, () => { s.drill.zoom = 4; }, null, null, null,
     () => { b.depthOrder = 2; b.scopeUp = false; }, () => { b.throttle = 3; }, () => { b.depthOrder = 0; }];
   let step = -1;
   for (let i = 0; i < 6000 && s.status === 'playing'; i++) {
     if (s.drill.step !== step) { step = s.drill.step; act[step]?.(); if (!DRILLS.tutorial.steps[step].done) { SIM.nextStep(s); continue; } }
     const ship = s.ships.find((x) => x.id === 'tanker');
+    if (step === 10) SIM.noteBearing(s, SIM.bearing(b, ship));
     const lead = ship && s.recorded.tanker >= 1 ? SIM.leadBearing(s.boat, ship) : null;
-    if (step >= 15 && step <= 16 && lead !== null) SIM.fire(s, lead);
-    SIM.step(s, 0.25, step >= 12 && step <= 16 && ship ? { bearing: lead ?? SIM.bearing(b, ship) } : null);
+    if (step >= 16 && step <= 17 && lead !== null) SIM.fire(s, lead);
+    SIM.step(s, 0.25, step >= 13 && step <= 17 && ship ? { bearing: lead ?? SIM.bearing(b, ship) } : null);
   }
   assert.equal(s.status, 'won', `Schritt ${s.drill.step}`);
 });

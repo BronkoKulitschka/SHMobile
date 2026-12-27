@@ -31,7 +31,7 @@
 
   // Welche Meldung wie klingt. Schlüssel aus i18n.js
   const NEWS = {
-    evHit: 'boom', evHurtShip: 'strike', evEscape: 'away', evSplash: 'splash', evHurt: 'hurt', evReport: 'radio', evGoal: 'done', evHome: 'done', evVisit: 'contact',
+    evHit: 'boom', evHurtShip: 'strike', evEscape: 'away', evSplash: 'splash', evHurt: 'hurt', evRadio: 'radio', evNoise: 'hear', evGoal: 'done', evHome: 'done', evVisit: 'contact',
     evFixed_engine: 'done', evFixed_battery: 'done', evFixed_scope: 'done', evFixed_tubes: 'done',
     arcSunk: 'wreck', arcOther: 'boom', evMiss: 'miss', evSeen: 'contact', arcSeen: 'contact', evHeard: 'hear',
     evAlert: 'warn', evBattery: 'power', evAground: 'scrape', arcEdge: 'warn', evRefill: 'loaded', evWaypoint: 'done', evStep: 'done',
@@ -44,7 +44,7 @@
   const weapon = (game) => root.CRAFT?.of?.(game.boat.type)?.weapon || 'torpedo';
 
   // --- Richtung und Entfernung ---
-  // where: { station, bearing } aus main.js. Im Periskop zählt die Blickrichtung, sonst der Kurs.
+  // where: { station, bearing, hydro, morse } aus main.js. hydro: Peilung am Horchgerät, morse: Es läuft ein Funkspruch ein. Im Periskop zählt die Blickrichtung, sonst der Kurs.
   const facing = (game, where) => (where?.station === 'look' && Number.isFinite(where.bearing) ? where.bearing : game.boat.heading);
   const HIDDEN = 1e5; // Schiffe mit unbekannter Entfernung liegen im Arcade-Modus absichtlich weit draußen
   function place(game, where, p) {
@@ -103,7 +103,7 @@
   const MENU = { ...SILENCE, waves: 0.55, wind: 0.35, wet: 0.35, ambient: [{ name: 'gull', every: 16 }, { name: 'foghorn', every: 32 }] };
   function mix(game, where) {
     if (!game) return where?.menu ? MENU : SILENCE;
-    const b = game.boat, up = SIM.isSurfaced(game), v = Math.abs(b.speed), down = !!game.arcade?.down, inside = where?.station === 'control', type = own(game);
+    const b = game.boat, up = SIM.isSurfaced(game), v = Math.abs(b.speed), down = !!game.arcade?.down, phones = where?.station === 'radio', inside = where?.station === 'control' || phones, type = own(game);
     const deep = clamp((b.depth - 4) / 40, 0, 1), ambient = [];
     const m = {
       ...SILENCE, ambient, screws: [],
@@ -115,6 +115,15 @@
     else if (!down && SIM.snorkeling(game)) m.engine = { loop: type.engine, rate: clamp(type.pitch * (0.5 + v * type.gear * 1.6), 0.3, 2.2), gain: type.loud * (0.25 + 0.45 * clamp(v / 3.5, 0, 1)), cut: 1100 };
     else if (!down && v > 0.1) m.engine = { loop: 'electric', rate: clamp(type.pitch * (0.5 + v * 0.22), 0.3, 2.2), gain: type.loud * (0.25 + 0.6 * clamp(v / 3.5, 0, 1)), cut: 3000 };
 
+    // Im Funkraum trägt der Horcher Kopfhörer: Alles andere tritt zurück, und laut ist nur, worauf das Horchgerät zeigt
+    if (phones) {
+      m.room = 0.35; if (m.engine) m.engine.gain *= 0.35;
+      if (where.morse) ambient.push({ name: 'morse', every: 0.85, steady: true });
+      for (const q of SIM.hydrophone(game, where.hydro)) {
+        const kind = craftOf(game.ships.find((x) => x.id === q.id)), gain = Math.sqrt(q.level);
+        if (gain > 0.06) m.screws.push({ id: q.id, loop: kind.screw, rate: clamp(kind.turns, 0.4, 2.2), gain, pan: clamp(q.off / 30, -0.7, 0.7) });
+      }
+    }
     // Schrauben anderer Schiffe: nur, was das eigene Boot auch bemerkt. Ganz nah geht es durch die Bordwand.
     const ears = (up ? 0.5 : 1) * (where?.station === 'sea' || up ? 1 : 0.7);
     for (const s of game.ships) {
@@ -125,7 +134,7 @@
         continue;
       }
       const at = place(game, where, s), close = !game.arcade && at.range < 700;
-      if (!c?.seen && !c?.heard && !close) continue;
+      if (phones || (!c?.seen && !c?.heard && !close)) continue;
       const kind = craftOf(s), quiet = kind.screw === 'sub' ? 0.6 : 1, gain = near(at.range, up ? 1600 : 6000) * ears * quiet;
       if (gain > 0.004) m.screws.push({ id: s.id, loop: kind.screw, rate: clamp(kind.turns * (0.8 + 0.06 * (s.v || 3)), 0.4, 2.2), gain, pan: at.pan });
       // Das suchende Wachboot horcht hörbar: je näher, desto schneller
