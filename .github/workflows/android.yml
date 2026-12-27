@@ -1,6 +1,6 @@
 name: Android
+# Läuft nur auf Anweisung: Im Alltag zählt die Web-Version. Start unter „Actions“, „Android“, „Run workflow“.
 on:
-  pull_request:
   workflow_dispatch:
 permissions:
   contents: read
