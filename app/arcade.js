@@ -270,6 +270,7 @@
     if (m.t === 'plane') ARENA.plane(a, slot, m);
     if (m.t === 'sonar') ARENA.sonar(a, slot);
     if (m.t === 'mend') ARENA.mend(a, slot, m.k, m.n);
+    if (m.t === 'load') ARENA.load(a, slot, m.i, m.act, m.kind);
     if (m.t === 'decoy') ARENA.decoy(a, slot);
   }
   function guestLeft(mine, slot) {
@@ -388,7 +389,7 @@
     heardAt = performance.now();
   }
   function toHost(data) {
-    if (room.host) { const { t, b } = data; if (t === 'order') ARENA.order(room.arena, room.me, data); if (t === 'look') ARENA.look(room.arena, room.me, b); if (t === 'fire') ARENA.fire(room.arena, room.me, b); if (t === 'bomb') ARENA.bomb(room.arena, room.me); if (t === 'plane') ARENA.plane(room.arena, room.me, data); if (t === 'sonar') ARENA.sonar(room.arena, room.me); if (t === 'mend') ARENA.mend(room.arena, room.me, data.k, data.n); if (t === 'decoy') ARENA.decoy(room.arena, room.me); } else room.links.get(-1)?.send(data);
+    if (room.host) { const { t, b } = data; if (t === 'order') ARENA.order(room.arena, room.me, data); if (t === 'look') ARENA.look(room.arena, room.me, b); if (t === 'fire') ARENA.fire(room.arena, room.me, b); if (t === 'bomb') ARENA.bomb(room.arena, room.me); if (t === 'plane') ARENA.plane(room.arena, room.me, data); if (t === 'sonar') ARENA.sonar(room.arena, room.me); if (t === 'mend') ARENA.mend(room.arena, room.me, data.k, data.n); if (t === 'load') ARENA.load(room.arena, room.me, data.i, data.act, data.kind); if (t === 'decoy') ARENA.decoy(room.arena, room.me); } else room.links.get(-1)?.send(data);
   }
   function flush() {
     for (const k of Object.keys(handwork)) { toHost({ t: 'mend', k, n: handwork[k] }); delete handwork[k]; }
@@ -452,6 +453,8 @@
 
   // Handgriffe im Maschinenraum, gesammelt bis zum nächsten Bild
   const mend = (k, n) => { if (game && !game.arcade.down) handwork[k] = (handwork[k] || 0) + n; };
+  // Handgriff im Torpedoraum oder Wahl des Rohrs, gleich abgeschickt: Der Schuss danach soll schon das neue Rohr nehmen
+  const load = (i, act, kind) => { if (game && !game.arcade.down) toHost({ t: 'load', i, act, kind }); };
   const decoy = () => { if (game && !game.arcade.down) toHost({ t: 'decoy' }); };
 
   function init(hooks) {
@@ -468,5 +471,5 @@
     addEventListener('pagehide', closeRoom);
     fromLink();
   }
-  root.ARCADE = { init, open, quit, endNow, tick, fire, bomb, plane, sonar, mend, decoy, note, get room() { return room; } };
+  root.ARCADE = { init, open, quit, endNow, tick, fire, bomb, plane, sonar, mend, load, decoy, note, get room() { return room; } };
 })(globalThis);
