@@ -359,7 +359,6 @@
     else if (isIOS && !embedded && !installed()) items.push([T('install'), iosGuide]);
     buttons($('menuButtons'), items.map(([text], i) => [text, i]), (i) => items[i][1]());
     $('menu').hidden = false;
-    freshen();
   }
   function pause() {
     // Die anderen spielen weiter, deshalb hält hier nichts an
@@ -532,15 +531,19 @@
     }
     if (told.size) say([...told].slice(-2).join(' '));
   }
-  // Sucht beim Start sofort nach einer neuen Fassung. Ist sie fertig geladen, startet sie im Hauptmenü von selbst,
-  // sonst beim nächsten Öffnen des Hauptmenüs. Eine laufende Fahrt oder Arcade-Runde wird nie unterbrochen.
-  let updated = false;
-  function freshen() { if (updated && !running && !ARCADE.room && !MAPS.open && !$('menu').hidden && $('sheet').hidden && $('arcade').hidden) { updated = false; location.reload(); } }
+  // Sucht beim Start und bei jeder Rückkehr in die App nach einer neuen Fassung. Ist sie fertig geladen, meldet das Hauptmenü sie.
+  // Erst der Knopf dort lädt neu, sonst gilt sie ab dem nächsten Start. Eine Fahrt oder Arcade-Runde wird nie unterbrochen.
   function keepFresh() {
-    const sw = navigator.serviceWorker, had = !!sw.controller;
-    sw.addEventListener('controllerchange', () => { if (had) { updated = true; freshen(); } });
-    sw.register('sw.js').then((r) => { if (had) return r.update(); }).catch(() => {});
+    const sw = navigator.serviceWorker;
+    let had = !!sw.controller; // Beim allerersten Besuch ist die geladene Fassung schon die neueste
+    sw.addEventListener('controllerchange', () => { if (had) $('update').hidden = false; had = true; });
+    sw.register('sw.js').then((r) => {
+      const look = () => r.update().catch(() => { /* Ohne Netz beim nächsten Mal */ });
+      if (had) look();
+      addEventListener('visibilitychange', () => { if (!document.hidden) look(); });
+    }).catch(() => {});
   }
+  $('updateNow').addEventListener('click', () => location.reload());
   let last = 0;
   function frame(now) {
     const real = Math.min(0.1, (now - last) / 1000 || 0); last = now;

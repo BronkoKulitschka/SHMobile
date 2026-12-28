@@ -106,7 +106,7 @@ Texte und Bilder für den Store liegen in `store/`, die Datenschutzerklärung in
 
 Nach jeder Änderung `git fetch origin main` und `npm run stamp` aufrufen. Das vergibt die Versionskennung, damit installierte Apps
 die neue Fassung als Ganzes laden. Dabei steigt auch die Versionsnummer, die unten im Hauptmenü steht: Sie ist
-immer eins höher als auf `main`. Bei Konflikten nach dem Zusammenführen einfach neu stempeln. Neue Dateien gehören zusätzlich in die Liste in `sw.js`.
+immer eins höher als auf `main`. Läuft beim Spieler noch die alte Fassung, zeigt das Hauptmenü „Neue Version verfügbar“ mit dem Knopf „Aktualisieren“. Bei Konflikten nach dem Zusammenführen einfach neu stempeln. Neue Dateien gehören zusätzlich in die Liste in `sw.js`.
 `js/main.js` repariert nur noch sehr alte Installationen. Die Schriften VT323 und
 Pixelify Sans stehen unter der SIL Open Font License (`fonts/`).
 
