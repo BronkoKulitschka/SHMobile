@@ -24,7 +24,7 @@ Vorbild für den Spielablauf. Name, Grafik, Schiffe, Texte und Regeln sind neu, 
   Am Horchgerät sucht man die Schiffe selbst: getaucht und langsam das Handrad drehen, bis es am lautesten ist und das grüne Auge sich schließt, dann „Notieren“.
   Es reicht 4 km weit und hört nicht durch Land. Wer nichts hört, muss näher heran oder um die Insel herum.
   Die Peilung liegt danach auf dem Zettel am Kartentisch. Schnelle Schrauben gehören zu Begleitbooten. In der Arcade-Runde gibt es den Raum nicht, dort horcht die Besatzung.
-- **Maschinenraum:** Ohne Eingriff fährt die Besatzung alles auf „Normal“. Selbst eingestellt werden Drehzahl, Kühlung, der Antrieb (Diesel oder E-Maschine)
+- **Maschinenraum:** Nur hier gibt man Fahrt, am Telegrafen. Alles Weitere fährt die Besatzung ohne Eingriff auf „Normal“. Selbst eingestellt werden Drehzahl, Kühlung, der Antrieb (Diesel oder E-Maschine)
   und die Verteilung der Kraft auf Schraube und Batterie. Hohe Drehzahl heizt, zu viel Hitze beschädigt den Motor. Die Kühlung kostet Fahrt und ist im Wasser zu hören.
   Laden geht nur aufgetaucht, die E-Maschine ist bis Periskoptiefe leiser. Lecks (Ventil im Kreis ziehen) und Sicherungen (antippen) repariert man selbst schneller als die Besatzung allein.
   Alle Werte stehen in `MACHINE` in `app/sim.js`. In der Arcade-Runde gibt es den Raum nicht.
@@ -42,7 +42,7 @@ Vorbild für den Spielablauf. Name, Grafik, Schiffe, Texte und Regeln sind neu, 
 - **Fahrzeuge:** Vor jeder Fahrt wählst du Küstenboot, Standardboot oder U-Kreuzer. In der Arcade-Lobby kommen
   Schnellboot, Korvette und Fischkutter dazu. Sie tauchen nicht und haben Wasserbomben.
   Korvette und Kutter schicken außerdem ein Suchflugzeug los, das U-Boote ungefähr meldet.
-- **Kompass, Fahrt, Tiefe:** in jeder Ansicht bedienbar. Auf „Tief“ leert sich die Batterie, oben lädt sie.
+- **Kompass, Tiefe:** in jeder Ansicht bedienbar. Die Fahrt gibt man nur im Maschinenraum am Telegrafen. Nur in der Arcade-Runde, die keinen Maschinenraum hat, stehen die Fahrtstufen unten. Auf „Tief“ leert sich die Batterie, oben lädt sie.
   Auf Periskoptiefe läuft der Diesel über den Schnorchel weiter, die Batterie bleibt gleich.
 
 Die Sprache (Deutsch oder Englisch) folgt der Gerätesprache und lässt sich im Hauptmenü umstellen.

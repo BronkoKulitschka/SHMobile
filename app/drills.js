@@ -4,6 +4,7 @@
 // steps: Bedingungen, die nacheinander erfüllt werden. Statt einer Funktion geht auch ein Objekt:
 //   done: Bedingung (fehlt sie, geht es mit dem Knopf „Weiter“ voran), mark: hervorgehobenes Element,
 //   view: Ansicht, in der er stattfindet. Ist eine andere offen, wird der Weg dorthin hervorgehoben,
+//   order: Der Maschinentelegraf im Maschinenraum blinkt, nur dort wird die Fahrt eingestellt,
 //   damage, machine: neue Werte für Schäden und Maschinenraum,
 //   spawn: Schiffe, die mit diesem Schritt erscheinen, remove: Schiffe, die verschwinden, suspicion: neuer Wert
 // safe: Man kann nicht gestellt werden,
@@ -13,16 +14,16 @@
   const CENTRE = { x: 2600, y: 4100 };
   const near = (s, p, r = 90) => Math.hypot(s.boat.x - p.x, s.boat.y - p.y) < r;
   const aims = (s, p) => turned(s.boat.targetHeading, Math.atan2(p.x - s.boat.x, s.boat.y - p.y) * 180 / Math.PI) <= 6;
-  const BUOYS = [{ x: 2600, y: 3750, step: 0 }, { x: 2950, y: 3500, step: 1 }, { x: 3250, y: 3900, step: 2 }];
+  const BUOYS = [{ x: 2600, y: 3750, step: 1 }, { x: 2950, y: 3500, step: 2 }, { x: 3250, y: 3900, step: 3 }];
   const MARK = { x: 3200, y: 3900, step: 6 };
   const turned = (a, b) => Math.abs(((a - b + 540) % 360 + 360) % 360 - 180);
 
   const DRILLS = {
-    steer: { view: 'sea', zoom: 2, start: {}, ships: [], buoys: BUOYS, steps: BUOYS.map((p) => (s) => near(s, p)) },
+    steer: { view: 'control', zoom: 2, start: {}, ships: [], buoys: BUOYS, steps: [{ view: 'engine', order: true, done: (s) => s.boat.throttle >= 3 }, ...BUOYS.map((p) => ({ view: p.step === 3 ? 'sea' : undefined, done: (s) => near(s, p) }))] },
     dive: { view: 'control', start: { throttle: 3 }, ships: [], steps: [
       (s) => s.boat.depth >= 11.5 && s.boat.depth <= 13,
       (s) => s.boat.depth >= 44,
-      (s) => s.boat.depth >= 40 && Math.abs(s.boat.speed) < 0.2,
+      { view: 'engine', order: true, done: (s) => s.boat.depth >= 40 && Math.abs(s.boat.speed) < 0.2 },
       (s) => s.boat.depth < 0.5,
     ] },
     engine: { view: 'engine', start: { throttle: 4 }, ships: [], steps: [
@@ -42,7 +43,7 @@
     shoot: { view: 'control', torpedoes: true, start: { depth: 12, depthOrder: 1 }, ships: [{ id: 'tanker', angle: 60, radius: 800 }], steps: [
       (s) => s.recorded.tanker >= 1, (s) => s.fired > 0, (s) => s.sunk > 0,
     ] },
-    evade: { view: 'sea', zoom: 2, start: { depth: 12, depthOrder: 1 }, suspicion: 0.65,
+    evade: { view: 'sea', zoom: 2, start: { depth: 12, depthOrder: 1, throttle: 3 }, suspicion: 0.65,
       ships: [{ id: 'wachboot', angle: 90, radius: 600 }],
       steps: [(s) => s.boat.depth >= 40, (s) => s.suspicion <= 0] },
     free: { view: 'control', safe: true, respawn: true, torpedoes: true, start: { depth: 12, depthOrder: 1 },
@@ -56,12 +57,13 @@
       {},
       { mark: '#battery' },
       { mark: '#alert' },
-      { mark: '#throttle', done: (s) => s.boat.throttle === 3 && s.boat.speed > 1.5 },
+      { view: 'engine', order: true, done: (s) => s.boat.throttle === 3 && s.boat.speed > 1.5 },
       { mark: '#dial', done: (s) => turned(s.boat.targetHeading, 90) <= 20 && turned(s.boat.heading, 90) <= 25 },
       { view: 'sea', done: (s) => s.drill.view === 'sea' },
       { view: 'sea', mark: '#tools button[data-value=angle]', done: (s) => near(s, MARK, 160) || aims(s, MARK) },
       { mark: '#time', done: (s) => near(s, MARK, 160) },
       { mark: '#depth button:nth-child(2)', done: (s) => s.boat.depth >= 11.5 && s.boat.depth <= 13 },
+      { view: 'engine', order: true, done: (s) => s.boat.throttle === 2 && s.boat.speed < 2 },
       { view: 'radio', spawn: ['tanker'], done: (s) => s.drill.view === 'radio' },
       { view: 'radio', mark: '#tools button[data-value=note]', done: (s) => s.heard.length > 0 },
       { view: 'control', done: (s) => s.drill.view === 'control' },
@@ -72,7 +74,7 @@
       { view: 'look', mark: '#tools button[data-value=fire]', done: (s) => s.fired > 0 },
       { view: 'look', mark: '#tools button[data-value=fire]', done: (s) => s.sunk > 0 },
       { mark: '#depth button:nth-child(3)', spawn: ['wachboot'], suspicion: 0.7, done: (s) => s.boat.depth >= 40 },
-      { mark: '#throttle', done: (s) => s.suspicion <= 0 },
+      { mark: '#dial', done: (s) => s.suspicion <= 0 },
       { mark: '#depth button:nth-child(1)', remove: ['wachboot'], done: (s) => s.boat.depth < 0.5 },
       {},
     ] };

@@ -84,6 +84,8 @@ test('Räder, Hebel und Telegraf lassen sich ziehen und tippen', () => {
     pull({ x: q.mix.x0 + 5, y: q.mix.cy }, { x: q.mix.x1 + 5, y: q.mix.cy }); assert.equal(s.machine.mix, 1);
     pull({ x: q.drive.x0, y: q.drive.cy }, { x: q.drive.x1, y: q.drive.cy }); assert.equal(s.machine.drive, 'electric');
     ENGINE.tap(s, { x: q.tele.cx, y: q.tele.cy - q.tele.r * 0.8 }, W, H); assert.equal(s.boat.throttle, 2);
+    ENGINE.tap(s, { x: q.tele.cx, y: q.tele.cy + q.tele.r * 0.8 }, W, H); assert.equal(s.boat.throttle, 2); // unten ist kein Feld
+    ENGINE.ring(s, 9); assert.equal(s.boat.throttle, 4); ENGINE.ring(s, -9); assert.equal(s.boat.throttle, 0);
     assert.equal(ENGINE.relax(s), true); const { heat, ...rest } = s.machine; assert.deepEqual(rest, { ...SIM.CREW });
     s.boat.depth = 45; assert.equal(pull({ x: q.drive.x0, y: q.drive.cy }, { x: q.drive.x1, y: q.drive.cy }), 'engDeep');
     assert.equal(ENGINE.down(s, { x: 2, y: 2 }, W, H), false);

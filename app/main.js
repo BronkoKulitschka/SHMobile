@@ -152,14 +152,15 @@
     });
   }
 
-  // Kurs auf eine Peilung, gesetzt von Brücke oder Periskop aus. Aus dem Stand geht es mit kleiner Fahrt los.
+  // Kurs auf eine Peilung, gesetzt von Brücke oder Periskop aus. Nur in der Arcade-Runde geht es aus dem Stand gleich mit kleiner Fahrt los.
   function courseTo(brg) {
     if (SIM.canLook(game) && !game.arcade?.down) setCourse(brg);
   }
   function setCourse(brg) {
     const b = game.boat, a = SIM.norm(brg), ahead = { x: b.x + Math.sin(a / 57.2958) * 1200, y: b.y - Math.cos(a / 57.2958) * 1200 };
-    if (b.throttle < 2) b.throttle = 2;
+    if (game.arcade && b.throttle < 2) b.throttle = 2;
     steer(a);
+    if (b.throttle === 1) return say(T('courseStopped', { a: deg(a) })); // Fahrt gibt es nur im Maschinenraum
     say(T(SIM.pathClear(b, ahead) ? 'courseTo' : 'courseLand', { a: deg(a) }));
   }
 
@@ -230,8 +231,7 @@
     else if (atEngine() && /^Arrow(Left|Right)$/.test(e.key)) ENGINE.nudge(game, 'trim', e.key === 'ArrowLeft' ? -1 : 1);
     else if (e.key === 'ArrowLeft') station === 'look' ? (VIEWS.scope.bearing -= 2) : steer(b.targetHeading - 5);
     else if (e.key === 'ArrowRight') station === 'look' ? (VIEWS.scope.bearing += 2) : steer(b.targetHeading + 5);
-    else if (e.key === 'ArrowUp') b.throttle = Math.min(4, b.throttle + 1);
-    else if (e.key === 'ArrowDown') b.throttle = Math.max(0, b.throttle - 1);
+    else if ((atEngine() || game.arcade) && /^Arrow(Up|Down)$/.test(e.key)) ENGINE.ring(game, e.key === 'ArrowUp' ? 1 : -1);
     else if (e.key === ' ' && station === 'look' && e.target.tagName !== 'BUTTON') shoot();
     else return;
     e.preventDefault(); refresh();
@@ -411,7 +411,7 @@
   const set = (id, text) => { if ($(id).textContent !== text) $(id).textContent = text; };
   function refresh() {
     const b = game.boat;
-    press($('time'), rate); press($('throttle'), b.throttle); depthOrders(); if (!ordersFor) press($('depth'), b.depthOrder);
+    press($('time'), rate); press($('throttle'), b.throttle); $('throttle').hidden = !game.arcade; depthOrders(); if (!ordersFor) press($('depth'), b.depthOrder);
     STATIONS.LIST.forEach((q, i) => { const el = $('doors').children[i], text = T(q.name(game)); if (el.textContent !== text) el.textContent = text; el.classList.toggle('news', !!q.news?.(game)); });
     const wide = atRadio() && RADIO.layout(W, deskHeight()).wide;
     $('game').classList.toggle('radio', atRadio()); $('game').classList.toggle('wide', wide); $('game').classList.toggle('engine', atEngine());

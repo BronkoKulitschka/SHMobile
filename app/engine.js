@@ -1,5 +1,6 @@
 // Maschinenraum: oben vier Anzeigen, in der Mitte Diesel, Kupplung und E-Maschine, unten die Bedienung.
 // Ohne Eingriff fährt die Besatzung wie immer. Wer selbst Hand anlegt, holt mehr Fahrt, Ladung oder Stille heraus und muss auf die Hitze achten.
+// Die Fahrt gibt man außerhalb der Arcade-Runde nur hier, am Maschinentelegrafen.
 // Alle Regeln stehen in sim.js unter „Maschinenraum“, hier sind nur Bild und Finger. Alles mit Endung px in Bildpunkten.
 (function (root) {
   const RAD = Math.PI / 180;
@@ -122,7 +123,7 @@
   function tap(s, p, W, H) {
     follow(s);
     const q = layout(W, H), k = part(q, p);
-    if (k === 'tele') { s.boat.throttle = order(q.tele, p); return null; }
+    if (k === 'tele') { if (Math.abs(angle({ x: q.tele.cx, y: q.tele.cy }, p)) < STEP * 2.8) s.boat.throttle = order(q.tele, p); return null; } // die untere Hälfte ist leer
     if (k === 'trim' || k === 'pump') { nudge(s, k, p.x < q[k].cx ? -1 : 1); return null; }
     if (k) return setLever(s, k, q[k], p);
     const leak = nearest(s, 'engine', q.valves, p, 24);
@@ -131,6 +132,8 @@
     if (fuse !== null) { choose(s, 'battery', fuse); return work(s, 'battery', 1); }
     return null;
   }
+  // Fahrtstufe hoch oder runter, für die Pfeiltasten
+  const ring = (s, n) => { s.boat.throttle = clamp(s.boat.throttle + n, 0, 4); };
   const nudge = (s, k, n) => setWheel(s, k, s.machine[k] + n * (k === 'trim' ? 0.05 : 0.1));
   // Alles wieder so, wie die Besatzung es fährt. false = der Diesel bekommt gerade keine Luft
   function relax(s) { const { drive, ...rest } = SIM.CREW; SIM.setMachine(s, rest); return s.machine.drive === drive || SIM.setMachine(s, { drive }); }
@@ -336,7 +339,8 @@
     machinery(g, q, s, t);
     const names = ['engRevs', 'engHeat', 'engCurrent', 'engNoise'];
     for (let i = 0; i < 4; i++) { const d = dial(q, i), shiver = look.needles[i] > 0.02 && dt ? (hash(Math.floor(t * 12) + i) - 0.5) * 0.008 : 0; needle(g, d.x, d.y, d.r, clamp(look.needles[i] + shiver, 0, 1), i === 1 && m.heat >= SIM.MACHINE.hot ? C.red : C.ink); label(d.x, q.dials.y + q.dials.h - 6, T(names[i]), 'steel'); }
-    telegraph(g, q.tele, s.boat.throttle, look.reply, t); label(q.tele.cx, Math.min(q.tele.cy + q.tele.r + 14, q.tele.y + q.tele.h - 6), T('throttle' + s.boat.throttle), 'steel lit');
+    telegraph(g, q.tele, s.boat.throttle, look.reply, t);
+    if (SIM.drillOf(s)?.steps[s.drill.step]?.order && Math.floor(t * 2) % 2 === 0) for (let a = 0; a < 360; a += 2) rect(g, q.tele.cx + Math.sin(a * RAD) * (q.tele.r + 4) - 1, q.tele.cy - Math.cos(a * RAD) * (q.tele.r + 4) - 1, 3, 3, C.lamp); label(q.tele.cx, Math.min(q.tele.cy + q.tele.r + 14, q.tele.y + q.tele.h - 6), T('throttle' + s.boat.throttle), 'steel lit');
     handwheel(g, q.trim, (m.trim - TRIM0) / (TRIM1 - TRIM0), C.red, Math.round((1 + m.trim) * 100)); label(q.trim.cx, q.trim.y + q.trim.h - 5, T('engTrim'), 'steel');
     handwheel(g, q.pump, m.pump, '#4a8a90', Math.round(m.pump * 100)); label(q.pump.cx, q.pump.y + q.pump.h - 5, T('engPump'), 'steel');
     const air = SIM.canLook(s), diesel = SIM.onDiesel(s), loads = SIM.charging(s);
@@ -345,6 +349,6 @@
   }
 
   VIEWS.engine = draw;
-  root.ENGINE = { layout, gauges, broken, trouble, report, down, move, up, tap, nudge, relax, heard, follow };
+  root.ENGINE = { layout, gauges, broken, trouble, report, down, move, up, tap, ring, nudge, relax, heard, follow };
   if (typeof module !== 'undefined') module.exports = root.ENGINE;
 })(globalThis);

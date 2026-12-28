@@ -79,6 +79,7 @@ header { display: flex; gap: 10px; align-items: center; padding: 6px 8px; }
 .dial p { text-align: center; margin-top: 4px; }
 .orders { display: grid; align-content: space-between; gap: 4px; }
 .seg { display: flex; gap: 2px; }
+.seg[hidden] { display: none; } /* Fahrtstufen: nur in der Arcade-Runde, sonst im Maschinenraum */
 .seg button { flex: 1; }
 #depth button { flex: 1 1 auto; }
 
