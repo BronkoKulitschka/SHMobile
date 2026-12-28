@@ -169,9 +169,12 @@
   let drag = null;
   // Kartentisch: Unten liegt die Werkzeugablage, die Karte bekommt den Rest
   const TRAY = 62, atRadio = () => station === 'radio', atTable = () => station === 'sea' && !game.arcade, deskHeight = () => (atTable() || atRadio() ? Math.max(1, H - Math.round(TRAY / scale)) : H);
+  // Jede Raste am Lineal ist kurz zu spüren, wo das Handy es kann
+  let clicked = 0;
+  function click(time) { if (time - clicked < 45) return; clicked = time; try { navigator.vibrate?.(10); } catch { /* nicht erlaubt */ } }
   const measuring = () => atTable() && TABLE.hand.tool === 'angle';
   const spot = (e) => { const box = view.getBoundingClientRect(); return { x: (e.clientX - box.left) / scale, y: (e.clientY - box.top) / scale }; };
-  view.addEventListener('pointerdown', (e) => { if (drag) return; view.setPointerCapture(e.pointerId); drag = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: 0, tool: atTable() ? TABLE.down(game, spot(e), W, deskHeight()) : atRadio() && RADIO.down(game, spot(e), W, deskHeight()) }; });
+  view.addEventListener('pointerdown', (e) => { if (drag) return; view.setPointerCapture(e.pointerId); drag = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: 0, tool: atTable() ? TABLE.down(game, spot(e), W, deskHeight(), e.timeStamp) : atRadio() && RADIO.down(game, spot(e), W, deskHeight()) }; });
   view.addEventListener('pointermove', (e) => {
     if (!drag || e.pointerId !== drag.id) return;
     const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
@@ -179,7 +182,12 @@
     if (station === 'look') VIEWS.scope.bearing = SIM.norm(VIEWS.scope.bearing - (dx / scale / VIEWS.focal(W)) * 57.3);
     if (atRadio() && drag.tool && drag.moved > 8) RADIO.move(game, spot(e), W, deskHeight());
     if (station === 'sea' && drag.moved > 8) {
-      if (drag.tool) return TABLE.move(game, spot(e), W, deskHeight());
+      if (drag.tool) {
+        const before = TABLE.hand.angle?.a, hint = TABLE.move(game, spot(e), W, deskHeight(), e.timeStamp);
+        if (hint) say(T(hint));
+        if (TABLE.hand.angle?.a !== before) click(e.timeStamp);
+        return;
+      }
       const k = VIEWS.mapScale(W, deskHeight()) * scale;
       VIEWS.map.follow = false; VIEWS.map.x -= dx / k; VIEWS.map.y -= dy / k;
     }
@@ -192,7 +200,7 @@
     if (atRadio()) return RADIO.tap(game, spot(e), W, deskHeight());
     const box = view.getBoundingClientRect();
     if (station === 'look') return courseTo(VIEWS.scope.bearing + Math.atan(((e.clientX - box.left) / scale - W / 2) / VIEWS.focal(W)) * 57.2958);
-    if (!game.arcade) return TABLE.tap(game, spot(e), W, deskHeight());
+    if (!game.arcade) { const hint = TABLE.tap(game, spot(e), W, deskHeight()); return hint && say(T(hint)); }
     const p = VIEWS.unproject((e.clientX - box.left) / scale, (e.clientY - box.top) / scale, W, H);
     if (planeAim) { planeAim = false; ARCADE.plane(p); return refresh(); }
     if (game.zone) Object.assign(p, ARENA.inZone(p, game.zone, 60));

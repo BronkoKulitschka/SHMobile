@@ -41,6 +41,25 @@ test('Lineal dreht sich mit dem Finger, ohne beim Anfassen zu springen', () => {
   close(TABLE.reading().value, 180, 0.01);
 });
 
+test('Lineal rastet bei jedem vollen Grad ein und dreht langsam feiner', () => {
+  const s = table(); TABLE.take(s, 'angle', W, H); TABLE.hand.angle.a = 90;
+  const c = px(s.boat), at = (a) => ({ x: c.x + Math.sin(a * Math.PI / 180) * 100, y: c.y - Math.cos(a * Math.PI / 180) * 100 });
+  // Zittern um ein halbes Grad bewegt nichts
+  assert.ok(TABLE.down(s, at(90), W, H, 0));
+  for (let i = 1; i < 40; i++) { TABLE.move(s, at(90 + (i % 2 ? 0.5 : -0.5)), W, H, i * 16); assert.equal(TABLE.reading().value, 90); }
+  TABLE.up();
+  // Langsam: 10 Grad in einer Sekunde ergeben drei Rasten, jede einzeln
+  const seen = new Set([90]); TABLE.down(s, at(90), W, H, 0);
+  for (let i = 1; i <= 60; i++) { TABLE.move(s, at(90 + i / 6), W, H, i * 1000 / 60); seen.add(TABLE.reading().value); }
+  TABLE.up(); assert.deepEqual([...seen], [90, 91, 92, 93]);
+  // Schnell: folgt dem Finger, auch über Nord hinweg
+  TABLE.hand.angle.a = 350; TABLE.down(s, at(350), W, H, 0);
+  for (let i = 1; i <= 10; i++) { TABLE.move(s, at(350 + i * 4), W, H, i * 16); assert.ok(Number.isInteger(TABLE.reading().value) && TABLE.reading().value < 360); }
+  TABLE.up(); close(TABLE.reading().value, 30, 1);
+  // Auch Tippen trifft ein volles Grad
+  TABLE.tap(s, at(123.4), W, H); assert.equal(TABLE.reading().value, 123);
+});
+
 test('Zwei Peillinien von verschiedenen Orten kreuzen sich beim Schiff', () => {
   const ship = { x: 6200, y: 5200 }, from = [{ x: 5000, y: 6900 }, { x: 4300, y: 5600 }].map((p) => ({ ...p, a: SIM.bearing(p, ship) })), p = TABLE.meet(...from);
   close(p.x, ship.x, 1); close(p.y, ship.y, 1);
@@ -63,6 +82,19 @@ test('Zirkel misst Meter', () => {
   const s = table(), goal = { x: 5900, y: 6900 }; TABLE.take(s, 'span', W, H);
   TABLE.tap(s, px(goal), W, H);
   close(TABLE.reading().value, 900, 10);
+});
+
+test('Zirkel öffnet nur bis zum Anschlag, seine Schenkel bleiben gleich lang', () => {
+  const s = table(), at = (dx) => ({ x: px(s.boat).x + dx, y: px(s.boat).y }), width = () => Math.hypot(...['x', 'y'].map((c) => px(TABLE.hand.span[1])[c] - px(TABLE.hand.span[0])[c]));
+  const legs = () => { const [a, b] = TABLE.hand.span.map(px), h = TABLE.hinge(a, b); return [a, b].map((p) => Math.hypot(p.x - h.x, p.y - h.y)); };
+  TABLE.take(s, 'span', W, H); let grip = px(TABLE.hand.span[1]).x - px(s.boat).x; const hints = [], long = legs()[0];
+  assert.ok(TABLE.down(s, at(grip), W, H));
+  for (let d = Math.abs(grip); d < 400; d += 10) { hints.push(TABLE.move(s, at(Math.sign(grip) * d), W, H)); for (const l of legs()) close(l, long, 0.01, 'Schenkel'); }
+  TABLE.up(); close(width(), 200, 0.01, 'Anschlag');
+  assert.equal(hints.filter(Boolean).join(), 'spanFull', 'der Hinweis kommt je Griff einmal');
+  // Heranzoomen vergrößert ihn als Ganzes, das Maß bleibt
+  const metres = TABLE.reading().value; VIEWS.map.zoom = 2; const [a, b] = TABLE.hand.span.map(px), h = TABLE.hinge(a, b);
+  close(legs()[0] / long, h.size, 0.01); assert.ok(h.size > 2); assert.equal(TABLE.reading().value, metres);
 });
 
 test('Meldezettel nennt Peilungen, die Linien bleiben beim Speichern erhalten', () => {
