@@ -15,6 +15,8 @@ Vorbild für den Spielablauf. Name, Grafik, Schiffe, Texte und Regeln sind neu, 
   in der freien Fahrt, in der Arcade-Lobby und als Vorlage im Karteneditor. Dazu kommt die erfundene Inselwelt.
 - **Begleitboote:** Sie suchen dich nach jedem Treffer mit Wasserbomben, aufgetaucht mit dem Geschütz. Schleichfahrt, Tiefe und
   Köder helfen beim Entkommen. Beschädigte Anlagen repariert die Besatzung, die Reihenfolge bestimmst du in der Übersicht.
+- **Zusammenstöße:** Wer ein Schiff berührt, bekommt Schaden, je schneller desto mehr, und wird bemerkt. Nur auf „Tief“ passt das Boot darunter durch.
+  Vor einem Zusammenstoß mit einem bemerkten Schiff warnt die Besatzung. In der Arcade-Runde trifft es beide Spieler, Punkte gibt es dafür nicht (`RAM` in `app/sim.js`, `ram` in `app/arena.js`).
 - **Hafen:** Die Rückkehr in den Hafen beendet einen erfüllten Auftrag. Vorher gibt es dort neue Torpedos, Köder und eine Reparatur.
 - **Übersicht:** Boot und Besatzung im Schnittbild. Räume mit Schild betritt man durch Antippen, „Zur Übersicht“ führt zurück.
   Der Kartentisch steht in der Zentrale, Periskop und Brücke sind im Turm, der Funkraum liegt daneben.

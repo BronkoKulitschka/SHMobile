@@ -153,3 +153,16 @@ test('Zu zweit ist das Revier kleiner und die Startplätze haben freie Bahn zuei
     assert.ok(SIM.dist(p.boat, o.boat) > 2500);
   }
 });
+
+test('Zusammenstoß zweier Spieler: gleicher Schaden, keine Punkte, einmal je Stoß', () => {
+  const a = ARENA.newArena([0, 1], { random: () => 0.5, crafts: { 0: 'cruiser', 1: 'speedboat' } }), [p, q] = a.players;
+  a.time = 100; p.safeUntil = q.safeUntil = 0;
+  Object.assign(p.boat, { x: 3000, y: 4200, heading: 90, targetHeading: 90, throttle: 4, speed: 8 });
+  Object.assign(q.boat, { x: 3300, y: 4200, heading: 270, targetHeading: 270, throttle: 4, speed: 8 });
+  for (let i = 0; i < 40; i++) ARENA.step(a, 0.25);
+  for (const o of [p, q]) { assert.equal(o.boat.hull, o.boat.maxHull - ARENA.RULES.damage.ram); assert.equal(o.score, 0); assert.equal(o.events.filter((e) => e.key === 'evRam').length, 1); }
+  // Ein zweiter Stoß mit schwachem Rumpf versenkt, ohne dass jemand gewinnt
+  p.boat.hull = 1; a.rammed.clear(); Object.assign(q.boat, { x: p.boat.x + 30, y: p.boat.y });
+  ARENA.step(a, 0.1);
+  assert.ok(p.sunkAt !== null); assert.equal(q.score, 0); assert.equal(a.endAt, null); assert.equal(ARENA.viewFor(a, 0).arcade.ram, true);
+});

@@ -408,8 +408,8 @@
   function note() {
     if (!game) return '';
     if (game.arcade.quiet) return T('arcQuiet');
-    if (game.arcade.won && game.arcade.down) return T('arcSunk', { ship: I18N.pickText(SIM.defs[game.arcade.by].name) });
-    return game.arcade.down ? T('arcDown', { ship: I18N.pickText(SIM.defs[game.arcade.by].name), n: game.arcade.down }) : '';
+    if (game.arcade.won && game.arcade.down) return T(game.arcade.ram ? 'arcRammed' : 'arcSunk', { ship: I18N.pickText(SIM.defs[game.arcade.by].name) });
+    return game.arcade.down ? T(game.arcade.ram ? 'arcRamDown' : 'arcDown', { ship: I18N.pickText(SIM.defs[game.arcade.by].name), n: game.arcade.down }) : '';
   }
   const fire = (bearing) => { if (game && !game.arcade.down) toHost({ t: 'fire', b: bearing }); };
 

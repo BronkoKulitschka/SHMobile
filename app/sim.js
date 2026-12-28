@@ -26,6 +26,9 @@
   const GUN = { speed: 60, range: 1200 };
   // Wasserbomben und Geschütz der Begleitboote. blast: [Abstand, Schaden], deaf: So nah hören sie vor eigenem Lärm nichts
   const ATTACK = { fuse: 7, pattern: 3, gap: 3, wait: 60, out: 600, reach: 70, deaf: 85, blast: [[28, 4], [55, 2], [90, 1]], gunRange: 1500, gunWait: 7, gunAt: 0.6, shell: 2 };
+  // Zusammenstöße: Höchstens so viel Tiefenunterschied, auf „Tief“ passt das Boot unter jedem Schiff durch.
+  // standoff: So weit bleiben Begleitboote von einem aufgetauchten Boot weg. warn: So viele Sekunden vorher warnt der Ausguck
+  const RAM = { depth: 15, points: 5, standoff: 220, warn: 24, quiet: 45 };
   const DECOY = { seconds: 45, wait: 20 };
   const SYSTEMS = ['engine', 'battery', 'scope', 'tubes'];
   const FIXED = { engine: 'evFixed_engine', battery: 'evFixed_battery', scope: 'evFixed_scope', tubes: 'evFixed_tubes' };
@@ -340,7 +343,7 @@
       if (ship.out && (n < 0 || isSurfaced(s) || s.time >= ship.bombAt)) delete ship.out;
       const to = ship.out || goal, away = dist(ship, to);
       ship.v = 0;
-      if (away < 15) continue;
+      if (away < 15 || (n >= 0 && isSurfaced(s) && dist(ship, s.boat) < RAM.standoff)) continue; // Ein Boot an der Oberfläche beschießen sie, statt es zu rammen
       ship.heading = turn(ship.heading, bearing(ship, to), 9 * dt);
       const v = Math.min(5.5, away / 10);
       const nx = ship.x + Math.sin(ship.heading * RAD) * v * dt;
@@ -348,6 +351,66 @@
       if (depthAt(nx, ny) > 4) { ship.x = nx; ship.y = ny; ship.v = v; } else ship.heading = norm(ship.heading + 14 * dt);
     }
     if (s.lost.length) s.ships = s.ships.filter((x) => !s.lost.includes(x.id));
+  }
+
+  // --- Zusammenstöße ---
+  // a und b brauchen x, y, heading, length und depth. null = sie berühren sich nicht,
+  // sonst { x, y, gap }: Richtung, in die a ausweichen muss, und wie weit
+  function touch(a, b) {
+    const room = (a.length + b.length) * 0.075; // halbe Breite beider Rümpfe, wie in art.js gezeichnet
+    if (Math.abs(a.depth - b.depth) >= RAM.depth || dist(a, b) > (a.length + b.length) / 2) return null;
+    // Rümpfe als Strecken von Heck bis Bug mit runden Enden
+    const keel = (o) => { const n = o.length * 0.425, dx = Math.sin(o.heading * RAD) * n, dy = -Math.cos(o.heading * RAD) * n; return [{ x: o.x - dx, y: o.y - dy }, { x: o.x + dx, y: o.y + dy }]; };
+    const nearest = (p, [u, v]) => { const dx = v.x - u.x, dy = v.y - u.y, k = clamp(((p.x - u.x) * dx + (p.y - u.y) * dy) / (dx * dx + dy * dy), 0, 1); return { x: u.x + dx * k, y: u.y + dy * k }; };
+    const side = (p, [u, v]) => (v.x - u.x) * (p.y - u.y) - (v.y - u.y) * (p.x - u.x);
+    const A = keel(a), B = keel(b);
+    const pairs = [...A.map((p) => [p, nearest(p, B)]), ...B.map((p) => [nearest(p, A), p])].map(([p, q]) => ({ x: p.x - q.x, y: p.y - q.y, d: dist(p, q) })).sort((p, q) => p.d - q.d);
+    const crossed = side(A[0], B) * side(A[1], B) < 0 && side(B[0], A) * side(B[1], A) < 0;
+    if (!crossed && pairs[0].d >= room) return null;
+    if (!crossed && pairs[0].d > 0.01) return { x: pairs[0].x / pairs[0].d, y: pairs[0].y / pairs[0].d, gap: room - pairs[0].d };
+    // Die Rümpfe liegen übereinander: quer zu b hinaus, zu der Seite, auf der a schon liegt
+    const s = side(a, B) >= 0 ? 1 : -1, h = b.heading * RAD;
+    return { x: Math.cos(h) * s, y: Math.sin(h) * s, gap: room };
+  }
+  // Geschwindigkeit, mit der zwei Rümpfe aufeinandertreffen. speed: Fahrt in Richtung des Bugs
+  function impact(a, b) {
+    const vx = (o) => Math.sin(o.heading * RAD) * o.speed, vy = (o) => -Math.cos(o.heading * RAD) * o.speed;
+    return Math.hypot(vx(a) - vx(b), vy(a) - vy(b));
+  }
+  // Schiebt ein Boot aus einem fremden Rumpf, aber nie auf Land
+  function shove(b, hit) {
+    const x = clamp(b.x + hit.x * hit.gap, 50, WORLD.size - 50), y = clamp(b.y + hit.y * hit.gap, 50, WORLD.size - 50);
+    if (depthAt(x, y) >= 5) { b.x = x; b.y = y; }
+  }
+  const hullAt = (ship) => ({ x: ship.x, y: ship.y, heading: ship.heading, speed: ship.v || 0, length: defs[ship.id].length, depth: 0 });
+  function stepRamming(s, events) {
+    const b = s.boat, length = craftOf(b).length;
+    s.rammed = (s.rammed || []).filter((id) => s.ships.some((x) => x.id === id && x.sunkAt === undefined && dist(x, b) < (defs[id].length + length) / 2 + 40));
+    for (const ship of s.ships) {
+      if (ship.sunkAt !== undefined || dist(ship, b) > 700) continue;
+      const other = hullAt(ship), me = { ...b, length }, hit = touch(me, other);
+      if (!hit) { if (approaching(s, ship, me, other)) { s.warned = s.time; events.push({ type: 'close', key: 'evClose' }); } continue; }
+      const hard = impact(me, other);
+      shove(b, hit);
+      if (s.rammed.includes(ship.id)) continue; // Derselbe Stoß richtet nur einmal Schaden an
+      s.rammed.push(ship.id);
+      b.speed = 0; b.throttle = 1; s.waypoint = null;
+      events.push({ type: 'ram', key: 'evRam', ship: ship.id });
+      if (s.drill) continue;
+      // So ein Stoß bleibt nicht unbemerkt
+      if (ship.group !== undefined) s.alarm[ship.group] = s.time + 240;
+      s.suspicion = Math.max(s.suspicion, 0.8); s.lastKnown = { x: b.x, y: b.y };
+      harm(s, clamp(Math.round(hard / 2), 1, RAM.points), events, 'ram');
+      if (s.status !== 'playing') return;
+    }
+  }
+  // Kommt ein Schiff, das die Besatzung sieht oder hört, auf Kollisionskurs heran?
+  function approaching(s, ship, me, other) {
+    const c = s.contacts[ship.id];
+    if (s.drill || (!c?.seen && !c?.heard) || s.rammed.includes(ship.id) || s.time - (s.warned ?? -1e6) < RAM.quiet) return false;
+    const later = (o, t) => ({ ...o, x: o.x + Math.sin(o.heading * RAD) * o.speed * t, y: o.y - Math.cos(o.heading * RAD) * o.speed * t });
+    for (let t = 2; t <= RAM.warn; t += 2) if (touch(later(me, t), later(other, t))) return true;
+    return false;
   }
 
   // --- Angriff der Begleitboote, Schäden und Reparatur ---
@@ -391,15 +454,15 @@
       return false;
     });
   }
-  function harm(s, n, events) {
+  function harm(s, n, events, reason = 'hull') {
     if (s.status !== 'playing') return;
     s.boat.hull = Math.max(0, s.boat.hull - n);
-    if (!s.boat.hull) { s.status = 'lost'; s.reason = 'hull'; events.push({ type: 'end' }); return; }
+    if (!s.boat.hull) { s.status = 'lost'; s.reason = reason; events.push({ type: 'end' }); return; }
     if (n > 1 || random(s) < 0.4) {
       const k = SYSTEMS[Math.floor(random(s) * SYSTEMS.length)];
       s.damage[k] = Math.min(1, s.damage[k] + 0.25 * n);
     }
-    events.push({ type: 'hurt', key: 'evHurt' });
+    if (reason !== 'ram') events.push({ type: 'hurt', key: 'evHurt' }); // den Zusammenstoß meldet evRam schon
   }
   // Die Besatzung repariert immer eine Anlage zur Zeit: die gewählte, sonst die am schwersten beschädigte
   const repairing = (s) => (s.damage[s.repair] > 0 ? s.repair : SYSTEMS.reduce((best, k) => (s.damage[k] > (best ? s.damage[best] : 0) ? k : best), null));
@@ -593,6 +656,8 @@
     s.time += dt;
     stepBoat(s, dt, events);
     stepShips(s, dt, events);
+    stepRamming(s, events);
+    if (s.status !== 'playing') return events;
     stepTorpedoes(s, dt, events);
     stepContacts(s, events);
     stepRecording(s, dt, view, events);
@@ -605,8 +670,8 @@
     return events;
   }
 
-  const SIM = { THROTTLE, DEPTHS, RANGE, TORPEDO, GUN, SINK_SECONDS, SYSTEMS, ATTACK, DECOY, DAY, defs, isEscort, night, sight, routeLength, makePath, pathPoint, pathOf, classicPlan, clamp, norm, angleDiff, dist, bearing, coastRadius, depthAt, pathClear, lineClear, usable,
-    routePoint, escortStation, goalState, met, goalsMet, bonusMet, repairing, dropDecoy, hullOf, newGame, newDrill, drillOf, nextStep, targetCount, upgrade, canShoot, fire, launch, moveTorpedo, torpedoHits, leadBearing, aimBearing, step, stepBoat, isSurfaced, canLook, snorkeling, noticeRange, listening, hydrophone, onTarget, noteBearing, SECTOR, sectorOf, sectors };
+  const SIM = { THROTTLE, DEPTHS, RANGE, TORPEDO, GUN, SINK_SECONDS, SYSTEMS, ATTACK, RAM, DECOY, DAY, defs, isEscort, night, sight, routeLength, makePath, pathPoint, pathOf, classicPlan, clamp, norm, angleDiff, dist, bearing, coastRadius, depthAt, pathClear, lineClear, usable,
+    routePoint, escortStation, goalState, met, goalsMet, bonusMet, repairing, dropDecoy, hullOf, newGame, newDrill, drillOf, nextStep, targetCount, upgrade, canShoot, fire, launch, moveTorpedo, torpedoHits, leadBearing, aimBearing, step, stepBoat, touch, impact, shove, isSurfaced, canLook, snorkeling, noticeRange, listening, hydrophone, onTarget, noteBearing, SECTOR, sectorOf, sectors };
   root.SIM = SIM;
   if (typeof module !== 'undefined') module.exports = SIM;
 })(globalThis);

@@ -2,6 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 const WORLD = require('../app/world.js');
 const SIM = require('../app/sim.js');
+const { DRILLS } = require('../app/drills.js');
 
 function run(s, seconds, view, each) {
   const events = [];
@@ -233,4 +234,47 @@ test('Am Kartenrand gibt es einmal Bescheid', () => {
   let y = 200; while (SIM.depthAt(9900, y) < 20 || SIM.depthAt(9990, y) < 20) y += 50;
   place(s, 9900, y); s.boat.heading = s.boat.targetHeading = 90; s.boat.throttle = 3;
   assert.equal(run(s, 120, null).filter((e) => e.key === 'evEdge').length, 1);
+});
+
+// Fahrt mit einem einzigen Schiff, das vor dem Boot quer liegt. depth: 0 oben, 1 Periskop, 2 tief
+function ahead(depth, gap = 300) {
+  const s = SIM.newGame(), ship = s.ships.find((x) => !SIM.isEscort(x.id)); s.ships = [ship];
+  SIM.step(s, 0.25, null);
+  const a = SIM.norm(ship.heading + 90), late = (ship.v * gap) / (depth ? 3.5 : 8);
+  place(s, ship.x + Math.sin(ship.heading / 57.2958) * late - Math.sin(a / 57.2958) * gap, ship.y - Math.cos(ship.heading / 57.2958) * late + Math.cos(a / 57.2958) * gap);
+  Object.assign(s.boat, { heading: a, targetHeading: a, throttle: 4, speed: depth ? 3.5 : 8, depth: SIM.DEPTHS[depth].depth, depthOrder: depth });
+  return s;
+}
+
+test('Zusammenstoß: Schaden, Halt und Alarm, aber jeder Stoß zählt nur einmal', () => {
+  const s = ahead(0), events = run(s, 60, null), keys = events.map((e) => e.key);
+  assert.equal(keys.filter((k) => k === 'evRam').length, 1);
+  assert.ok(keys.indexOf('evClose') >= 0 && keys.indexOf('evClose') < keys.indexOf('evRam'), 'keine Warnung');
+  assert.ok(s.boat.hull < s.boat.maxHull && s.boat.hull >= s.boat.maxHull - SIM.RAM.points);
+  assert.ok(s.boat.throttle === 1);
+});
+
+test('Auf „Tief“ fährt das Boot unter Schiffen durch, auf Periskoptiefe nicht', () => {
+  const near = (s) => { let d = Infinity; const e = run(s, 200, null, () => { d = Math.min(d, SIM.dist(s.boat, s.ships[0])); }); return { d, ram: e.some((q) => q.key === 'evRam') }; };
+  const deep = near(ahead(2)), scope = near(ahead(1));
+  assert.ok(deep.d < 30, String(deep.d)); assert.equal(deep.ram, false);
+  assert.equal(scope.ram, true);
+});
+
+test('Ein Zusammenstoß kann das Boot kosten, in Übungen schadet er nicht', () => {
+  const s = ahead(0); s.boat.hull = 1; run(s, 60, null);
+  assert.deepEqual([s.status, s.reason], ['lost', 'ram']);
+  const d = SIM.newDrill(Object.keys(DRILLS).find((id) => DRILLS[id].ships?.length && id !== 'tutorial')), hull = d.boat.hull;
+  SIM.step(d, 0.25, null); Object.assign(d.boat, { x: d.ships[0].x + 5, y: d.ships[0].y, depth: 0 });
+  assert.ok(SIM.step(d, 0.25, null).some((e) => e.key === 'evRam'));
+  assert.deepEqual([d.boat.hull, d.status], [hull, 'playing']);
+});
+
+test('Rümpfe berühren sich nur, wo sie wirklich liegen', () => {
+  const o = (x, y, heading, depth = 0) => ({ x, y, heading, depth, length: 100 });
+  assert.equal(SIM.touch(o(0, 0, 0), o(40, 0, 0)), null); // Seite an Seite mit Abstand
+  assert.ok(SIM.touch(o(0, 0, 0), o(10, 0, 0)).x < 0); // zu nah: nach Westen ausweichen
+  assert.ok(SIM.touch(o(0, 0, 0), o(40, 0, 90))); // Bug in der Seite
+  assert.ok(SIM.touch(o(0, 0, 0), o(0, 0, 90)).gap > 0);
+  assert.equal(SIM.touch(o(0, 0, 0, 45), o(0, 0, 90)), null);
 });

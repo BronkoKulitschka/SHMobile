@@ -103,7 +103,7 @@
     function result(game, min) {
       const won = game.status === 'won', plan = game.plan, mission = MISSIONS.find(plan.id), type = game.boat.type;
       const lines = [scene(won ? (mission ? 'victory' : 'harbour') : 'lost', { type })];
-      if (!won) lines.push(T(game.reason === 'escaped' ? 'lostEscaped' : 'lostHull'));
+      if (!won) lines.push(T({ escaped: 'lostEscaped', ram: 'lostRam' }[game.reason] || 'lostHull'));
       const title = T(won ? 'wonTitle' : 'failedTitle'), sunk = `${T('sunk')}: ${game.sunk}`, time = T('resultMin', { n: min });
       if (plan.id === 'chart') return sheet(title, [...lines, sunk, time], [[T('chBack'), () => ui.afterChart(plan)], [T('mainMenu'), showMenu]]);
       if (!mission) return sheet(title, [...lines, sunk, time], [[T(won ? 'wonAgain' : 'retry'), freeTrip], [T('mainMenu'), showMenu]]);
