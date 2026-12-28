@@ -5,10 +5,10 @@
 //   done: Bedingung (fehlt sie, geht es mit dem Knopf „Weiter“ voran), mark: hervorgehobenes Element,
 //   view: Ansicht, in der er stattfindet. Ist eine andere offen, wird der Weg dorthin hervorgehoben,
 //   order: Der Maschinentelegraf im Maschinenraum blinkt, nur dort wird die Fahrt eingestellt,
-//   damage, machine: neue Werte für Schäden und Maschinenraum,
+//   damage, machine: neue Werte für Schäden und Maschinenraum, unload: Rohr 1 ist leer,
 //   spawn: Schiffe, die mit diesem Schritt erscheinen, remove: Schiffe, die verschwinden, suspicion: neuer Wert
 // safe: Man kann nicht gestellt werden,
-// torpedoes: Schießen erlaubt, der Vorrat füllt sich von selbst auf,
+// torpedoes: Schießen erlaubt, der Vorrat geht nie aus. serve: Sind alle Rohre leer, lädt ausnahmsweise die Besatzung,
 // respawn: versenkte Schiffe tauchen wieder auf.
 (function (root) {
   const CENTRE = { x: 2600, y: 4100 };
@@ -45,7 +45,7 @@
     listen: { view: 'radio', start: { depth: 12, depthOrder: 1 },
       ships: [{ id: 'tanker', angle: 70, radius: 1100 }, { id: 'wachboot', angle: 230, radius: 1100 }], safe: true,
       steps: [{ view: 'radio', done: (s) => s.heard.some((q) => !q.fast) }, { view: 'radio', done: (s) => s.heard.some((q) => q.fast) }] },
-    shoot: { view: 'control', torpedoes: true, start: { depth: 12, depthOrder: 1 }, ships: [{ id: 'tanker', angle: 60, radius: 800 }], steps: [
+    shoot: { view: 'control', torpedoes: true, serve: true, start: { depth: 12, depthOrder: 1 }, ships: [{ id: 'tanker', angle: 60, radius: 800 }], steps: [
       (s) => s.recorded.tanker >= 1, (s) => measured(s), (s) => adjusted(s), (s) => s.fired > 0, (s) => s.sunk > 0,
     ] },
     range: { view: 'look', torpedoes: true, zoom: 1, start: { depth: 12, depthOrder: 1 }, ships: [{ id: 'tanker', angle: 40, radius: 1200 }], steps: [
@@ -55,6 +55,13 @@
       { view: 'sea', mark: '#tools button[data-value=span]', done: (s) => s.table?.crosses.some((q) => q.t !== undefined && plotted(s, q)) },
       { view: 'look', done: (s) => adjusted(s) },
     ] },
+    load: { view: 'torpedo', start: { depth: 12, depthOrder: 1 }, ships: [], steps: [
+      { view: 'torpedo', unload: true, done: (s) => s.bay.tubes[0].step >= 1 },
+      { view: 'torpedo', done: (s) => s.bay.tubes[0].step >= 2 },
+      { view: 'torpedo', done: (s) => s.bay.tubes[0].step >= 3 },
+      { view: 'torpedo', done: (s) => s.bay.tubes[0].fill >= 1 },
+      { view: 'torpedo', damage: { tubes: 0.25 }, done: (s) => !s.damage.tubes },
+    ] },
     evade: { view: 'sea', zoom: 2, start: { depth: 12, depthOrder: 1, throttle: 3 }, suspicion: 0.65,
       ships: [{ id: 'wachboot', angle: 90, radius: 600 }],
       steps: [(s) => s.boat.depth >= 40, (s) => s.suspicion <= 0] },
@@ -63,7 +70,7 @@
       steps: [] },
   };
   // Das Tutorial führt einmal durch alles, was man für einen Einsatz braucht
-  DRILLS.tutorial = { view: 'control', zoom: 1, safe: true, torpedoes: true, start: {}, buoys: [MARK],
+  DRILLS.tutorial = { view: 'control', zoom: 1, safe: true, torpedoes: true, serve: true, start: {}, buoys: [MARK],
     ships: [{ id: 'tanker', angle: 20, radius: 1000, later: true }, { id: 'wachboot', angle: 200, radius: 700, later: true }],
     steps: [
       {},

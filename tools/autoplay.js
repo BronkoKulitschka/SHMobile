@@ -58,10 +58,16 @@ function deepest(b) {
   return best;
 }
 
+// Der nächste Handgriff im Torpedoraum
+function loadNext(s) {
+  const { tubes, rack } = s.bay, i = Math.max(tubes.findIndex((q) => q.step > 0 && q.step < 4), 0);
+  return SIM.work(s, i, ['open', 'load', 'shut', 'flood'][tubes[i].step], rack.fast ? 'fast' : 'quiet');
+}
+
 // Spielt wie ein geübter Mensch: oben anfahren, getaucht lauern, schießen, tief weg, nach Hause.
 function play(s, limit = 9000) {
   const b = s.boat, end = s.time + limit;
-  let evade = false, back = 0;
+  let evade = false, back = 0, busy = 0;
   const way = planner();
   while (s.status === 'playing' && s.time < end) {
     let view = null;
@@ -102,6 +108,11 @@ function play(s, limit = 9000) {
     }
     if (s.aground) back = s.time + 40; // festgefahren: auf der Stelle ins tiefste Wasser drehen, dann hinaus
     if (s.time < back) { b.targetHeading = deepest(b); b.throttle = Math.abs(SIM.angleDiff(b.targetHeading, b.heading)) < 25 ? 3 : 1; }
+    // Leere Rohre: Er verlässt das Periskop und lädt, für jeden Handgriff braucht er ein paar Sekunden
+    if (s.bay && !SIM.readyTubes(s) && s.ammo && (!evade || guard > 600)) {
+      view = null; b.scopeUp = false;
+      if (s.time > busy) { busy = s.time + 3; loadNext(s); }
+    }
     SIM.step(s, 0.25, view);
   }
   return s;

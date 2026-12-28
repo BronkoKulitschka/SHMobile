@@ -51,6 +51,13 @@ header { display: flex; gap: 10px; align-items: center; padding: 6px 8px; }
 #tools button { min-width: 44px; background: var(--petrol); padding-inline: 10px; }
 
 #tools button[data-value=fire] { background: var(--red); min-width: 96px; }
+/* Rohrwahl an Periskop und Brücke: Lampe zeigt den Zustand, der Streifen unten die Sorte */
+#tools .tubes { display: flex; gap: 2px; pointer-events: auto; }
+#tools .tubes button { display: grid; justify-items: center; align-content: center; gap: 3px; min-width: 44px; padding: 0; line-height: .8; box-shadow: inset 0 -5px 0 var(--kind, #0003), inset 0 2px 0 #fff3; }
+#tools .tubes button::before { content: ''; width: 10px; height: 10px; background: #5a3a34; outline: 2px solid var(--ink); }
+#tools .tubes .busy::before { background: var(--sun); } #tools .tubes .ready::before { background: #7fe0a4; }
+#tools .tubes .fast { --kind: var(--red-light); } #tools .tubes .quiet { --kind: #7fc4c8; }
+#tools .tubes button[aria-pressed=true] { background: var(--bone); color: var(--ink); }
 #tools button[data-value=sonar], #tools button[data-value=course] { min-width: 96px; }
 #tools button:disabled { background: var(--ink); color: #c3b795; }
 
@@ -59,6 +66,7 @@ header { display: flex; gap: 10px; align-items: center; padding: 6px 8px; }
   #tools { left: 8px; grid-template-columns: auto auto; justify-content: space-between; grid-auto-flow: dense; pointer-events: none; }
   #tools button { grid-column: 2; pointer-events: auto; }
   #tools button:is([data-value=course], [data-value=fire], [data-value=sonar], [data-value=clear], [data-value=plane]) { grid-column: 1; justify-self: start; }
+  #tools .tubes { grid-column: 1; justify-self: start; }
   /* Links unten steht die Trommel für die Entfernung */
   [data-station=look]:not(.fast) #bottom { left: 70px; }
   [data-station=look]:not(.fast) #tools button[data-value=bow] { display: none; }
@@ -169,6 +177,7 @@ button { box-shadow: inset 0 -4px 0 #0003, inset 0 2px 0 #fff3, inset 2px 0 0 #f
 #overview { --icon: var(--icon-control); }
 #doors button[data-value=sea] { --icon: var(--icon-sea); }
 #doors button[data-value=engine] { --icon: var(--icon-engine); }
+#doors button[data-value=torpedo] { --icon: var(--icon-torpedo); }
 #doors button[data-value=radio] { --icon: var(--icon-radio); }
 /* Dort wartet Arbeit, etwa ein Funkspruch: rote Lampe am Schild */
 #doors button.news::after { content: ''; display: inline-block; width: 10px; height: 10px; margin-left: 8px; background: var(--red); outline: 2px solid var(--ink); animation: news 1s steps(2) infinite; }
@@ -245,6 +254,7 @@ button { box-shadow: inset 0 -4px 0 #0003, inset 0 2px 0 #fff3, inset 2px 0 0 #f
 .engine #tools { inset: auto 0 0; height: 62px; padding: 8px 8px 6px; display: grid; grid: 1fr / 1fr 2fr 1fr; gap: 6px; justify-items: stretch; pointer-events: auto; background: #374442; box-shadow: inset 0 2px 0 #56625e, inset 0 4px 0 #1b2426; }
 .engine #tools button { grid-column: auto; justify-self: stretch; min-width: 0; font-size: 22px; }
 .engine #tools button[aria-pressed=true] { background: var(--bone); }
+.bay #tools { grid: 1fr / repeat(auto-fit, minmax(0, 1fr)); grid-auto-flow: column; grid-auto-columns: 1fr; grid-template-columns: none; }
 .engine #bottom { top: 8px; bottom: auto; right: 84px; }
 #labels .steel { font-size: 16px; line-height: 1; color: #d8d2bd; text-shadow: 1px 1px 0 #1b2426; }
 #labels .steel.lit { color: var(--sun); }
