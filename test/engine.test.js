@@ -57,6 +57,19 @@ test('E-Maschine: leiser bis Periskoptiefe, tief unten gibt es keinen Diesel, le
   assert.ok(run(e, 20).includes('evDiesel')); assert.equal(e.machine.drive, 'diesel');
 });
 
+test('Umschalten auf die E-Maschine senkt Lärm, Anzeige und Motorgeräusch deutlich, in jeder Fahrtstufe', () => {
+  for (const depth of [0, 12]) for (const throttle of [1, 2, 3, 4]) {
+    const [d, e] = ['diesel', 'electric'].map((drive) => {
+      const s = boat({ depth, depthOrder: depth ? 1 : 0, throttle }, { drive }); run(s, 30);
+      return { heard: SIM.noticeRange(s, 'escort'), dial: ENGINE.gauges(s)[3], sound: SCAPE.mix(s, { station: 'engine' }).engine?.gain || 0 };
+    });
+    const name = `${depth} m, Stufe ${throttle - 1}`;
+    assert.ok(e.heard <= d.heard * 0.71, name); assert.ok(e.dial <= d.dial - 0.15, name); assert.ok(e.sound < d.sound * 0.6, name);
+  }
+  // Tief unten bleibt es am sichersten
+  for (const speed of [0, 1.2, 2.3, 3.5]) assert.ok(SIM.noticeRange(boat({ depth: 45, speed }), 'escort') < SIM.noticeRange(boat({ depth: 12, speed }, { drive: 'electric' }), 'escort'));
+});
+
 test('Gedrosselte Pumpen sind leiser, heizen aber', () => {
   const at = (pump) => boat({ depth: 45, depthOrder: 2, throttle: 3, speed: 2 }, { pump });
   assert.ok(SIM.noticeRange(at(0), 'escort') < SIM.noticeRange(at(0.5), 'escort') && SIM.noticeRange(at(1), 'escort') > SIM.noticeRange(at(0.5), 'escort'));

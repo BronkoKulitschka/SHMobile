@@ -390,7 +390,7 @@
     return !!eye && !!target && SIM.dist(a.boat, b.boat) < RULES.sight[eye][target] * (target === 'surface' ? CRAFT.of(b.type).profile : 1) && SIM.lineClear(a.boat, b.boat);
   }
   // Horchen geht getaucht oder mit einem Horchgerät an Bord, aber nur bei kleiner Fahrt. Pumpen sind weit zu hören, die E-Maschine und ein Boot hinter seinem Köder kaum.
-  const loud = (b) => Math.abs(b.boat.speed) * 650 * CRAFT.of(b.type).noise * SIM.racket(b) * (SIM.canLook(b) && !SIM.onDiesel(b) ? 0.75 : 1);
+  const loud = (b) => Math.abs(b.boat.speed) * 650 * CRAFT.of(b.type).noise * SIM.racket(b) * (SIM.canLook(b) && !SIM.onDiesel(b) ? 0.6 : 1);
   function hears(arena, a, b) {
     if (arena.fast) return SIM.dist(a.boat, b.boat) < arena.rules.near;
     return SIM.audible(a, b.boat) && SIM.dist(a.boat, b.boat) < (300 + loud(b)) * (lure(b) ? RULES.hush : 1);
