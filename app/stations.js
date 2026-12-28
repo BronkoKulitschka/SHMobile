@@ -4,11 +4,14 @@
 //   at: wo der Raum im Schnittbild liegt. Entweder eine Raumart aus PLANS[…].rooms oder eine Stelle aus PLANS[…].spots
 //       (beides in fleet.js). Es gilt der erste Treffer, denn nicht jedes Boot hat jeden Raum. Ohne Treffer fehlt der Zugang.
 //   name: Textschlüssel, abhängig vom Spielzustand
+//   news: true = rote Lampe am Schild, dort ist etwas zu tun
 //   solo: gibt es nicht in der Arcade-Runde, dort horcht und meldet die Besatzung selbst
 (function (root) {
+  // Reihenfolge: Wer zuerst kommt, bekommt sein Schild am dichtesten am Raum. Vom Rand zur Mitte kreuzen sich die Linien nicht.
   const LIST = [
+    { id: 'engine', at: ['engine'], name: () => 'engineRoom', news: (s) => ENGINE.trouble(s), solo: true },
+    { id: 'radio', at: ['radio'], name: () => 'radioRoom', news: (s) => RADIO.unread(s), solo: true },
     { id: 'sea', at: ['chart', 'control', 'radio'], name: () => 'map' },
-    { id: 'radio', at: ['radio'], name: () => 'radioRoom', solo: true },
     { id: 'look', at: ['tower'], name: (s) => (SIM.isSurfaced(s) ? 'bridge' : 'periscope') },
   ];
 

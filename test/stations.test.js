@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert');
-for (const f of ['i18n', 'world', 'craft', 'drills', 'sim', 'art', 'fleet', 'water', 'stations', 'views', 'radio']) require(`../app/${f}.js`);
+for (const f of ['i18n', 'world', 'craft', 'drills', 'sim', 'art', 'fleet', 'water', 'stations', 'views', 'radio', 'engine']) require(`../app/${f}.js`);
 const { ART, STATIONS, VIEWS, I18N, DRILLS } = globalThis;
 
 const SIZE = { w: 120, h: 44 }, AREA = { left: 4, right: 356, top: 4, bottom: 560 };
@@ -27,7 +27,7 @@ test('Jedes Boot und Schiff hat zu jedem Raum einen Zugang, und Tippen darauf ö
 });
 
 test('Schilder überdecken sich nicht, auch nicht mit weiteren Räumen und Knöpfen am Rand', () => {
-  const more = [...STATIONS.LIST, ...['engine', 'torpedo', 'bunks'].map((id) => ({ id, at: [id] }))];
+  const more = [...STATIONS.LIST, ...['torpedo', 'bunks'].map((id) => ({ id, at: [id] }))];
   const tools = [{ x: 250, y: 64, w: 100, h: 140 }];
   for (const type of ['small', 'standard', 'cruiser']) for (const y of [120, 250, 380]) {
     const plan = ART.planOf(type), list = STATIONS.doors(plan, 48, y, more), signs = arrange(plan, list, y, tools);

@@ -119,6 +119,7 @@
       sea: game.arcade ? [['+', 'in', T('zoomIn')], ['−', 'out', T('zoomOut')], [T('boat'), 'boat']].concat(game.waypoint ? [[T('clearWaypoint'), 'clear']] : [])
         : [...['angle', 'span', 'pencil', 'eraser'].map((k) => [T('tool_' + k), k, T('tool_' + k + '_aria')]), [T('tool_out'), 'out', T('zoomOut')], [T('tool_in'), 'in', T('zoomIn')], [T('boat'), 'boat', T('tool_boat_aria')]],
       radio: [['−1°', 'less', T('hydroLess')], [T('noteTake'), 'note'], ['+1°', 'more', T('hydroMore')]],
+      engine: [['−5%', 'slower', T('engLess')], [T('engRelax'), 'relax', T('engRelaxHint')], ['+5%', 'faster', T('engMore')]],
       look: [SIM.isSurfaced(game) ? [T(scope.zoom > 1 ? 'nakedEye' : 'binoculars'), 'zoom'] : [scope.zoom > 1 ? '1×' : '4×', 'zoom', T('zoom')], [T('toTarget'), 'target'], [T('bow'), 'bow'], [T('setCourse'), 'course', T('setCourseHint')]].concat(!game.drill || SIM.drillOf(game).torpedoes ? [[T('fire'), 'fire']] : []),
     };
     if (game.arcade) sets[station].push([T('sonar'), 'sonar']);
@@ -130,6 +131,8 @@
     if (game.arcade && CRAFT.of(game.boat.type).plane) sets.sea.push([T('plane'), 'plane']);
     buttons($('tools'), sets[station], (v) => {
       if (v === 'less' || v === 'more') return RADIO.turn(v === 'less' ? -1 : 1);
+      if (v === 'slower' || v === 'faster') { ENGINE.nudge(game, 'trim', v === 'slower' ? -1 : 1); return engineSays(null); }
+      if (v === 'relax') return say(T(ENGINE.relax(game) ? 'engRelaxed' : 'engDeep'));
       if (v === 'note') { const n = SIM.noteBearing(game, RADIO.hand.a); if (n) SOUND.play('lock'); return say(n ? T('noteDone', { a: deg(n.a) }) : T(SIM.listening(game) ? 'noteFail' : RADIO.status(game))); }
       if (v === 'sonar') return ARCADE.sonar();
       if (v === 'plane') { planeAim = !planeAim; if (planeAim) say(T('planeAim')); return; }
@@ -168,16 +171,23 @@
   // --- Wischen und Tippen in der Ansicht ---
   let drag = null;
   // Kartentisch: Unten liegt die Werkzeugablage, die Karte bekommt den Rest
-  const TRAY = 62, atRadio = () => station === 'radio', atTable = () => station === 'sea' && !game.arcade, deskHeight = () => (atTable() || atRadio() ? Math.max(1, H - Math.round(TRAY / scale)) : H);
+  const TRAY = 62, atRadio = () => station === 'radio', atEngine = () => station === 'engine', atTable = () => station === 'sea' && !game.arcade, deskHeight = () => (atTable() || atRadio() || atEngine() ? Math.max(1, H - Math.round(TRAY / scale)) : H);
+  // Handgriffe im Maschinenraum sind zu hören. key: Meldung dazu oder null
+  function engineSays(key) {
+    for (const name of ENGINE.heard()) SOUND.play(name);
+    if (key) { if (key.startsWith('ev')) SOUND.news(key); say(T(key)); }
+    refresh();
+  }
   const measuring = () => atTable() && TABLE.hand.tool === 'angle';
   const spot = (e) => { const box = view.getBoundingClientRect(); return { x: (e.clientX - box.left) / scale, y: (e.clientY - box.top) / scale }; };
-  view.addEventListener('pointerdown', (e) => { if (drag) return; view.setPointerCapture(e.pointerId); drag = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: 0, tool: atTable() ? TABLE.down(game, spot(e), W, deskHeight()) : atRadio() && RADIO.down(game, spot(e), W, deskHeight()) }; });
+  view.addEventListener('pointerdown', (e) => { if (drag) return; view.setPointerCapture(e.pointerId); drag = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: 0, tool: atTable() ? TABLE.down(game, spot(e), W, deskHeight()) : atRadio() ? RADIO.down(game, spot(e), W, deskHeight()) : atEngine() && ENGINE.down(game, spot(e), W, deskHeight()) }; });
   view.addEventListener('pointermove', (e) => {
     if (!drag || e.pointerId !== drag.id) return;
     const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
     drag.moved += Math.hypot(dx, dy); drag.x = e.clientX; drag.y = e.clientY;
     if (station === 'look') VIEWS.scope.bearing = SIM.norm(VIEWS.scope.bearing - (dx / scale / VIEWS.focal(W)) * 57.3);
     if (atRadio() && drag.tool && drag.moved > 8) RADIO.move(game, spot(e), W, deskHeight());
+    if (atEngine() && drag.tool && drag.moved > 8) return engineSays(ENGINE.move(game, spot(e), W, deskHeight()));
     if (station === 'sea' && drag.moved > 8) {
       if (drag.tool) return TABLE.move(game, spot(e), W, deskHeight());
       const k = VIEWS.mapScale(W, deskHeight()) * scale;
@@ -186,9 +196,10 @@
   });
   view.addEventListener('pointerup', (e) => {
     if (!drag || e.pointerId !== drag.id) return;
-    const tap = drag.moved <= 8; drag = null; TABLE.up(); RADIO.up();
+    const tap = drag.moved <= 8; drag = null; TABLE.up(); RADIO.up(); ENGINE.up();
     if (!tap) return;
     if (station === 'control') { const p = spot(e), id = STATIONS.hit(rooms(), p.x, p.y, 10 / scale); if (id) { open(id); refresh(); } return; }
+    if (atEngine()) return engineSays(ENGINE.tap(game, spot(e), W, deskHeight()));
     if (atRadio()) return RADIO.tap(game, spot(e), W, deskHeight());
     const box = view.getBoundingClientRect();
     if (station === 'look') return courseTo(VIEWS.scope.bearing + Math.atan(((e.clientX - box.left) / scale - W / 2) / VIEWS.focal(W)) * 57.2958);
@@ -203,7 +214,7 @@
     say(SIM.pathClear(game.boat, p) ? T('courseSet') : T('courseBlocked'));
     tools(); refresh();
   });
-  view.addEventListener('pointercancel', () => { drag = null; TABLE.up(); RADIO.up(); });
+  view.addEventListener('pointercancel', () => { drag = null; TABLE.up(); RADIO.up(); ENGINE.up(); });
 
   function steer(a) { const had = game.waypoint; game.waypoint = null; game.boat.targetHeading = SIM.norm(a); if (had) tools(); refresh(); }
   function turnDial(e) {
@@ -216,6 +227,7 @@
     if (!running) return;
     const b = game.boat;
     if (atRadio() && /^Arrow(Left|Right)$/.test(e.key)) RADIO.turn(e.key === 'ArrowLeft' ? -1 : 1);
+    else if (atEngine() && /^Arrow(Left|Right)$/.test(e.key)) ENGINE.nudge(game, 'trim', e.key === 'ArrowLeft' ? -1 : 1);
     else if (e.key === 'ArrowLeft') station === 'look' ? (VIEWS.scope.bearing -= 2) : steer(b.targetHeading - 5);
     else if (e.key === 'ArrowRight') station === 'look' ? (VIEWS.scope.bearing += 2) : steer(b.targetHeading + 5);
     else if (e.key === 'ArrowUp') b.throttle = Math.min(4, b.throttle + 1);
@@ -252,7 +264,7 @@
   }
   const guide = (back) => sheet(T('guide'), [
     T('guide1', { harbour: WORLD.harbour.name }),
-    T('guide2'), T('guide3', { range: I18N.number(SIM.RANGE.record) }), T('guide4'), T('guide5'),
+    T('guide2'), T('guide3', { range: I18N.number(SIM.RANGE.record) }), T('guide4'), T('guide5'), T('guide6'),
   ], [[T('back'), back]]);
 
   // --- Übungsplatz ---
@@ -400,9 +412,9 @@
   function refresh() {
     const b = game.boat;
     press($('time'), rate); press($('throttle'), b.throttle); depthOrders(); if (!ordersFor) press($('depth'), b.depthOrder);
-    STATIONS.LIST.forEach((q, i) => { const el = $('doors').children[i], text = T(q.name(game)); if (el.textContent !== text) el.textContent = text; el.classList.toggle('news', q.id === 'radio' && RADIO.unread(game)); });
+    STATIONS.LIST.forEach((q, i) => { const el = $('doors').children[i], text = T(q.name(game)); if (el.textContent !== text) el.textContent = text; el.classList.toggle('news', !!q.news?.(game)); });
     const wide = atRadio() && RADIO.layout(W, deskHeight()).wide;
-    $('game').classList.toggle('radio', atRadio()); $('game').classList.toggle('wide', wide);
+    $('game').classList.toggle('radio', atRadio()); $('game').classList.toggle('wide', wide); $('game').classList.toggle('engine', atEngine());
     $('game').classList.toggle('arcade', !!game.arcade);
     $('game').classList.toggle('table', atTable()); $('takeCourse').hidden = !measuring();
     if (atTable()) for (const el of $('tools').children) if (['angle', 'span', 'pencil', 'eraser'].includes(el.dataset.value)) el.setAttribute('aria-pressed', String(TABLE.hand.tool === el.dataset.value));
@@ -461,6 +473,7 @@
     if (atTable()) text = TABLE.notes(game).slice(0, H < 260 ? 2 : 5).join('\n') || T(game.drill ? 'noteNone' : 'tableHint');
     else if (station === 'sea' && !game.waypoint) text = T('tapHint');
     if (atRadio()) text = game.drill && wide ? '' : RADIO.form(game); // Im schmalen Feld braucht die Übung den Platz
+    if (atEngine()) text = game.drill || performance.now() <= messageUntil ? '' : ENGINE.report(game); // oben ist nur Platz für eines von beiden
     if (station === 'look' && SIM.canLook(game)) {
       text = T('bearing', { a: deg(VIEWS.scope.bearing) });
       const aim = game.aim;
@@ -501,7 +514,7 @@
       for (const ev of SIM.step(game, dt, looking ? { bearing: VIEWS.scope.bearing } : null)) {
         if (ev.type === 'end') { finish(); break; }
         SOUND.news(ev.key, ev.ship);
-        if (!(atRadio() && ['evRadio', 'evNoise'].includes(ev.key))) told.add(T(ev.key, { ship: ev.ship && I18N.pickText(SIM.defs[ev.ship].name), harbour: WORLD.harbour.name }));
+        if (!(atRadio() && ['evRadio', 'evNoise'].includes(ev.key)) && !(atEngine() && ev.key === 'evHot')) told.add(T(ev.key, { ship: ev.ship && I18N.pickText(SIM.defs[ev.ship].name), harbour: WORLD.harbour.name }));
         if (rate > 1) { rate = 1; left = 0; }
       }
       if (hadWaypoint && !game.waypoint) tools();

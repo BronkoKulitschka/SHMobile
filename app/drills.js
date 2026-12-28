@@ -4,6 +4,7 @@
 // steps: Bedingungen, die nacheinander erfüllt werden. Statt einer Funktion geht auch ein Objekt:
 //   done: Bedingung (fehlt sie, geht es mit dem Knopf „Weiter“ voran), mark: hervorgehobenes Element,
 //   view: Ansicht, in der er stattfindet. Ist eine andere offen, wird der Weg dorthin hervorgehoben,
+//   damage, machine: neue Werte für Schäden und Maschinenraum,
 //   spawn: Schiffe, die mit diesem Schritt erscheinen, remove: Schiffe, die verschwinden, suspicion: neuer Wert
 // safe: Man kann nicht gestellt werden,
 // torpedoes: Schießen erlaubt, der Vorrat füllt sich von selbst auf,
@@ -23,6 +24,14 @@
       (s) => s.boat.depth >= 44,
       (s) => s.boat.depth >= 40 && Math.abs(s.boat.speed) < 0.2,
       (s) => s.boat.depth < 0.5,
+    ] },
+    engine: { view: 'engine', start: { throttle: 4 }, ships: [], steps: [
+      { view: 'engine', done: (s) => s.machine.trim >= 0.1 },
+      { view: 'engine', machine: { heat: 0.86 }, done: (s) => s.machine.pump > 0.5 && s.machine.heat < 0.8 },
+      { view: 'engine', done: (s) => s.machine.mix >= 0.9 },
+      { view: 'engine', mark: '#depth button:nth-child(2)', done: (s) => s.boat.depth > 4 && s.machine.drive === 'electric' },
+      { view: 'engine', damage: { engine: 0.25 }, done: (s) => !s.damage.engine },
+      { view: 'engine', mark: '#tools button[data-value=relax]', done: (s) => s.machine.drive === 'diesel' && !s.machine.trim && s.machine.pump === 0.5 && s.machine.mix === 0.5 },
     ] },
     scope: { view: 'control', start: { depth: 12, depthOrder: 1 },
       ships: [{ id: 'tanker', angle: 60, radius: 800 }, { id: 'frachter', angle: 250, radius: 1100 }],

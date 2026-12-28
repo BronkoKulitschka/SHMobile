@@ -35,6 +35,12 @@
   const REPAIR_SECONDS = 80;
   // Horchgerät, alles in Grad: Breite der lauten Mitte, Breite des schwachen Rests, erlaubter Abstand beim Notieren
   const HYDRO = { width: 4, skirt: 24, reach: 6 };
+  // Maschinenraum. trim: Drehzahl gegenüber dem Befehl, pump: Kühlung, mix: 0 = alle Kraft auf die Schraube, 1 = alle Kraft in die Batterie.
+  // hot: ab hier warnt die Besatzung, melt: ab hier nimmt die Maschine Schaden, lag: Trägheit der Temperatur in Sekunden.
+  // work: ein Handgriff im Verhältnis zur ganzen Anlage, vier Lecks oder Sicherungen zu je drei Handgriffen
+  const MACHINE = { trim: [-0.3, 0.2], hot: 0.8, melt: 0.92, lag: 50, max: 1.15, work: 1 / 12, load: [0.4, 0, 0.35, 0.65, 1] };
+  // So fährt die Besatzung, wenn niemand eingreift. Alle Wirkungen sind hierzu neutral.
+  const CREW = { drive: 'diesel', trim: 0, pump: 0.5, mix: 0.5 };
   const DAY = 3600; // Länge eines Tages in Bordzeit, wie in views.js
   const SINK_SECONDS = 25;
   const RECORD_SECONDS = 4;
@@ -138,7 +144,7 @@
         speed: 0, throttle: 1, depth: 0, depthOrder: 0, battery: 1, scopeUp: false, type, hull, maxHull: hull, mods },
       waypoint: null, convoy: plan.groups.map((q) => q.start || 0), alarm: plan.groups.map(() => 0), ships: [], contacts: {}, recorded: {}, suspicion: 0,
       lastKnown: null, aground: false, torpedoes: [], ammo: 0, reload: 0, fired: 0, sunk: 0, lost: [], alerts: 0, visited: 0, lastGoal: 0,
-      charges: [], blasts: [], shells: [], damage: noDamage(), repair: null, decoys: decoysOf(mods), decoy: null, decoyWait: 0, radio: [], heard: [],
+      charges: [], blasts: [], shells: [], damage: noDamage(), repair: null, decoys: decoysOf(mods), decoy: null, decoyWait: 0, radio: [], heard: [], machine: { ...CREW, heat: 0.15 },
     };
     s.ammo = fullAmmo(s);
     plan.groups.forEach((q, group) => {
@@ -175,6 +181,7 @@
     delete s.report; delete s.nextReport; delete s.table?.fixes?.radio;
     s.radio = Array.isArray(s.radio) ? s.radio.filter((q) => q.kind !== 'report') : [];
     if (!Array.isArray(s.heard)) s.heard = [];
+    s.machine = { ...fresh.machine, ...old.machine };
     s.waypoint = null; // Wegpunkte gibt es nur noch in der Arcade-Runde
     return s;
   }
@@ -196,6 +203,8 @@
     if (!step) { s.status = 'won'; return false; }
     for (const id of step.spawn || []) s.ships.push({ id, ...orbit(d.ships.find((e) => e.id === id), s.time, WORLD.convoySpeed) });
     if (step.remove) s.ships = s.ships.filter((x) => !step.remove.includes(x.id));
+    if (step.damage) Object.assign(s.damage, step.damage);
+    if (step.machine) Object.assign(s.machine, step.machine);
     if (step.suspicion) { s.suspicion = step.suspicion; s.lastKnown = { x: s.boat.x, y: s.boat.y }; }
     return true;
   }
@@ -207,7 +216,72 @@
   const isSurfaced = (s) => s.boat.depth < 4;
   const canLook = (s) => s.boat.depth <= 13;
   // Bis Periskoptiefe reicht der Schnorchel an die Luft: Der Diesel läuft weiter und schont die Batterie
-  const snorkeling = (s) => !isSurfaced(s) && canLook(s);
+  const snorkeling = (s) => !isSurfaced(s) && canLook(s) && s.machine?.drive !== 'electric';
+
+  // --- Maschinenraum ---
+  // Die Arcade-Runde kennt keinen Maschinenraum, dort gilt immer CREW
+  const machineOf = (s) => s.machine || CREW;
+  // Läuft der Diesel? Tief unten fehlt ihm die Luft, egal was am Hebel steht
+  const onDiesel = (s) => canLook(s) && machineOf(s).drive !== 'electric';
+  // Laden geht nur aufgetaucht, am Schnorchel reicht die Luft gerade für die Fahrt
+  const charging = (s) => isSurfaced(s) && onDiesel(s);
+  // Änderung der Batterie je Sekunde, positiv = sie lädt
+  function current(s) {
+    const b = s.boat, { mix } = machineOf(s);
+    if (charging(s)) return 0.0015 * (mix < 0.5 ? mix * 2 : 1 + (mix - 0.5) * 3);
+    if (onDiesel(s)) return 0;
+    return -((0.00008 + 0.000035 * b.speed * b.speed) / craftOf(b).battery) * (1 + 1.5 * (s.damage?.battery || 0));
+  }
+  // Was die Einstellungen aus der befohlenen Fahrt machen
+  function push(s) {
+    const m = machineOf(s);
+    let k = (1 + m.trim) * (1 - 0.16 * (m.pump - 0.5));
+    if (charging(s)) k *= m.mix < 0.5 ? 1 + (0.5 - m.mix) * 0.2 : 1 - (m.mix - 0.5) * 0.7;
+    if (isSurfaced(s) && !onDiesel(s)) k *= 0.55;
+    return k;
+  }
+  // Drehzahl von 0 bis etwa 1,2. Bei Voll und unverändertem Regler steht sie auf 1
+  const revs = (s) => MACHINE.load[s.boat.throttle] * (1 + machineOf(s).trim);
+  // Wohin die Temperatur läuft, wenn alles so bleibt
+  function heatGoal(s) {
+    const m = machineOf(s), load = revs(s) + (charging(s) ? Math.max(0, m.mix - 0.5) * 0.6 : 0);
+    return Math.min(MACHINE.max, 0.15 + load * (m.pump < 0.5 ? 0.6 + (0.5 - m.pump) * 3.2 : 0.6 - (m.pump - 0.5) * 0.6));
+  }
+  // Pumpen hört man durchs Wasser, 1 = wie immer
+  const racket = (s) => 1 + 0.5 * (machineOf(s).pump - 0.5);
+  function stepMachine(s, dt, events) {
+    const m = s.machine;
+    if (m.drive === 'electric' && s.boat.battery <= 0 && canLook(s)) { m.drive = 'diesel'; events.push({ type: 'machine', key: 'evDiesel' }); }
+    m.heat = clamp(m.heat + (heatGoal(s) - m.heat) * Math.min(1, dt / MACHINE.lag), 0, MACHINE.max);
+    if (m.heat >= MACHINE.hot && !m.told) { m.told = true; events.push({ type: 'machine', key: 'evHot' }); }
+    if (m.heat < MACHINE.hot - 0.06) m.told = false;
+    if (m.heat > MACHINE.melt && !s.drill) {
+      const whole = !s.damage.engine;
+      s.damage.engine = Math.min(1, s.damage.engine + (m.heat - MACHINE.melt) * 0.04 * dt);
+      if (whole) events.push({ type: 'machine', key: 'evMelt' });
+    }
+  }
+  // Stellt den Maschinenraum ein, Werte werden auf das Erlaubte begrenzt. Umkuppeln geht nur, wo der Diesel Luft bekommt.
+  function setMachine(s, change) {
+    const m = s.machine;
+    if (!m || s.status !== 'playing') return false;
+    if (change.drive && change.drive !== m.drive) {
+      if (!canLook(s) || (change.drive === 'electric' && s.boat.battery <= 0.02)) return false;
+      m.drive = change.drive;
+    }
+    if ('trim' in change) m.trim = clamp(change.trim, ...MACHINE.trim);
+    if ('pump' in change) m.pump = clamp(change.pump, 0, 1);
+    if ('mix' in change) m.mix = clamp(change.mix, 0, 1);
+    return true;
+  }
+  // Selbst Hand anlegen: n Handgriffe an Motor (engine) oder Batterie (battery). true = die Anlage ist damit repariert
+  function handRepair(s, k, n) {
+    if (s.status !== 'playing' || !(s.damage?.[k] > 0) || (k === 'engine' && s.machine?.heat > MACHINE.melt)) return false;
+    s.damage[k] = Math.max(0, s.damage[k] - n * MACHINE.work);
+    if (s.damage[k] > 1e-6) return false;
+    s.damage[k] = 0; if (s.repair === k) s.repair = null;
+    return true;
+  }
 
   function stepBoat(s, dt, events) {
     const b = s.boat, c = craftOf(b), hurt = s.damage || {};
@@ -218,7 +292,7 @@
       } else b.targetHeading = bearing(b, s.waypoint);
     }
     const surfaced = isSurfaced(s);
-    let want = THROTTLE[b.throttle][surfaced ? 'surface' : 'submerged'] * (surfaced ? c.speed : c.dive) * (1 - 0.5 * (hurt.engine || 0));
+    let want = THROTTLE[b.throttle][surfaced ? 'surface' : 'submerged'] * (surfaced ? c.speed : c.dive) * (1 - 0.5 * (hurt.engine || 0)) * push(s);
     if (!surfaced && !snorkeling(s) && b.battery <= 0) want = clamp(want, -0.8, 0.8);
     b.speed += clamp(want - b.speed, -0.35 * dt, 0.35 * dt);
     const agility = clamp(Math.abs(b.speed) / 1.5, s.aground ? 0.35 : 0, 1); // Auf Grund dreht es sich auch im Stand frei, sonst säße es in engen Buchten fest
@@ -243,9 +317,8 @@
     b.depth += clamp(target - b.depth, -0.9 * dt, 0.9 * dt);
 
     if (c.surface) return;
-    const drain = ((0.00008 + 0.000035 * b.speed * b.speed) / c.battery) * (1 + 1.5 * (hurt.battery || 0));
     const before = b.battery;
-    b.battery = clamp(b.battery + (isSurfaced(s) ? 0.0015 : snorkeling(s) ? 0 : -drain) * dt, 0, 1);
+    b.battery = clamp(b.battery + current(s) * dt, 0, 1);
     if (before >= 0.2 && b.battery < 0.2) events.push({ type: 'battery', key: 'evBattery' });
   }
 
@@ -471,6 +544,7 @@
     if (s.decoy && s.time > s.decoy.until) s.decoy = null;
     const k = repairing(s);
     if (!k) { s.repair = null; return; }
+    if (k === 'engine' && s.machine.heat > MACHINE.melt) return; // Am glühenden Motor kann niemand arbeiten
     s.damage[k] = Math.max(0, s.damage[k] - (dt / REPAIR_SECONDS) * (s.boat.mods?.crew || 1));
     if (!s.damage[k]) { s.repair = null; events.push({ type: 'fixed', key: FIXED[k] }); }
   }
@@ -484,11 +558,11 @@
 
   // Wie weit das Boot bemerkt werden kann
   function noticeRange(s, watcherKind) {
-    const b = s.boat, c = craftOf(b), noise = Math.abs(b.speed) * c.noise;
-    if (isSurfaced(s)) return (watcherKind === 'escort' ? 1600 : 1000) * c.profile * (s.plan && night(s) ? 0.75 : 1) * Math.max(0.6, s.plan?.sight || 1);
+    const b = s.boat, c = craftOf(b), still = canLook(s) && !onDiesel(s), noise = Math.abs(b.speed) * c.noise * racket(s);
+    if (isSurfaced(s)) return (watcherKind === 'escort' ? 1600 : 1000) * c.profile * (s.plan && night(s) ? 0.75 : 1) * Math.max(0.6, s.plan?.sight || 1) * (still ? 0.85 : 1);
     if (watcherKind !== 'escort') return 0;
-    if (canLook(s)) return 300 + noise * 120 + (b.scopeUp ? 250 : 0);
-    return 90 + 30 * b.speed * b.speed * c.noise; // Schleichfahrt zahlt sich aus, volle Fahrt hört man weit
+    if (canLook(s)) return (still ? 200 : 300) + noise * 120 + (b.scopeUp ? 250 : 0);
+    return 90 + 30 * b.speed * b.speed * c.noise * racket(s); // Schleichfahrt zahlt sich aus, volle Fahrt hört man weit
   }
   function stepSuspicion(s, dt, events) {
     const before = s.suspicion;
@@ -645,7 +719,7 @@
     if (goalsMet(s)) { s.status = 'won'; events.push({ type: 'end' }); return; }
     const full = decoysOf(b.mods);
     if (s.ammo >= fullAmmo(s) && b.hull >= b.maxHull && s.decoys >= full && !repairing(s)) return;
-    s.ammo = fullAmmo(s); b.hull = b.maxHull; s.decoys = full; s.damage = noDamage(); s.repair = null;
+    s.ammo = fullAmmo(s); b.hull = b.maxHull; s.decoys = full; s.damage = noDamage(); s.repair = null; s.machine.heat = Math.min(s.machine.heat, 0.5);
     events.push({ type: 'refill', key: 'evRefill' });
   }
 
@@ -655,6 +729,7 @@
     WORLD.use(s.plan?.chart);
     s.time += dt;
     stepBoat(s, dt, events);
+    if (s.machine) stepMachine(s, dt, events);
     stepShips(s, dt, events);
     stepRamming(s, events);
     if (s.status !== 'playing') return events;
@@ -670,7 +745,7 @@
     return events;
   }
 
-  const SIM = { THROTTLE, DEPTHS, RANGE, TORPEDO, GUN, SINK_SECONDS, SYSTEMS, ATTACK, RAM, DECOY, DAY, defs, isEscort, night, sight, routeLength, makePath, pathPoint, pathOf, classicPlan, clamp, norm, angleDiff, dist, bearing, coastRadius, depthAt, pathClear, lineClear, usable,
+  const SIM = { MACHINE, CREW, onDiesel, charging, current, revs, heatGoal, racket, setMachine, handRepair, THROTTLE, DEPTHS, RANGE, TORPEDO, GUN, SINK_SECONDS, SYSTEMS, ATTACK, RAM, DECOY, DAY, defs, isEscort, night, sight, routeLength, makePath, pathPoint, pathOf, classicPlan, clamp, norm, angleDiff, dist, bearing, coastRadius, depthAt, pathClear, lineClear, usable,
     routePoint, escortStation, goalState, met, goalsMet, bonusMet, repairing, dropDecoy, hullOf, newGame, newDrill, drillOf, nextStep, targetCount, upgrade, canShoot, fire, launch, moveTorpedo, torpedoHits, leadBearing, aimBearing, step, stepBoat, touch, impact, shove, isSurfaced, canLook, snorkeling, noticeRange, listening, hydrophone, onTarget, noteBearing, SECTOR, sectorOf, sectors };
   root.SIM = SIM;
   if (typeof module !== 'undefined') module.exports = SIM;

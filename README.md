@@ -19,18 +19,22 @@ Vorbild für den Spielablauf. Name, Grafik, Schiffe, Texte und Regeln sind neu, 
   Vor einem Zusammenstoß mit einem bemerkten Schiff warnt die Besatzung. In der Arcade-Runde trifft es beide Spieler, Punkte gibt es dafür nicht (`RAM` in `app/sim.js`, `ram` in `app/arena.js`).
 - **Hafen:** Die Rückkehr in den Hafen beendet einen erfüllten Auftrag. Vorher gibt es dort neue Torpedos, Köder und eine Reparatur.
 - **Übersicht:** Boot und Besatzung im Schnittbild. Räume mit Schild betritt man durch Antippen, „Zur Übersicht“ führt zurück.
-  Der Kartentisch steht in der Zentrale, Periskop und Brücke sind im Turm, der Funkraum liegt daneben.
+  Der Kartentisch steht in der Zentrale, Periskop und Brücke sind im Turm, der Funkraum liegt daneben, der Maschinenraum im Heck.
 - **Funkraum:** Über Funk kommen nur Befehle, bis hinunter auf Periskoptiefe. Sie nennen den Sektor (A1 bis E5 auf der Seekarte), in dem das Ziel beim Ablegen ungefähr steht. Peilungen gibt es allein am Horchgerät. Eine rote Lampe am Schild zeigt einen neuen Spruch, Tippen auf das Funkgerät blättert.
   Am Horchgerät sucht man die Schiffe selbst: getaucht und langsam das Handrad drehen, bis es am lautesten ist und das grüne Auge sich schließt, dann „Notieren“.
   Es reicht 4 km weit und hört nicht durch Land. Wer nichts hört, muss näher heran oder um die Insel herum.
   Die Peilung liegt danach auf dem Zettel am Kartentisch. Schnelle Schrauben gehören zu Begleitbooten. In der Arcade-Runde gibt es den Raum nicht, dort horcht die Besatzung.
+- **Maschinenraum:** Ohne Eingriff fährt die Besatzung alles auf „Normal“. Selbst eingestellt werden Drehzahl, Kühlung, der Antrieb (Diesel oder E-Maschine)
+  und die Verteilung der Kraft auf Schraube und Batterie. Hohe Drehzahl heizt, zu viel Hitze beschädigt den Motor. Die Kühlung kostet Fahrt und ist im Wasser zu hören.
+  Laden geht nur aufgetaucht, die E-Maschine ist bis Periskoptiefe leiser. Lecks (Ventil im Kreis ziehen) und Sicherungen (antippen) repariert man selbst schneller als die Besatzung allein.
+  Alle Werte stehen in `MACHINE` in `app/sim.js`. In der Arcade-Runde gibt es den Raum nicht.
 - **Kartentisch:** Auf dem Zettel stehen nur Peilungen (eigene Horchpeilungen und Sichtungen), Schiffe stehen nicht auf der Karte. Mit Winkelmesser und Lineal misst du
   den Kurs, liest ihn unter der Lupe ab und setzt ihn mit „Kurs übernehmen“ oder am Kompass. Der Bleistift zieht Peillinien, der Zirkel misst Entfernungen.
   In der Arcade-Runde trägt die Besatzung alles selbst ein: Dort setzt Tippen weiter einen Wegpunkt.
 - **Periskop oder Brücke:** Wischen dreht den Blick. Erfasst wird ein Schiff im Fadenkreuz bis 1.800 m.
   Danach zeigt eine gelbe Marke den Vorhalt: Fadenkreuz darauf und „Feuer“.
 - **Tutorial:** Führt Schritt für Schritt durch alle Anzeigen und Befehle bis zum ersten Treffer.
-- **Übungsplatz:** Steuern, Tauchen, Periskop, Horchen, Schießen und Ausweichen einzeln üben, ohne die laufende Fahrt zu gefährden.
+- **Übungsplatz:** Steuern, Tauchen, Maschinenraum, Periskop, Horchen, Schießen und Ausweichen einzeln üben, ohne die laufende Fahrt zu gefährden.
 - **Arcade:** 2 bis 6 Spieler jagen sich, jeder an seinem eigenen Handy im selben WLAN. Der erste Treffer gewinnt die Runde (`goal` in `app/arena.js`). Das Sonar zeigt Boote in der Nähe ungefähr und verrät dafür die eigene Richtung.
 - **Karteneditor:** Inseln setzen, verschieben und verformen, Frachter und Begleitboote mit eigenen Wegen, Hafen, Arcade-Revier, Tageszeit und Nebel.
   Start mit Zufallskarte, echter Küste, leerem Meer oder der erfundenen Inselwelt als Vorlage. Eigene Karten spielt man solo oder wählt sie als Gastgeber in der Arcade-Lobby.
@@ -80,6 +84,7 @@ Texte und Bilder für den Store liegen in `store/`, die Datenschutzerklärung in
 | `app/stations.js` | Räume, die man von der Übersicht aus betritt, und ihre Schilder. Neue Räume hier eintragen |
 | `app/views.js` | Übersicht, Karte, Periskop |
 | `app/radio.js` | Funkraum: Funksprüche, Horchgerät mit Handrad |
+| `app/engine.js` | Maschinenraum: Anzeigen, Diesel und E-Maschine, Bedienung, Lecks und Sicherungen |
 | `app/sound.js` | Alle Geräusche, im Code erzeugt |
 | `app/net.js` | Direkte Verbindung zwischen Handys, Inhalt der QR-Codes |
 | `app/meet.js` | Raumcode: Vermittlung über PeerJS |
