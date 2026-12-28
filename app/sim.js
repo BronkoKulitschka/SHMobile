@@ -38,7 +38,8 @@
   // Maschinenraum. trim: Drehzahl gegenüber dem Befehl, pump: Kühlung, mix: 0 = alle Kraft auf die Schraube, 1 = alle Kraft in die Batterie.
   // hot: ab hier warnt die Besatzung, melt: ab hier nimmt die Maschine Schaden, lag: Trägheit der Temperatur in Sekunden.
   // work: ein Handgriff im Verhältnis zur ganzen Anlage, vier Lecks oder Sicherungen zu je drei Handgriffen
-  const MACHINE = { trim: [-0.3, 0.2], hot: 0.8, melt: 0.92, lag: 50, max: 1.15, work: 1 / 12, load: [0.4, 0, 0.35, 0.65, 1] };
+  // charge: Ladung je Sekunde aufgetaucht, snorkel: Anteil davon am Schnorchel, durch den weniger Luft kommt
+  const MACHINE = { charge: 0.0015, snorkel: 0.4, trim: [-0.3, 0.2], hot: 0.8, melt: 0.92, lag: 50, max: 1.15, work: 1 / 12, load: [0.4, 0, 0.35, 0.65, 1] };
   // So fährt die Besatzung, wenn niemand eingreift. Alle Wirkungen sind hierzu neutral.
   const CREW = { drive: 'diesel', trim: 0, pump: 0.5, mix: 0.5 };
   const CREW_HEAT = 0.15; // Temperatur beim Ablegen
@@ -216,7 +217,7 @@
   const sight = (s) => (isSurfaced(s) ? RANGE.bridge * (s.plan && !s.arcade && night(s) ? 0.8 : 1) : RANGE.scope) * (s.plan?.sight || 1);
   const isSurfaced = (s) => s.boat.depth < 4;
   const canLook = (s) => s.boat.depth <= 13;
-  // Bis Periskoptiefe reicht der Schnorchel an die Luft: Der Diesel läuft weiter und schont die Batterie
+  // Bis Periskoptiefe reicht der Schnorchel an die Luft: Der Diesel läuft weiter und lädt die Batterie, langsamer als oben
   const snorkeling = (s) => !isSurfaced(s) && canLook(s) && s.machine?.drive !== 'electric';
 
   // --- Maschinenraum ---
@@ -224,13 +225,12 @@
   const machineOf = (s) => s.machine || CREW;
   // Läuft der Diesel? Tief unten fehlt ihm die Luft, egal was am Hebel steht
   const onDiesel = (s) => canLook(s) && machineOf(s).drive !== 'electric';
-  // Laden geht nur aufgetaucht, am Schnorchel reicht die Luft gerade für die Fahrt
-  const charging = (s) => isSurfaced(s) && onDiesel(s);
+  // Wo der Diesel läuft, kann er auch laden: aufgetaucht und am Schnorchel
+  const charging = onDiesel;
   // Änderung der Batterie je Sekunde, positiv = sie lädt. power: Faktor der Arcade-Runde
   function current(s) {
     const b = s.boat, { mix } = machineOf(s), power = s.power || 1;
-    if (charging(s)) return power * 0.0015 * (mix < 0.5 ? mix * 2 : 1 + (mix - 0.5) * 3);
-    if (onDiesel(s)) return 0;
+    if (charging(s)) return power * MACHINE.charge * (isSurfaced(s) ? 1 : MACHINE.snorkel) * (mix < 0.5 ? mix * 2 : 1 + (mix - 0.5) * 3);
     return -power * ((0.00008 + 0.000035 * b.speed * b.speed) / craftOf(b).battery) * (1 + 1.5 * (s.damage?.battery || 0));
   }
   // Was die Einstellungen aus der befohlenen Fahrt machen

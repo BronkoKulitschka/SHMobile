@@ -26,7 +26,7 @@ Vorbild für den Spielablauf. Name, Grafik, Schiffe, Texte und Regeln sind neu, 
   Die Peilung liegt danach auf dem Zettel am Kartentisch. Schnelle Schrauben gehören zu Begleitbooten. Im schnellen Arcade-Stil gibt es den Raum nicht.
 - **Maschinenraum:** Nur hier gibt man Fahrt, am Telegrafen. Alles Weitere fährt die Besatzung ohne Eingriff auf „Normal“. Selbst eingestellt werden Drehzahl, Kühlung, der Antrieb (Diesel oder E-Maschine)
   und die Verteilung der Kraft auf Schraube und Batterie. Hohe Drehzahl heizt, zu viel Hitze beschädigt den Motor. Die Kühlung kostet Fahrt und ist im Wasser zu hören.
-  Laden geht nur aufgetaucht, die E-Maschine ist bis Periskoptiefe leiser. Lecks (Ventil im Kreis ziehen) und Sicherungen (antippen) repariert man selbst schneller als die Besatzung allein.
+  Geladen wird aufgetaucht und langsamer am Schnorchel, solange der Diesel läuft. Die E-Maschine ist bis Periskoptiefe leiser. Lecks (Ventil im Kreis ziehen) und Sicherungen (antippen) repariert man selbst schneller als die Besatzung allein.
   Alle Werte stehen in `MACHINE` in `app/sim.js`. Im schnellen Arcade-Stil gibt es den Raum nicht.
 - **Kartentisch:** Auf dem Zettel stehen nur Peilungen (eigene Horchpeilungen und Sichtungen), Schiffe stehen nicht auf der Karte. Mit Winkelmesser und Lineal misst du
   den Kurs, liest ihn unter der Lupe ab und setzt ihn mit „Kurs übernehmen“ oder am Kompass. Das Lineal rastet bei jedem vollen Grad ein, langsames Drehen ist untersetzt. Der Bleistift zieht Peillinien, der Zirkel misst Entfernungen.
@@ -45,7 +45,7 @@ Vorbild für den Spielablauf. Name, Grafik, Schiffe, Texte und Regeln sind neu, 
   Schnellboot, Korvette und Fischkutter dazu. Sie tauchen nicht und haben Wasserbomben.
   Korvette und Kutter schicken außerdem ein Suchflugzeug los, das U-Boote ungefähr meldet.
 - **Kompass, Tiefe:** in jeder Ansicht bedienbar. Die Fahrt gibt man nur im Maschinenraum am Telegrafen. Im schnellen Arcade-Stil fährt das Boot immer volle Kraft. Auf „Tief“ leert sich die Batterie, oben lädt sie.
-  Auf Periskoptiefe läuft der Diesel über den Schnorchel weiter, die Batterie bleibt gleich.
+  Auf Periskoptiefe läuft der Diesel über den Schnorchel weiter und lädt, langsamer als aufgetaucht.
 
 Die Sprache (Deutsch oder Englisch) folgt der Gerätesprache und lässt sich im Hauptmenü umstellen.
 
