@@ -226,6 +226,7 @@
     if (step.unload) unload(s);
     if (step.machine) Object.assign(s.machine, step.machine);
     if (step.suspicion) { s.suspicion = step.suspicion; s.lastKnown = { x: s.boat.x, y: s.boat.y }; }
+    step.enter?.(s);
     return true;
   }
   const defs = Object.fromEntries([...WORLD.ships, WORLD.escort, ...WORLD.more].map((d) => [d.id, d]));

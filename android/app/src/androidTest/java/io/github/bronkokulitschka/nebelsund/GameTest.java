@@ -50,7 +50,7 @@ public class GameTest {
 
     @Test
     public void backOpensPauseAndContinues() throws Exception {
-        js("NEBELSUND.startDrill('tutorial')");
+        js("NEBELSUND.startDrill('tut_boat')");
         waitFor("document.getElementById('menu').hidden && document.getElementById('sheet').hidden", "true");
         device.runOnMainSync(app::back);
         waitFor("document.getElementById('sheet').hidden", "false");

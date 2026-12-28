@@ -2,7 +2,7 @@
 (function () {
   const $ = (id) => document.getElementById(id);
   const view = $('view'), g = view.getContext('2d'), dialG = $('dial').getContext('2d');
-  const SAVE = 'nebelsund-spielstand-1', LOG = 'nebelsund-logbuch-1', LANG = 'nebelsund-sprache', DONE = 'nebelsund-uebungen', BOAT = 'nebelsund-boot', PATH = 'nebelsund-karriere', LEVEL = 'nebelsund-stufe';
+  const SAVE = 'nebelsund-spielstand-1', LOG = 'nebelsund-logbuch-1', LANG = 'nebelsund-sprache', DONE = 'nebelsund-uebungen', BOAT = 'nebelsund-boot', PATH = 'nebelsund-karriere', LEVEL = 'nebelsund-stufe', TEXT = 'nebelsund-schrift';
   const { T } = I18N;
   const deg = (a) => String(Math.round(SIM.norm(a)) % 360).padStart(3, '0') + '°';
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
@@ -76,6 +76,7 @@
   $('sound').addEventListener('click', () => { SOUND.toggle(); $('sound').textContent = soundText(); });
   buttons($('language'), I18N.LANGUAGES.map(([id, label]) => [label, id]), (id) => { write(LANG, id); setLanguage(id); showMenu(); });
   for (const el of $('language').children) el.lang = el.dataset.value;
+  function savedBig() { try { return JSON.parse(localStorage.getItem(TEXT)) === true; } catch { return false; } }
   function savedLanguage() { try { return JSON.parse(localStorage.getItem(LANG)); } catch { return null; } }
 
   function open(name) {
@@ -92,7 +93,7 @@
     const plan = ART.planOf(game.boat.type), list = rooms(), calm = VIEWS.berth.calm + plan.cy, host = $('doors'), sizes = {};
     const px = (el, dx = 0, dy = 0) => ({ x: (el.offsetLeft + dx) / scale, y: (el.offsetTop + dy) / scale, w: el.offsetWidth / scale, h: el.offsetHeight / scale });
     for (const el of host.children) { el.hidden = !list.some((d) => d.id === el.dataset.value); sizes[el.dataset.value] = { w: Math.ceil(el.offsetWidth / scale), h: Math.ceil(el.offsetHeight / scale) }; }
-    const taken = [$('readout'), $('pause'), ...[...$('bottom').children].map((el) => [el, $('bottom')]), ...[...$('tools').children].map((el) => [el, $('tools')])]
+    const taken = [$('readout'), $('help'), $('pause'), ...[...$('bottom').children].map((el) => [el, $('bottom')]), ...[...$('tools').children].map((el) => [el, $('tools')])]
       .map((q) => (Array.isArray(q) ? px(q[0], q[1].offsetLeft, q[1].offsetTop) : px(q))).filter((q) => q.w);
     const signs = STATIONS.arrange(list.map((d) => ({ ...d, y: d.y - VIEWS.berth.y + VIEWS.berth.calm })), sizes, { left: 4, right: W - 4, top: 4, bottom: H - 4 }, taken, calm + (plan.surface ? plan.deck : -plan.r), calm + (plan.surface ? plan.keel : plan.r));
     VIEWS.doors(g, list, signs);
@@ -275,12 +276,12 @@
   // --- Tafeln ---
   // „Zurück“ am Handy drückt in jeder Tafel den letzten Knopf, im Pausenmenü den ersten (back = 0)
   let backButton = 0;
-  function sheet(title, lines, actions, back = actions.length - 1) {
-    running = false; backButton = back;
+  function sheet(title, lines, actions, back = actions.length - 1, kind = '') {
+    running = false; backButton = back; $('sheet').className = kind;
     $('sheetTitle').textContent = title;
     $('sheetText').replaceChildren(...lines.map((l) => (l instanceof Node ? l : Object.assign(document.createElement('p'), { textContent: l }))));
     buttons($('sheetButtons'), actions.map(([text], i) => [text, i]), (i) => { $('sheet').hidden = true; actions[i][1](); });
-    $('sheet').hidden = false;
+    $('sheet').hidden = false; $('sheet').firstElementChild.scrollTop = 0;
     $('sheetButtons').firstChild.focus({ preventScroll: true });
   }
   function resume() { $('menu').hidden = true; running = true; }
@@ -297,16 +298,24 @@
     game = SIM.newGame(type, plan, mods); rate = 1; VIEWS.map.follow = true; VIEWS.map.zoom = 0;
     open('control'); say(T('missionHint')); save(); resume();
   }
-  const guide = (back) => sheet(T('guide'), [
-    T('guide1', { harbour: WORLD.harbour.name }),
-    T('guide2'), T('guide3', { range: I18N.number(SIM.RANGE.record) }), T('guide4'), T('guide5'), T('guide6'), T('guide7'),
-  ], [[T('back'), back]]);
+  // --- Hilfe ---
+  let big = false;
+  function setBig(on) { big = on; write(TEXT, on); $('game').classList.toggle('big', on); }
+  const HELPDESK = HELP.create({ sheet, big: () => big, setBig });
+  const helpButton = (label, back) => [T('help'), () => HELPDESK.list([label, back])];
+  // Das Fragezeichen erklärt den Raum, in dem man gerade ist, im Tutorial das Thema des Kapitels
+  $('help').addEventListener('click', () => {
+    if (!running) return;
+    save();
+    const topic = fast() ? 'arcade' : (SIM.drillOf(game)?.chapter && station === SIM.drillOf(game).view && SIM.drillOf(game).help) || HELP.forStation(station);
+    HELPDESK.topic(topic, [T('continue'), resume]);
+  });
 
   // --- Übungsplatz ---
-  const drillIds = Object.keys(DRILLS.DRILLS).filter((id) => id !== 'tutorial'), drillName = (id) => T('drill_' + id);
+  const chapter = (id) => !!DRILLS.DRILLS[id].chapter, drillIds = Object.keys(DRILLS.DRILLS).filter((id) => !chapter(id)), chapters = Object.keys(DRILLS.DRILLS).filter(chapter), drillName = (id) => T('drill_' + id);
   function drillsDone() { try { const d = JSON.parse(localStorage.getItem(DONE)); return Array.isArray(d) ? d : []; } catch { return []; } }
   function startDrill(id) {
-    game = SIM.newDrill(id); rate = 1; messageUntil = 0;
+    game = SIM.newDrill(id); rate = 1; messageUntil = 0; TABLE.hand.tool = null; waited = 0; waitedAt = -1;
     const d = SIM.drillOf(game);
     VIEWS.map.follow = true; VIEWS.map.zoom = d.zoom ?? 1; VIEWS.scope.zoom = 1;
     open(d.view); resume();
@@ -317,22 +326,71 @@
   }
   function finishDrill() {
     const id = game.drill.id, name = drillName(id), next = drillIds[drillIds.indexOf(id) + 1];
+    if (chapter(id)) return finishChapter(id);
     const again = [T('drillAgain'), () => startDrill(id)], back = [T('drills'), drillMenu];
     if (game.status !== 'won') return sheet(T('lostTitle'), [T('drillLost')], [again, back]);
     write(DONE, [...new Set([...drillsDone(), id])]);
-    if (id === 'tutorial') return sheet(T('wonTitle'), [T('tutorialWon')], [back, [T('mainMenu'), showMenu]]);
     sheet(T('wonTitle'), [T('drillWon', { name })], [...(next ? [[T('drillNext', { name: drillName(next) }), () => startDrill(next)]] : []), again, back]);
+  }
+  // --- Tutorial: Kapitel nacheinander oder einzeln ---
+  const chapterText = (key, id) => T(key, { n: chapters.indexOf(id) + 1, name: drillName(id) });
+  const tutorialDone = () => { const d = drillsDone(); return d.includes('tutorial') || chapters.every((id) => d.includes(id)); }; // 'tutorial': aus Fassungen ohne Kapitel
+  function tutorialMenu() {
+    const done = drillsDone(), next = chapters.find((id) => !done.includes(id));
+    sheet(T('drill_tutorial'), [T('tutText')], [...(next ? [[T(next === chapters[0] ? 'tutStart' : 'tutNext', { n: chapters.indexOf(next) + 1, name: drillName(next) }), () => startDrill(next)]] : []),
+      ...chapters.filter((id) => id !== next).map((id) => [(done.includes(id) ? '✓ ' : '') + chapterText('tutChapter', id), () => startDrill(id)]), [T('back'), showMenu]]);
+  }
+  function finishChapter(id) {
+    write(DONE, [...new Set([...drillsDone(), id])]);
+    const next = chapters[chapters.indexOf(id) + 1];
+    sheet(T('wonTitle'), [T(`drill_${id}_done`)], [next ? [chapterText('tutNext', next), () => startDrill(next)] : [T('career'), BOARD.career], [T('tutAgain'), () => startDrill(id)], [T('tutAll'), tutorialMenu], ...(next ? [] : [[T('mainMenu'), showMenu]])]);
+  }
+  // Wer einen Schritt eine Weile nicht schafft, bekommt „Zeig es mir“ angeboten
+  const PATIENCE = 12;
+  let waited = 0, waitedAt = -1;
+  const stepOf = () => (game.drill && game.status === 'playing' ? SIM.drillOf(game).steps[game.drill.step] : null);
+  // Bei reinen Erklärungen im Tutorial steht das Spiel still
+  const reading = () => { const step = stepOf(); return !!step && !step.done && !!SIM.drillOf(game).chapter; };
+  function showStep() {
+    const step = stepOf();
+    if (!running || !step?.show) return;
+    const q = step.show(game);
+    waited = 0; messageUntil = 0;
+    if (q.view && q.view !== station) open(q.view);
+    if (q.zoom) VIEWS.scope.zoom = q.zoom;
+    if (q.bearing !== undefined) VIEWS.scope.bearing = SIM.norm(q.bearing);
+    if (q.hydro !== undefined) { RADIO.follow(game); RADIO.hand.a = Math.round(q.hydro) % 360; }
+    if (q.tool && TABLE.hand.tool !== q.tool) TABLE.take(game, q.tool, W, deskHeight());
+    if (q.rate) rate = q.rate;
+    tools(); refresh();
+  }
+  $('show').addEventListener('click', showStep);
+  // Der gelbe Pfeil zeigt auf das hervorgehobene Element. Er steht dort, wo er nichts anderes verdeckt, sonst reicht der blinkende Rahmen
+  const ARROW = 28, BLOCKS = '#doors button, #tools button, #bottom > *, #pause, #help, #readout, #overview, #depth button';
+  function point() {
+    const arrow = $('pointer'), box = marked?.offsetWidth && running ? marked.getBoundingClientRect() : null;
+    arrow.hidden = !box;
+    if (!box) return;
+    const home = $('game').getBoundingClientRect(), x = box.left + box.width / 2 - ARROW / 2, y = box.top + box.height / 2 - ARROW / 2;
+    const spots = [['down', x, box.top - ARROW - 14], ['right', box.left - ARROW - 14, y], ['left', box.right + 14, y], ['up', x, box.bottom + 14]];
+    const blocks = [...document.querySelectorAll(BLOCKS)].filter((el) => el !== marked && el.offsetWidth).map((el) => el.getBoundingClientRect());
+    const free = ([, l, t]) => l >= home.left && l + ARROW <= home.right && t >= home.top && t + ARROW <= home.bottom && !blocks.some((q) => l < q.right && l + ARROW > q.left && t < q.bottom && t + ARROW > q.top);
+    const spot = marked.closest('header') ? spots[3] : spots.find(free);
+    arrow.hidden = !spot;
+    if (!spot) return;
+    arrow.className = spot[0]; arrow.style.left = Math.round(spot[1] - home.left) + 'px'; arrow.style.top = Math.round(spot[2] - home.top) + 'px';
   }
   // Aktueller Schritt: hervorheben und bei reinen Erklärungen den Knopf „Weiter“ zeigen
   let marked = null;
   function guideStep() {
-    const step = running && game.drill && game.status === 'playing' ? SIM.drillOf(game).steps[game.drill.step] : null;
-    $('next').hidden = !step || !!step.done;
-    const away = step?.view && step.view !== station, path = away ? (station === 'control' ? `#doors [data-value=${step.view}]` : '#overview') : step?.mark;
+    const step = running ? stepOf() : null;
+    $('next').hidden = !step || !!step.done; $('show').hidden = !step?.show || waited < PATIENCE;
+    $('game').classList.toggle('low', !!step?.low);
+    const away = step?.view && step.view !== station, path = away ? (station === 'control' ? `#doors [data-value=${step.view}]` : '#overview') : step?.view === 'look' && !SIM.canLook(game) ? '#depth button:nth-child(2)' : step?.mark; // zu tief zum Hinausschauen
     let el = path ? document.querySelector(path) : null;
     if (el && el.closest('.stat')) el = el.closest('.stat');
-    if (el === marked) return;
-    marked?.classList.remove('mark'); el?.classList.add('mark'); marked = el;
+    if (el !== marked) { marked?.classList.remove('mark'); el?.classList.add('mark'); marked = el; }
+    point();
   }
   $('next').addEventListener('click', () => { if (running && game.drill && !SIM.nextStep(game)) finish(); messageUntil = 0; refresh(); });
   function finish() {
@@ -373,9 +431,9 @@
     const items = [[T('career'), BOARD.career], [T('freeTrip'), BOARD.freeTrip]];
     if (old) items.unshift([T('resume'), () => { game = old; rate = 1; VIEWS.map.follow = true; open('control'); resume(); }]);
     // Wer noch nie gespielt hat, bekommt das Tutorial zuerst angeboten
-    const isNew = !old && !readLog().trips && !drillsDone().includes('tutorial');
-    items[isNew ? 'unshift' : 'push']([T('drill_tutorial'), () => startDrill('tutorial')]);
-    items.push([T('arcade'), ARCADE.open], [T('editor'), MAPS.workshop], [T('drills'), drillMenu], [T('guide'), () => guide(showMenu)], [T('log'), () => {
+    const isNew = !old && !readLog().trips && !tutorialDone();
+    items[isNew ? 'unshift' : 'push']([T('drill_tutorial'), tutorialMenu]);
+    items.push([T('arcade'), ARCADE.open], [T('editor'), MAPS.workshop], [T('drills'), drillMenu], helpButton(T('back'), showMenu), [T('log'), () => {
       const log = readLog();
       sheet(T('log'), log.trips
         ? [T('logTrips', { n: log.trips }), T('logWins', { n: log.wins }), T('logSunk', { n: log.sunk }), log.best ? T('logBest', { n: log.best }) : T('logNoWin')]
@@ -390,11 +448,11 @@
     // Die anderen spielen weiter, deshalb hält hier nichts an
     if (game.arcade) return sheet(T('arcade'), [T('arcNoPause')], [[T('continue'), resume], [soundText(), () => { SOUND.toggle(); pause(); }], ...(ARCADE.room?.host ? [[T('arcEnd'), ARCADE.endNow]] : []), [T('arcLeave'), ARCADE.quit]], 0);
     if (game.drill) {
-      const id = game.drill.id;
-      return sheet(T('pause'), [T('drillPause', { name: drillName(id) })], [[T('continue'), resume], [soundText(), () => { SOUND.toggle(); pause(); }], [T('restartDrill'), () => startDrill(id)], [T('drills'), drillMenu], [T('mainMenu'), showMenu]], 0);
+      const id = game.drill.id, back = chapter(id) ? [T('tutAll'), tutorialMenu] : [T('drills'), drillMenu];
+      return sheet(T('pause'), [chapter(id) ? chapterText('tutPause', id) : T('drillPause', { name: drillName(id) })], [[T('continue'), resume], [soundText(), () => { SOUND.toggle(); pause(); }], helpButton(T('back'), pause), [T('restartDrill'), () => startDrill(id)], back, [T('mainMenu'), showMenu]], 0);
     }
     save();
-    sheet(T('pause'), [...BOARD.orders(game), T('pauseText')], [[T('continue'), resume], [soundText(), () => { SOUND.toggle(); pause(); }], [T('guide'), () => guide(pause)], [T('mainMenu'), showMenu]], 0);
+    sheet(T('pause'), [...BOARD.orders(game), T('pauseText')], [[T('continue'), resume], [soundText(), () => { SOUND.toggle(); pause(); }], helpButton(T('back'), pause), [T('mainMenu'), showMenu]], 0);
   }
   $('pause').addEventListener('click', pause);
   // Zurück-Taste der Android-App. Gibt false zurück, wenn es nichts zu schließen gibt.
@@ -451,14 +509,14 @@
     $('game').classList.toggle('radio', atRadio()); $('game').classList.toggle('wide', wide); $('game').classList.toggle('engine', !!desk()); $('game').classList.toggle('bay', atTubes());
     $('game').classList.toggle('arcade', !!game.arcade); $('game').classList.toggle('fast', fast());
     set('overview', T(!fast() ? 'toOverview' : station === 'look' ? 'fastMap' : SIM.isSurfaced(game) ? 'bridge' : 'periscope'));
-    $('game').classList.toggle('table', atTable()); $('takeCourse').hidden = !measuring();
+    $('game').classList.toggle('table', atTable()); $('takeCourse').hidden = !measuring() || reading();
     if (atTable()) for (const el of $('tools').children) if (['angle', 'span', 'pencil', 'eraser'].includes(el.dataset.value)) el.setAttribute('aria-pressed', String(TABLE.hand.tool === el.dataset.value));
     $('game').classList.toggle('glass', station === 'look' && VIEWS.scope.zoom > 1 && SIM.isSurfaced(game));
     if (game.arcade) { const n = game.arcade.clock; set('leftTime', `${Math.floor(n / 60)}:${String(n % 60).padStart(2, '0')}`); set('rank', T('arcRank', { n: game.arcade.rank, of: game.arcade.of })); }
     const steps = game.drill && SIM.drillOf(game).steps.length;
     if (toolsFor !== toolState()) tools();
     const task = !steps && !game.arcade && !game.drill ? BOARD.task(game) : null;
-    set('goalName', task ? task.name : T(steps ? 'drill' : game.arcade?.points ? 'points' : 'sunk'));
+    set('goalName', task ? task.name : T(steps ? (chapter(game.drill.id) ? 'step' : 'drill') : game.arcade?.points ? 'points' : 'sunk'));
     set('goal', task ? task.value : steps ? `${Math.min(game.drill.step + 1, steps)}/${steps}` : fast() ? String(game.sunk) : game.arcade ? `${game.sunk}/${game.arcade.goal}` : game.drill ? String(game.sunk) : `${game.sunk}/${SIM.targetCount(game)}`);
     const fire = $('tools').querySelector('[data-value=fire]');
     if (fire) {
@@ -520,7 +578,7 @@
       const aim = game.aim;
       if (!fast()) {
         const ship = SIM.targetAt(game, VIEWS.scope.bearing), far = ship && SIM.rangeTo(game, ship.id);
-        if (ship) text += `, ${VIEWS.scope.zoom > 1 || far || game.recorded[ship.id] >= 1 ? I18N.pickText(SIM.defs[ship.id].name) : T('ship')}` + (far ? `, ${T('rangeAge', { r: I18N.number(far.r), n: Math.floor((game.time - far.t) / 60) })}` : '') + (game.recorded[ship.id] >= 1 ? `, ${T('done')}` : aim && !aim.close ? `, ${T('tooFar')}` : '');
+        if (ship) text += `, ${VIEWS.scope.zoom > 1 || far || game.recorded[ship.id] >= 1 ? I18N.pickText(SIM.defs[ship.id][far ? 'short' : 'name']) : T('ship')}` + (far ? `, ${T('rangeAge', { r: I18N.number(far.r), n: Math.floor((game.time - far.t) / 60) })}` : '') + (game.recorded[ship.id] >= 1 ? `, ${T('done')}` : aim && !aim.close ? `, ${T('tooFar')}` : '');
       } else if (aim) text += `, ${aim.close ? I18N.pickText(SIM.defs[aim.id].name) : T('ship')}, ${I18N.number(Math.round(aim.range / 50) * 50)}\u00a0m` + (game.recorded[aim.id] >= 1 ? `, ${T('done')}` : aim.close ? '' : `, ${T('tooFar')}`);
     }
     set('readout', text);
@@ -545,7 +603,8 @@
   }
   // Was man in diesem Raum schon vor sich hat, muss niemand mehr melden
   // Die gemessene Entfernung soll in Übungen nicht gleich vom Lob verdeckt werden
-  const hides = (key) => (key === 'evStep' && performance.now() < reported) || (atRadio() && ['evRadio', 'evNoise'].includes(key)) || (atEngine() && key === 'evHot') || (atTubes() && key === 'evTube');
+  // Im Tutorial lenken Meldungen über Schiffe nur von der Aufgabe ab
+  const hides = (key) => (game.drill && chapter(game.drill.id) && ['evNoise', 'evSeen', 'evAlert', 'evTube'].includes(key)) || (key === 'evStep' && performance.now() < reported) || (atRadio() && ['evRadio', 'evNoise'].includes(key)) || (atEngine() && key === 'evHot') || (atTubes() && key === 'evTube');
   let receiving = false; // läuft im Funkraum gerade ein Spruch ein?
   function advance(real) {
     clock += real;
@@ -556,7 +615,9 @@
     if (game.arcade) return ARCADE.tick(real, looking ? VIEWS.scope.bearing : null, VIEWS.scope.zoom);
     // Mit Schiffen in Sicht läuft der Blick durchs Periskop immer in Echtzeit
     if (looking && rate > 1 && game.ships.some((x) => game.contacts[x.id]?.seen)) rate = 1;
-    if (game.drill) { game.drill.view = station; game.drill.zoom = VIEWS.scope.zoom; }
+    if (game.drill) { game.drill.view = station; game.drill.zoom = VIEWS.scope.zoom; game.drill.bearing = VIEWS.scope.bearing; game.drill.hydro = RADIO.hand.a; game.drill.tool = TABLE.hand.tool; }
+    if (reading()) return;
+    if (game.drill) { if (waitedAt !== game.drill.step) { waitedAt = game.drill.step; waited = 0; } waited += real; }
     let left = real * rate;
     const told = new Set(); // Meldungen aus demselben Augenblick überschreiben sich nicht gegenseitig
     while (left > 0 && running) {
@@ -605,7 +666,7 @@
   };
   const MAPS = EDITOR.create({ sheet, showMenu, guarded, chooseBoat, pixelSize });
   const BOARD = MISSIONBOARD.create({ sheet, afterChart: MAPS.after, chooseBoat, guarded, showMenu, readCareer, writeCareer: (c) => write(PATH, c), readLevel: () => { try { return JSON.parse(localStorage.getItem(LEVEL)); } catch { return null; } }, writeLevel: (n) => write(LEVEL, n) });
-  TABLE.icons(); $('sheet').hidden = true; resize(); resizeMenu(); open('control'); setLanguage(I18N.pick(savedLanguage(), navigator.language)); showMenu(); ARCADE.init(arcadeHooks); refresh();
+  TABLE.icons(); $('sheet').hidden = true; resize(); resizeMenu(); open('control'); setLanguage(I18N.pick(savedLanguage(), navigator.language)); setBig(savedBig()); showMenu(); ARCADE.init(arcadeHooks); refresh();
   requestAnimationFrame(frame);
   // Nur auf einer eigenen Adresse, nicht eingebettet, als lokale Datei oder in der Android-App (die bringt alles mit)
   if ('serviceWorker' in navigator && !embedded && !inApp && location.protocol.startsWith('http')) keepFresh();
