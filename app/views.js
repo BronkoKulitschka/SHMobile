@@ -475,12 +475,14 @@
     label(h.x, h.y + Math.max(18, hr + 12), WORLD.harbour.name, 'paper');
   }
   // Kartentisch. Allein zeigt die Karte keine Schiffe: Peilungen stehen auf dem Meldezettel, Linien und Kurse misst der Spieler (table.js).
-  // In der Arcade-Runde bleibt dafür keine Zeit, dort trägt die Besatzung alles ein.
+  // In der schnellen Arcade-Runde bleibt dafür keine Zeit, dort trägt die Besatzung alles ein. In der taktischen stehen
+  // zusätzlich nur Sonar-Echos, die Richtung eines fremden Sonars und das eigene Flugzeug auf der Karte.
   // top: Höhe der Knöpfe oben, darunter liegt die Lupe
   function sea(g, W, H, s, t, label, top = 0) {
     map.desk = true;
+    const fast = s.arcade?.style === 'fast';
     if (map.follow) { map.x = s.boat.x; map.y = s.boat.y; }
-    const covered = s.arcade ? [] : TABLE.covers(s, W, H, top), name = label;
+    const covered = fast ? [] : TABLE.covers(s, W, H, top), name = label;
     if (covered.length) label = (x, y, ...rest) => { if (covered.every((q) => Math.hypot(x - q.x, y - q.y) > q.r)) name(x, y, ...rest); }; // Unter Lupe und Winkelmesser stören Ortsnamen
     paper(g, W, H, label, undefined, { t, time: s.time });
     const k = mapScale(W, H);
@@ -498,12 +500,12 @@
     }
     const b = project(s.boat, W, H);
     orders(g, W, H, k, s, t, label);
-    if (s.arcade && s.waypoint) {
+    if (fast && s.waypoint) {
       const w = project(s.waypoint, W, H);
       line(g, b.x, b.y, w.x, w.y, C.red, 5, 2);
       ring(g, w.x, w.y, 9, C.red, 10); cross(g, w.x, w.y, 5, C.red);
     }
-    if (s.arcade) for (const q of s.torpedoes) { const p = project(q, W, H); line(g, p.x, p.y, p.x - Math.sin(q.heading * RAD) * 14, p.y + Math.cos(q.heading * RAD) * 14, C.redLight, 2); marker(g, p.x, p.y, q.heading, C.red, 5); }
+    if (fast) for (const q of s.torpedoes) { const p = project(q, W, H); line(g, p.x, p.y, p.x - Math.sin(q.heading * RAD) * 14, p.y + Math.cos(q.heading * RAD) * 14, C.redLight, 2); marker(g, p.x, p.y, q.heading, C.red, 5); }
     for (const ship of s.ships) {
       const c = s.contacts[ship.id];
       if (ship.sunkAt !== undefined) {
@@ -512,7 +514,7 @@
         continue;
       }
       if (!c || !s.arcade) continue;
-      if (c.heard) {
+      if (fast ? c.heard : c.ping) {
         const a = SIM.bearing(s.boat, ship) * RAD;
         line(g, b.x, b.y, b.x + Math.sin(a) * W * 2, b.y - Math.cos(a) * W * 2, SIM.isEscort(ship.id) ? C.red : C.sea1, 4, 2);
       }
@@ -526,7 +528,7 @@
         rect(g, p.x - 2, p.y - 2, 4, 4, C.red); g.globalAlpha = 1;
         continue;
       }
-      if (age < 900 && (c.seen || Math.floor(t * 2) % 2 || age > 60)) {
+      if (fast && age < 900 && (c.seen || Math.floor(t * 2) % 2 || age > 60)) {
         const p = project(c, W, H);
         g.globalAlpha = c.seen ? 1 : 0.5;
         marker(g, p.x, p.y, c.heading, SIM.isEscort(ship.id) ? C.red : C.sea2, map.zoom * 2 + 6, C.paper);
@@ -545,17 +547,17 @@
     if (track.game !== s || s.time < track.last) { track.game = s; track.points = []; track.last = -99; }
     if (s.time - track.last > 12) { track.last = s.time; track.points.push([s.boat.x, s.boat.y]); if (track.points.length > 240) track.points.shift(); }
     for (const [x, y] of track.points) { const p = project({ x, y }, W, H); if (Math.hypot(p.x - b.x, p.y - b.y) > 9) rect(g, p.x, p.y, 1, 1, '#5b6a62'); }
-    if (!s.arcade) TABLE.marks(g, W, H, s, label);
-    for (const q of (s.arcade && s.charges) || []) { const p = project(q, W, H); disc(g, p.x, p.y, 3, C.ink); rect(g, p.x - 1, p.y - 1, 2, 2, Math.floor(t * 5) % 2 ? C.redLight : C.lamp); }
-    for (const q of (s.arcade && s.shells) || []) { const p = project(q, W, H); disc(g, p.x, p.y, 2, C.redDark); rect(g, p.x, p.y, 1, 1, C.lamp); }
-    for (const q of (s.arcade && s.blasts) || []) { const p = project(q, W, H), age = (s.time - q.t) / 9; if (age >= 0 && age < 1) { ring(g, p.x, p.y, 3 + age * 12, C.red, 24, 2); ring(g, p.x, p.y, 2 + age * 6, C.redLight, 40, 2); } }
+    if (!fast) TABLE.marks(g, W, H, s, label);
+    for (const q of (fast && s.charges) || []) { const p = project(q, W, H); disc(g, p.x, p.y, 3, C.ink); rect(g, p.x - 1, p.y - 1, 2, 2, Math.floor(t * 5) % 2 ? C.redLight : C.lamp); }
+    for (const q of (fast && s.shells) || []) { const p = project(q, W, H); disc(g, p.x, p.y, 2, C.redDark); rect(g, p.x, p.y, 1, 1, C.lamp); }
+    for (const q of (fast && s.blasts) || []) { const p = project(q, W, H), age = (s.time - q.t) / 9; if (age >= 0 && age < 1) { ring(g, p.x, p.y, 3 + age * 12, C.red, 24, 2); ring(g, p.x, p.y, 2 + age * 6, C.redLight, 40, 2); } }
     for (const q of s.planes || []) { const p = project(q, W, H); ART.planeTop(g, p.x, p.y, q.heading, q.own); }
     const a = s.boat.heading * RAD;
     line(g, b.x, b.y, b.x + Math.sin(a) * 34, b.y - Math.cos(a) * 34, C.ink, 2, 2);
     marker(g, b.x, b.y, s.boat.heading, C.paper, 12); marker(g, b.x, b.y, s.boat.heading, C.ink, 10, C.lamp);
-    if (!s.arcade) TABLE.tools(g, W, H);
+    if (!fast) TABLE.tools(g, W, H);
     TABLE.light(g, W, H, t, SIM.isSurfaced(s) ? 1 : 0.4);
-    if (!s.arcade) TABLE.lens(g, W, top);
+    if (!fast) TABLE.lens(g, W, top);
   }
 
   // Eikhaven von See: Häuser am Hafen und ein Leuchtturm
@@ -762,7 +764,7 @@
     // Auf Karten mit echter Küste zeichnet der Strahl alles Land auf einmal, auch zusätzliche Inseln
     const hit = !WORLD.coast ? null : shoreImage(g, 'coast', W, H, horizon, b, f, t, day, Math.max(0, SIM.depthAt(b.x, b.y) * 6), (k, shore) => { shore.hit = new Float32Array(W); coastline(k, W, shore.top, b, f, shore.low, day, 8000 * (1 - haze), shore.hit); }).hit;
     const things = (hit ? [] : WORLD.islands).map((i) => ({ isle: i, d: Math.hypot(i.x - b.x, i.y - b.y) - i.r }))
-      .concat(s.ships.map((x) => ({ ship: x, d: SIM.dist(x, b) })))
+      .concat(s.ships.filter((x) => !x.veiled).map((x) => ({ ship: x, d: SIM.dist(x, b) })))
       .concat(((s.drill && SIM.drillOf(s).buoys) || []).map((x) => ({ buoy: x, d: SIM.dist(x, b) }))).sort((p, q) => q.d - p.d);
     for (const th of things) {
       if (th.isle) {

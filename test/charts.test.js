@@ -93,7 +93,8 @@ function meet(id, depth = 0) {
   Object.assign(o.boat, { x: 5000, y: 6900 });
   return a;
 }
-const run = (a, seconds) => { for (let t = 0; t < seconds && !a.over; t += 1 / 30) ARENA.step(a, 1 / 30); };
+// seconds: Sekunden bei vierfacher Zeit, unabhängig von RULES.pace
+const run = (a, seconds) => { for (let t = 0; t < seconds && !a.over; t += 1 / 30) ARENA.step(a, 4 / ARENA.RULES.pace / 30); };
 
 test('Arcade: Ein versenktes Schiff bringt einen Punkt, ein Mitspieler zwei', () => {
   const a = meet('tanker', 12);
@@ -111,7 +112,7 @@ test('Arcade: Ein versenktes Schiff bringt einen Punkt, ein Mitspieler zwei', ()
 test('Arcade: Begleitboote greifen U-Boote an, bekommen aber keine Punkte', () => {
   for (const depth of [0, 12]) {
     const a = meet('wachboot', depth), p = a.players[0];
-    if (depth) p.boat.y = 4650;
+    if (depth) p.boat.y = 4550;
     let hurt = false;
     for (let i = 0; i < 60 && !hurt; i++) { run(a, 1); hurt = p.boat.hull < p.boat.maxHull || p.sunkAt !== null; }
     assert.ok(hurt, `Tiefe ${depth}`);

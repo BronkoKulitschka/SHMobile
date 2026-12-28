@@ -5,17 +5,14 @@
 //       (beides in fleet.js). Es gilt der erste Treffer, denn nicht jedes Boot hat jeden Raum. Ohne Treffer fehlt der Zugang.
 //   name: Textschlüssel, abhängig vom Spielzustand
 //   news: true = rote Lampe am Schild, dort ist etwas zu tun
-//   solo: gibt es nicht in der Arcade-Runde, dort horcht und meldet die Besatzung selbst
 (function (root) {
   // Reihenfolge: Wer zuerst kommt, bekommt sein Schild am dichtesten am Raum. Vom Rand zur Mitte kreuzen sich die Linien nicht.
   const LIST = [
-    { id: 'engine', at: ['engine'], name: () => 'engineRoom', news: (s) => ENGINE.trouble(s), solo: true },
-    { id: 'radio', at: ['radio'], name: () => 'radioRoom', news: (s) => RADIO.unread(s), solo: true },
-    { id: 'sea', at: ['chart', 'control', 'radio'], name: () => 'map' },
+    { id: 'engine', at: ['engine'], name: () => 'engineRoom', news: (s) => ENGINE.trouble(s) },
+    { id: 'radio', at: ['radio'], name: () => 'radioRoom', news: (s) => RADIO.unread(s) },
+    { id: 'sea', at: ['chart', 'control', 'mess', 'bunks'], name: () => 'map' },
     { id: 'look', at: ['tower'], name: (s) => (SIM.isSurfaced(s) ? 'bridge' : 'periscope') },
   ];
-
-  const open = (game) => LIST.filter((q) => !q.solo || !game.arcade);
 
   // Fläche des Raums relativ zur Rumpfmitte: { x, y, w, h }
   function spot(plan, station) {
@@ -61,6 +58,6 @@
     }
     return placed;
   }
-  root.STATIONS = { LIST, open, doors, hit, arrange };
+  root.STATIONS = { LIST, doors, hit, arrange };
   if (typeof module !== 'undefined') module.exports = root.STATIONS;
 })(globalThis);

@@ -23,26 +23,28 @@ Vorbild für den Spielablauf. Name, Grafik, Schiffe, Texte und Regeln sind neu, 
 - **Funkraum:** Über Funk kommen nur Befehle, bis hinunter auf Periskoptiefe. Sie nennen den Sektor (A1 bis E5 auf der Seekarte), in dem das Ziel beim Ablegen ungefähr steht. Peilungen gibt es allein am Horchgerät. Eine rote Lampe am Schild zeigt einen neuen Spruch, Tippen auf das Funkgerät blättert.
   Am Horchgerät sucht man die Schiffe selbst: getaucht und langsam das Handrad drehen, bis es am lautesten ist und das grüne Auge sich schließt, dann „Notieren“.
   Es reicht 4 km weit und hört nicht durch Land. Wer nichts hört, muss näher heran oder um die Insel herum.
-  Die Peilung liegt danach auf dem Zettel am Kartentisch. Schnelle Schrauben gehören zu Begleitbooten. In der Arcade-Runde gibt es den Raum nicht, dort horcht die Besatzung.
+  Die Peilung liegt danach auf dem Zettel am Kartentisch. Schnelle Schrauben gehören zu Begleitbooten. Im schnellen Arcade-Stil gibt es den Raum nicht.
 - **Maschinenraum:** Nur hier gibt man Fahrt, am Telegrafen. Alles Weitere fährt die Besatzung ohne Eingriff auf „Normal“. Selbst eingestellt werden Drehzahl, Kühlung, der Antrieb (Diesel oder E-Maschine)
   und die Verteilung der Kraft auf Schraube und Batterie. Hohe Drehzahl heizt, zu viel Hitze beschädigt den Motor. Die Kühlung kostet Fahrt und ist im Wasser zu hören.
   Laden geht nur aufgetaucht, die E-Maschine ist bis Periskoptiefe leiser. Lecks (Ventil im Kreis ziehen) und Sicherungen (antippen) repariert man selbst schneller als die Besatzung allein.
-  Alle Werte stehen in `MACHINE` in `app/sim.js`. In der Arcade-Runde gibt es den Raum nicht.
+  Alle Werte stehen in `MACHINE` in `app/sim.js`. Im schnellen Arcade-Stil gibt es den Raum nicht.
 - **Kartentisch:** Auf dem Zettel stehen nur Peilungen (eigene Horchpeilungen und Sichtungen), Schiffe stehen nicht auf der Karte. Mit Winkelmesser und Lineal misst du
   den Kurs, liest ihn unter der Lupe ab und setzt ihn mit „Kurs übernehmen“ oder am Kompass. Der Bleistift zieht Peillinien, der Zirkel misst Entfernungen.
-  In der Arcade-Runde trägt die Besatzung alles selbst ein: Dort setzt Tippen weiter einen Wegpunkt.
+  Im schnellen Arcade-Stil trägt die Besatzung alles selbst ein: Dort setzt Tippen einen Wegpunkt.
 - **Periskop oder Brücke:** Wischen dreht den Blick. Erfasst wird ein Schiff im Fadenkreuz bis 1.800 m.
   Danach zeigt eine gelbe Marke den Vorhalt: Fadenkreuz darauf und „Feuer“.
 - **Tutorial:** Führt Schritt für Schritt durch alle Anzeigen und Befehle bis zum ersten Treffer.
 - **Übungsplatz:** Steuern, Tauchen, Maschinenraum, Periskop, Horchen, Schießen und Ausweichen einzeln üben, ohne die laufende Fahrt zu gefährden.
-- **Arcade:** 2 bis 6 Spieler jagen sich, jeder an seinem eigenen Handy im selben WLAN. Der erste Treffer gewinnt die Runde (`goal` in `app/arena.js`). Das Sonar zeigt Boote in der Nähe ungefähr und verrät dafür die eigene Richtung.
+- **Arcade:** 2 bis 6 Spieler jagen sich, jeder an seinem eigenen Handy im selben WLAN. Der Gastgeber wählt in der Lobby Karte und Spielstil (`STYLES` in `app/arena.js`):
+  - **Schnell:** nur Karte und Periskop. Drei Minuten lang zählt jeder Abschuss, das Boot fährt immer volle Kraft, taucht dreimal so schnell und ist nach drei Sekunden wieder da.
+  - **Taktisch:** alle Räume der Karriere mit Kartentisch, Horchgerät, Maschinenraum, Befehl über Funk, Schäden und Ködern. Wer zuerst versenkt, gewinnt. Das Sonar zeigt Boote in der Nähe ungefähr und verrät dafür die eigene Richtung.
 - **Karteneditor:** Inseln setzen, verschieben und verformen, Frachter und Begleitboote mit eigenen Wegen, Hafen, Arcade-Revier, Tageszeit und Nebel.
   Start mit Zufallskarte, echter Küste, leerem Meer oder der erfundenen Inselwelt als Vorlage. Eigene Karten spielt man solo oder wählt sie als Gastgeber in der Arcade-Lobby.
   Dort zählen dann Punkte (`points` in `app/arena.js`), und Begleitboote jagen U-Boote. Fahrten auf eigenen Karten zählen nicht für Logbuch und Karriere.
 - **Fahrzeuge:** Vor jeder Fahrt wählst du Küstenboot, Standardboot oder U-Kreuzer. In der Arcade-Lobby kommen
   Schnellboot, Korvette und Fischkutter dazu. Sie tauchen nicht und haben Wasserbomben.
   Korvette und Kutter schicken außerdem ein Suchflugzeug los, das U-Boote ungefähr meldet.
-- **Kompass, Tiefe:** in jeder Ansicht bedienbar. Die Fahrt gibt man nur im Maschinenraum am Telegrafen. Nur in der Arcade-Runde, die keinen Maschinenraum hat, stehen die Fahrtstufen unten. Auf „Tief“ leert sich die Batterie, oben lädt sie.
+- **Kompass, Tiefe:** in jeder Ansicht bedienbar. Die Fahrt gibt man nur im Maschinenraum am Telegrafen. Im schnellen Arcade-Stil fährt das Boot immer volle Kraft. Auf „Tief“ leert sich die Batterie, oben lädt sie.
   Auf Periskoptiefe läuft der Diesel über den Schnorchel weiter, die Batterie bleibt gleich.
 
 Die Sprache (Deutsch oder Englisch) folgt der Gerätesprache und lässt sich im Hauptmenü umstellen.

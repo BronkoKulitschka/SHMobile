@@ -12,8 +12,11 @@
   const CHOICE = 'nebelsund-arcade-fahrzeug';
   function savedCraft() { try { const v = localStorage.getItem(CHOICE); return CRAFT.has(v) ? v : 'standard'; } catch { return 'standard'; } }
 
-  let ui = null; // Haken in main.js: play(game), stop(), menu(), say(text), refreshTools()
-  let room = null; // { host, me, links: Map(Platz → Leitung), players: [Plätze], crafts: { Platz: Typ }, chart: eigene Karte oder null, arena, scores }
+  const STYLE = 'nebelsund-arcade-stil';
+  function savedStyle() { try { const v = localStorage.getItem(STYLE); return ARENA.isStyle(v) ? v : 'fast'; } catch { return 'fast'; } }
+
+  let ui = null; // Haken in main.js: play(game), stop(), menu(), say(text), refreshTools(), hides(key)
+  let room = null; // { host, me, links: Map(Platz → Leitung), players: [Plätze], crafts: { Platz: Typ }, style: Spielstil, chart: eigene Karte oder null, arena, scores }
   let game = null; // Sicht des eigenen Boots während einer Runde
   let screen = null, camera = null, wake = null;
 
@@ -88,7 +91,7 @@
   // --- Einstieg ---
   function open() {
     ui.stop();
-    show('start', T('arcade'), [paragraph(T('arcIntro', { n: ARENA.RULES.players })), paragraph(T('arcIntro2')), paragraph(T('arcRules'))], [[T('arcHost'), host], [T('arcJoin'), enterCode], [T('mainMenu'), quit]]);
+    show('start', T('arcade'), [paragraph(T('arcIntro', { n: ARENA.RULES.players })), paragraph(T('arcIntro2')), paragraph(T('arcRules')), paragraph(T('arcStylesText'))], [[T('arcHost'), host], [T('arcJoin'), enterCode], [T('mainMenu'), quit]]);
   }
   function closeRoom() {
     stopCamera(); game = null;
@@ -99,7 +102,7 @@
   function quit() { closeRoom(); hide(); ui.menu(); }
   function newRoom(isHost) {
     closeRoom();
-    const mine = room = { host: isHost, me: 0, links: new Map(), players: [0], crafts: { 0: savedCraft() }, chart: null, arena: null, scores: null, pending: null, meeting: null, code: undefined, knocking: 0, sent: 0, last: performance.now() };
+    const mine = room = { host: isHost, me: 0, links: new Map(), players: [0], crafts: { 0: savedCraft() }, style: savedStyle(), chart: null, arena: null, scores: null, pending: null, meeting: null, code: undefined, knocking: 0, sent: 0, last: performance.now() };
     mine.beat = setInterval(() => {
       const now = performance.now(), slept = now - mine.last > 5000; mine.last = now;
       for (const l of [...mine.links.values()]) {
@@ -155,6 +158,25 @@
     if (room.host) tellRoom(); else room.links.get(-1)?.send({ t: 'craft', type });
     lobby();
   }
+  // Der Gastgeber bestimmt den Spielstil für alle
+  function chooseStyle(style) {
+    if (!room?.host) return;
+    try { localStorage.setItem(STYLE, style); } catch { /* kein Speicher */ }
+    room.style = style; tellRoom(); lobby();
+  }
+  function stylePicker() {
+    const { host, style } = room, box = el('div', { className: 'styles' });
+    if (host) {
+      const row = el('div', { className: 'seg' }); row.setAttribute('role', 'group'); row.setAttribute('aria-label', T('arcStyle'));
+      for (const id of Object.keys(ARENA.STYLES)) {
+        const b = el('button', { type: 'button', textContent: T('arcStyle_' + id) });
+        b.dataset.value = id; b.setAttribute('aria-pressed', String(id === style)); b.addEventListener('click', () => chooseStyle(id)); row.append(b);
+      }
+      box.append(paragraph(T('arcStyle')), row);
+    } else box.append(paragraph(`${T('arcStyle')}: ${T('arcStyle_' + style)}`));
+    box.append(paragraph(T(`arcStyle_${style}_text`, { min: Math.round(ARENA.STYLES.fast.limit / ARENA.STYLES.fast.pace / 60) })));
+    return box;
+  }
   function lobby() {
     if (!room || room.arena || game) return;
     const top = panel.scrollTop, focus = panel.contains(document.activeElement) ? document.activeElement.dataset.value : null;
@@ -177,8 +199,8 @@
     if (room.host && players.length < ARENA.RULES.players) lines.push(room.code
       ? el('div', { className: 'code' }, el('span', { textContent: T('arcCode') }), el('b', { textContent: room.code }))
       : paragraph(T(room.code === null ? 'arcNoCode' : 'arcCodeSoon')));
-    if (room.chart || !room.host) lines.push(el('div', { className: 'chartHead' }, EDITOR.thumb(room.chart, 72), paragraph(T('arcMap', { name: mapName(room.chart) }) + (withShips(room.chart) ? '. ' + T('arcPoints', { goal: ARENA.RULES.points.goal, player: ARENA.RULES.points.player }) : ''))));
-    lines.push(list, paragraph(T('craftPick')), PICKER.create(CRAFT.ids, crafts[me], ARENA.BOATS[me].color, choose), paragraph(T(room.host ? (enough ? 'arcReady' : 'arcAlone') : 'arcWait')));
+    if (room.chart || !room.host) lines.push(el('div', { className: 'chartHead' }, EDITOR.thumb(room.chart, 72), paragraph(T('arcMap', { name: mapName(room.chart) }) + (withShips(room.chart) ? '. ' + T(room.style === 'fast' ? 'arcPointsFast' : 'arcPoints', { goal: ARENA.RULES.points.goal, player: ARENA.RULES.points.player }) : ''))));
+    lines.push(stylePicker(), list, paragraph(T('craftPick')), PICKER.create(CRAFT.ids, crafts[me], ARENA.BOATS[me].color, choose), paragraph(T(room.host ? (enough ? 'arcReady' : 'arcAlone') : 'arcWait')));
     show('lobby', T(scores ? 'arcOver' : 'arcLobby'), lines, actions);
     panel.scrollTop = top; if (focus) panel.querySelector(`[data-value=${focus}]`)?.focus({ preventScroll: true });
   }
@@ -198,7 +220,7 @@
   }
   const broadcast = (data) => { for (const l of room.links.values()) l.send(data); };
   // Der frei getippte Name der Karte bleibt beim Gastgeber: Zwischen Handys reist kein Text, siehe datenschutz.html
-  const tellRoom = () => { const chart = room.chart && { ...room.chart, name: '' }; for (const [slot, l] of room.links) l.send({ t: 'room', you: slot, players: room.players, crafts: room.crafts, scores: room.scores, chart }); };
+  const tellRoom = () => { const chart = room.chart && { ...room.chart, name: '' }; for (const [slot, l] of room.links) l.send({ t: 'room', you: slot, players: room.players, crafts: room.crafts, scores: room.scores, style: room.style, chart }); };
 
   async function invite() {
     const mine = room, id = Math.floor(Math.random() * 65536), link = NET.createLink();
@@ -247,6 +269,8 @@
     if (m.t === 'bomb') ARENA.bomb(a, slot);
     if (m.t === 'plane') ARENA.plane(a, slot, m);
     if (m.t === 'sonar') ARENA.sonar(a, slot);
+    if (m.t === 'mend') ARENA.mend(a, slot, m.k, m.n);
+    if (m.t === 'decoy') ARENA.decoy(a, slot);
   }
   function guestLeft(mine, slot) {
     if (room !== mine) return;
@@ -258,7 +282,7 @@
   }
   function startRound() {
     if (!room || room.players.length < 2) return;
-    room.arena = ARENA.newArena(room.players, { crafts: room.crafts, chart: room.chart }); room.scores = null; room.sent = 0;
+    room.arena = ARENA.newArena(room.players, { crafts: room.crafts, chart: room.chart, style: room.style }); room.scores = null; room.sent = 0;
     for (const [slot, l] of room.links) l.send({ t: 'start', crafts: room.crafts, view: ARENA.viewFor(room.arena, slot) });
     begin(ARENA.viewFor(room.arena, room.me));
   }
@@ -329,7 +353,7 @@
     if (room !== mine) return;
     if (m.t === 'room') {
       const first = !mine.joined; mine.joined = true;
-      mine.me = m.you; mine.players = m.players; mine.crafts = m.crafts; mine.scores = m.scores; mine.chart = CHARTS.read(m.chart);
+      mine.me = m.you; mine.players = m.players; mine.crafts = m.crafts; mine.scores = m.scores; mine.style = ARENA.isStyle(m.style) ? m.style : 'fast'; mine.chart = CHARTS.read(m.chart);
       if (first && savedCraft() !== m.crafts[m.you]) choose(savedCraft()); else lobby();
     }
     if (m.t === 'no') { closeRoom(); return fail(m.why in I18N.TEXTS.de ? m.why : 'arcNoWay', enterCode); }
@@ -340,41 +364,50 @@
   }
 
   // --- Laufende Runde ---
-  let known = '', orders = 0, lookSent = null, lookAt = 0, heardAt = 0;
-  const wishes = () => ({ throttle: game.boat.throttle, depthOrder: game.boat.depthOrder, targetHeading: Math.round(game.boat.targetHeading * 10) / 10, waypoint: game.waypoint });
+  let known = '', orders = 0, lookSent = null, lookAt = 0, heardAt = 0, handwork = {}, startedAt = 0;
+  const tactic = () => game.arcade.style === 'tactic';
+  const settings = ({ drive, trim, pump, mix }) => ({ drive, trim, pump, mix });
+  const wishes = () => ({ ...(tactic() ? { machine: settings(game.machine), repair: game.repair } : {}), throttle: game.boat.throttle, depthOrder: game.boat.depthOrder, targetHeading: Math.round(game.boat.targetHeading * 10) / 10, waypoint: game.waypoint });
   function begin(view) {
-    orders = 0; lookSent = null; lookAt = 0;
-    game = { status: 'playing', chart: room.chart, ...view };
+    orders = 0; lookSent = null; lookAt = 0; handwork = {}; startedAt = view.time;
+    // radio, heard: Funksprüche und notierte Peilungen bleiben auf dem eigenen Handy
+    game = { status: 'playing', chart: room.chart, radio: [], heard: [], ...view };
     WORLD.use(room.chart);
     heardAt = performance.now(); known = JSON.stringify(wishes());
     hide(); ui.play(game);
-    SOUND.news('arcGo'); ui.say(T('arcGo'));
+    SOUND.news('arcGo'); ui.say(T(tactic() ? 'arcGoTactic' : 'arcGo'));
   }
   function receive(view) {
     flush(); // eigene Eingaben zuerst abschicken, sonst überschreibt sie der ankommende Stand
-    const { throttle, depthOrder, targetHeading } = game.boat, waypoint = game.waypoint, wasDown = game.arcade.down;
+    const { throttle, depthOrder, targetHeading } = game.boat, waypoint = game.waypoint, wasDown = game.arcade.down, { machine, repair } = game;
     Object.assign(game, view);
     // Der Gastgeber kennt den letzten Befehl noch nicht: eigene Wünsche weiter anzeigen
-    if (view.order !== orders && !view.arcade.down) { Object.assign(game.boat, { throttle, depthOrder, targetHeading }); game.waypoint = waypoint; }
+    if (view.order !== orders && !view.arcade.down) { Object.assign(game.boat, { throttle, depthOrder, targetHeading }); game.waypoint = waypoint; if (tactic()) { Object.assign(game.machine, settings(machine)); game.repair = repair; } }
     else known = JSON.stringify(wishes());
     if (!waypoint !== !game.waypoint || !wasDown !== !view.arcade.down) ui.refreshTools();
     heardAt = performance.now();
   }
   function toHost(data) {
-    if (room.host) { const { t, b } = data; if (t === 'order') ARENA.order(room.arena, room.me, data); if (t === 'look') ARENA.look(room.arena, room.me, b); if (t === 'fire') ARENA.fire(room.arena, room.me, b); if (t === 'bomb') ARENA.bomb(room.arena, room.me); if (t === 'plane') ARENA.plane(room.arena, room.me, data); if (t === 'sonar') ARENA.sonar(room.arena, room.me); } else room.links.get(-1)?.send(data);
+    if (room.host) { const { t, b } = data; if (t === 'order') ARENA.order(room.arena, room.me, data); if (t === 'look') ARENA.look(room.arena, room.me, b); if (t === 'fire') ARENA.fire(room.arena, room.me, b); if (t === 'bomb') ARENA.bomb(room.arena, room.me); if (t === 'plane') ARENA.plane(room.arena, room.me, data); if (t === 'sonar') ARENA.sonar(room.arena, room.me); if (t === 'mend') ARENA.mend(room.arena, room.me, data.k, data.n); if (t === 'decoy') ARENA.decoy(room.arena, room.me); } else room.links.get(-1)?.send(data);
   }
   function flush() {
+    for (const k of Object.keys(handwork)) { toHost({ t: 'mend', k, n: handwork[k] }); delete handwork[k]; }
     const now = JSON.stringify(wishes());
     if (now === known) return;
     known = now; toHost({ t: 'order', n: ++orders, ...JSON.parse(now) });
   }
   function news(list) {
-    for (const e of list) if (e.key in I18N.TEXTS.de) { SOUND.news(e.key, e.ship); ui.say(T(e.key, { ship: e.ship ? I18N.pickText(SIM.defs[e.ship].name) : '' })); }
+    for (const e of list) if (e.key in I18N.TEXTS.de) { SOUND.news(e.key, e.ship); if (!ui.hides(e.key)) ui.say(T(e.key, { ship: e.ship ? I18N.pickText(SIM.defs[e.ship].name) : '' })); }
+  }
+  // Kurz nach dem Start kommt der Befehl über Funk, sobald die Antenne aus dem Wasser ragt
+  function radio() {
+    if (!tactic() || game.radio.length || game.arcade.down || game.time - startedAt < 6 || !SIM.canLook(game)) return;
+    game.radio.push({ kind: 'orders', t: game.time, got: 0 }); news([{ key: 'evRadio' }]);
   }
   // Wird in jedem Bild aufgerufen. bearing: Blickrichtung oder null
   function tick(seconds, bearing) {
     if (!game || !room) return;
-    flush();
+    flush(); radio();
     const now = performance.now(), look = bearing === null ? null : Math.round(bearing * 100) / 100;
     if (look !== lookSent && (now - lookAt > 80 || (look === null) !== (lookSent === null))) { lookSent = look; lookAt = now; toHost({ t: 'look', b: look }); }
     if (!room.host) return glide(seconds, now);
@@ -390,7 +423,7 @@
   function glide(seconds, now) {
     game.arcade.quiet = now - heardAt > 2500;
     if (now - heardAt > 400) return;
-    const dt = seconds * ARENA.RULES.pace;
+    const dt = seconds * game.arcade.pace;
     const move = (o, v, h) => { o.x += Math.sin(h * Math.PI / 180) * v * dt; o.y -= Math.cos(h * Math.PI / 180) * v * dt; };
     game.time += dt;
     move(game.boat, game.boat.speed, game.boat.heading);
@@ -417,6 +450,10 @@
   const plane = ({ x, y }) => { if (game && !game.arcade.down && game.planeReady) toHost({ t: 'plane', x, y }); };
   const sonar = () => { if (game && !game.arcade.down && !game.arcade.sonar) { SOUND.play('ping'); toHost({ t: 'sonar' }); } };
 
+  // Handgriffe im Maschinenraum, gesammelt bis zum nächsten Bild
+  const mend = (k, n) => { if (game && !game.arcade.down) handwork[k] = (handwork[k] || 0) + n; };
+  const decoy = () => { if (game && !game.arcade.down) toHost({ t: 'decoy' }); };
+
   function init(hooks) {
     ui = hooks;
     document.getElementById('game').append(panel);
@@ -431,5 +468,5 @@
     addEventListener('pagehide', closeRoom);
     fromLink();
   }
-  root.ARCADE = { init, open, quit, endNow, tick, fire, bomb, plane, sonar, note, get room() { return room; } };
+  root.ARCADE = { init, open, quit, endNow, tick, fire, bomb, plane, sonar, mend, decoy, note, get room() { return room; } };
 })(globalThis);

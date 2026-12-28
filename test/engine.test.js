@@ -131,7 +131,7 @@ test('Im Boot ist es im Maschinenraum am lautesten, Umkuppeln ist zu hören', ()
   assert.equal(SCAPE.mix(s, { station: 'engine' }).engine.loop, 'electric');
 });
 
-test('Übung Maschinenraum ist wie beschrieben zu schaffen, in der Arcade-Runde fehlt der Raum', () => {
+test('Übung Maschinenraum ist wie beschrieben zu schaffen', () => {
   const s = SIM.newDrill('engine'), act = [{ trim: 0.12 }, { pump: 0.8 }, { mix: 1 }, { drive: 'electric' }, {}, SIM.CREW];
   for (let i = 0; i < 1600 && s.status === 'playing'; i++) {
     const n = s.drill.step; if (n === 3) s.boat.depthOrder = 1;
@@ -140,5 +140,4 @@ test('Übung Maschinenraum ist wie beschrieben zu schaffen, in der Arcade-Runde 
   }
   assert.equal(s.status, 'won', `Schritt ${s.drill.step}`); assert.ok(s.time < 200, String(s.time));
   assert.equal(DRILLS.DRILLS.engine.steps.length, 6);
-  assert.ok(!STATIONS.open({ arcade: {} }).some((q) => q.id === 'engine'));
 });
