@@ -98,6 +98,10 @@ header { display: flex; gap: 10px; align-items: center; padding: 6px 8px; }
 #menuView { position: absolute; inset: 0; }
 #menuTitle { position: relative; font: 600 clamp(44px, 15vw, 76px)/1 'Pixelify Sans', ui-monospace, monospace; text-align: center; color: var(--bone); text-shadow: 0 4px 0 var(--red-dark); }
 #menuPanel { position: relative; display: grid; gap: 14px; width: 100%; max-width: 340px; margin-inline: auto; }
+#update { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 6px 6px 12px; background: var(--ink); box-shadow: inset 0 0 0 2px var(--sun); }
+#update[hidden] { display: none; }
+#update p { margin: 0; font-size: 20px; line-height: 1; }
+#update button { flex: none; min-height: 44px; font-size: 22px; background: var(--sun); color: var(--ink); }
 #menuButtons { display: grid; gap: 8px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
 #menuButtons button:first-child, #menuButtons button:last-child:nth-child(even) { grid-column: 1 / -1; }
 #language { display: flex; gap: 2px; justify-content: center; }
@@ -108,6 +112,12 @@ header { display: flex; gap: 10px; align-items: center; padding: 6px 8px; }
 #language button[aria-pressed=true] { background: var(--bone); }
 #menuButtons button { min-height: 50px; font-size: 22px; background: var(--red); }
 #menuButtons button:first-child { background: var(--bone); color: var(--ink); }
+/* Mit Update-Meldung rücken die Knöpfe auf kleinen Handys zusammen, damit nichts unten herausfällt */
+@media (orientation: portrait) and (max-height: 640px) {
+  #menuPanel:has(#update:not([hidden])) { gap: 8px; }
+  #update:not([hidden]) ~ #menuButtons { gap: 6px; }
+  #update:not([hidden]) ~ #menuButtons button { min-height: 44px; line-height: 0.9; }
+}
 
 @media (orientation: landscape) and (max-height: 560px) {
   #game { max-width: none; grid-template: auto auto minmax(0, 1fr) / minmax(0, 1fr) 330px; }
@@ -120,6 +130,7 @@ header { display: flex; gap: 10px; align-items: center; padding: 6px 8px; }
   #menu { padding: 16px 24px; gap: 8px; }
   #menuTitle { font-size: 48px; text-align: left; }
   #menuPanel { max-width: none; }
+  #update { position: absolute; max-width: 270px; right: 0; bottom: calc(100% + 8px); } /* neben dem Titel */
   #menuButtons button:first-child, #menuButtons button:last-child:nth-child(even) { grid-column: auto; }
   #menuButtons { grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); }
 }
