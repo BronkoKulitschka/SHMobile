@@ -125,3 +125,10 @@ test('Arcade: Schiffe der Karte verraten sich nur, wenn das Boot sie bemerkt', (
   run(a, 0.5);
   assert.ok(SIM.dist(ARENA.viewFor(a, 0).ships.find((s) => s.id === 'tanker'), a.players[0].boat) > 1e5);
 });
+
+test('Jede Karte hat eine eigene Kennung, auch Kopien und doppelte aus alten Ständen', () => {
+  const c = CHARTS.blank('A'), copy = CHARTS.read({ ...JSON.parse(JSON.stringify(c)), id: null });
+  assert.equal(typeof copy.id, 'string'); assert.notEqual(copy.id, 'null'); assert.notEqual(copy.id, c.id);
+  const list = CHARTS.readAll(JSON.parse(JSON.stringify([c, c, { ...c, id: null }, { ...c, id: null }])));
+  assert.equal(new Set(list.map((q) => q.id)).size, 4); assert.equal(list[0].id, c.id);
+});

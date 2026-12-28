@@ -37,7 +37,7 @@
   function read(raw) {
     const point = (p) => Number.isFinite(p?.x) && Number.isFinite(p?.y);
     if (!raw || raw.version !== 1 || !point(raw.harbour) || !point(raw.zone) || !Array.isArray(raw.islands) || !Array.isArray(raw.ships)) return null;
-    const chart = { version: 1, id: /^\w{1,30}$/.test(raw.id) ? raw.id : newId(), name: cleanName(raw.name), islands: [], ships: [],
+    const chart = { version: 1, id: typeof raw.id === 'string' && /^\w{1,30}$/.test(raw.id) ? raw.id : newId(), name: cleanName(raw.name), islands: [], ships: [],
       harbour: { x: inside(raw.harbour.x), y: inside(raw.harbour.y) }, zone: { x: inZone(raw.zone.x), y: inZone(raw.zone.y) },
       goal: Number.isInteger(raw.goal) ? SIM.clamp(raw.goal, 1, CARGO.length) : 1, time: [0, 1, 2].includes(raw.time) ? raw.time : 0, fog: raw.fog === true, ...(COAST.has(raw.coast) ? { coast: raw.coast } : {}) };
     for (const i of raw.islands.slice(0, LIMITS.islands)) {
@@ -52,7 +52,12 @@
     }
     return chart;
   }
-  const readAll = (raw) => (Array.isArray(raw) ? raw.slice(0, LIMITS.charts).map(read).filter(Boolean) : []);
+  function readAll(raw) {
+    const list = Array.isArray(raw) ? raw.slice(0, LIMITS.charts).map(read).filter(Boolean) : [];
+    // Jede Karte braucht ihre eigene Kennung, sonst führt „Zur Karte“ nach der Fahrt zur falschen
+    list.forEach((c, i) => { while (list.findIndex((o) => o.id === c.id) < i) c.id = newId(); });
+    return list;
+  }
 
   const blank = (name = '') => ({ version: 1, id: newId(), name: cleanName(name), islands: [], harbour: { x: 1600, y: 8400 }, zone: { x: 5000, y: 5000 }, ships: [], goal: 1, time: 0, fog: false });
   // Die Spielwelt als Vorlage

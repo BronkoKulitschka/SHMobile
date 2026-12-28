@@ -452,7 +452,7 @@
     if (s.decoy) { const p = project(s.decoy, W, H); for (const i of [0, 1, 2]) ring(g, p.x, p.y, 3 + ((t * 5 + i * 5) % 15), C.sea2, 30); }
   }
   // Karte ohne Schiffe: Land, Windrose, Inselnamen und Hafen. Auch für den Karteneditor.
-  // onDesk: Bordzeit für die Dinge auf dem Tisch, null im Editor (dort füllt die Karte das Bild)
+  // onDesk: { t: Uhr für Bewegungen, time: Bordzeit } für die Dinge auf dem Tisch, null im Editor (dort füllt die Karte das Bild)
   function paper(g, W, H, label, budget, onDesk = null) {
     map.desk = onDesk !== null;
     landChanged();
@@ -482,7 +482,7 @@
     if (map.follow) { map.x = s.boat.x; map.y = s.boat.y; }
     const covered = s.arcade ? [] : TABLE.covers(s, W, H, top), name = label;
     if (covered.length) label = (x, y, ...rest) => { if (covered.every((q) => Math.hypot(x - q.x, y - q.y) > q.r)) name(x, y, ...rest); }; // Unter Lupe und Winkelmesser stören Ortsnamen
-    paper(g, W, H, label, undefined, t);
+    paper(g, W, H, label, undefined, { t, time: s.time });
     const k = mapScale(W, H);
     TABLE.weights(g, Math.round(W / 2 - map.x * k), Math.round(H / 2 - map.y * k), Math.round(WORLD.size * k));
     const buoys = (s.drill && SIM.drillOf(s).buoys) || [];
@@ -542,7 +542,7 @@
       g.globalAlpha = 1;
     }
     // Eigene Fahrtspur, Wasserbomben, Granaten und Einschläge
-    if (track.game !== s.boat || s.time < track.last) { track.game = s.boat; track.points = []; track.last = -99; }
+    if (track.game !== s || s.time < track.last) { track.game = s; track.points = []; track.last = -99; }
     if (s.time - track.last > 12) { track.last = s.time; track.points.push([s.boat.x, s.boat.y]); if (track.points.length > 240) track.points.shift(); }
     for (const [x, y] of track.points) { const p = project({ x, y }, W, H); if (Math.hypot(p.x - b.x, p.y - b.y) > 9) rect(g, p.x, p.y, 1, 1, '#5b6a62'); }
     if (!s.arcade) TABLE.marks(g, W, H, s, label);

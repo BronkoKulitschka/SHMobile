@@ -74,3 +74,8 @@ test('Meldezettel nennt Peilungen, die Linien bleiben beim Speichern erhalten', 
   assert.deepEqual(SIM.upgrade(JSON.parse(JSON.stringify(s))).table.lines, [{ x: 1, y: 2, a: 3 }]);
   assert.equal(SIM.upgrade({ ...s, waypoint: { x: 1, y: 1 } }).waypoint, null);
 });
+
+test('Ein Kartenblatt aus älteren Spielständen ohne Sichtungen stört nicht', () => {
+  const s = table(); s.table = { lines: [], crosses: [], fixes: {} };
+  assert.doesNotThrow(() => TABLE.follow(s)); assert.deepEqual(TABLE.sheetOf(s).sights !== undefined, true);
+});

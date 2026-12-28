@@ -37,8 +37,8 @@
   // sizes: Größe je Schild, area: { left, right, top, bottom }, deck und keel: Ober- und Unterkante des Rumpfs
   function arrange(list, sizes, area, taken, deck, keel) {
     const placed = [], gap = 3;
-    const free = (r) => r.x >= area.left && r.x + r.w <= area.right && r.y >= area.top && r.y + r.h <= area.bottom
-      && ![...taken, ...placed].some((q) => r.x < q.x + q.w && q.x < r.x + r.w && r.y < q.y + q.h && q.y < r.y + r.h);
+    const free = (r, others = taken) => r.x >= area.left && r.x + r.w <= area.right && r.y >= area.top && r.y + r.h <= area.bottom
+      && ![...others, ...placed].some((q) => r.x < q.x + q.w && q.x < r.x + r.w && r.y < q.y + q.h && q.y < r.y + r.h);
     for (const d of list) {
       const { w, h } = sizes[d.id], middle = SIM.clamp(d.x + d.w / 2 - w / 2, area.left, Math.max(area.left, area.right - w));
       const below = [], above = [];
@@ -48,7 +48,13 @@
         for (const x of [d.x + d.w + 8, d.x - w - 8, area.left, area.right - w]) above.push({ x, y: up });
       }
       const tries = (d.high ? [...above, ...below] : [...below, ...above]).map((p) => ({ x: Math.round(p.x), y: Math.round(p.y), w, h }));
-      placed.push(tries.find(free) || { ...tries[0], y: SIM.clamp(tries[0].y, area.top, Math.max(area.top, area.bottom - h)) });
+      // Auf sehr kleinen Bildschirmen reicht das nicht: dann irgendeine freie Stelle dicht am Wunschplatz, notfalls über einem Hinweis
+      const anywhere = () => {
+        const all = []; for (let y = area.top; y + h <= area.bottom; y += 4) for (let x = area.left; x + w <= area.right; x += 4) all.push({ x, y, w, h });
+        const far = (p) => Math.hypot(p.x - tries[0].x, p.y - tries[0].y); all.sort((p, q) => far(p) - far(q));
+        return all.find((p) => free(p)) || all.find((p) => free(p, []));
+      };
+      placed.push(tries.find((p) => free(p)) || anywhere() || { ...tries[0], y: SIM.clamp(tries[0].y, area.top, Math.max(area.top, area.bottom - h)) });
     }
     return placed;
   }

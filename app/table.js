@@ -12,7 +12,7 @@
   // lines: { x, y, a }, crosses: { x, y }, fixes: eigener Ort bei der letzten Peilung am Horchgerät (hydro) und Sichtung (sight)
   function sheetOf(s) {
     const q = s.table;
-    if (!q || !Array.isArray(q.lines) || !Array.isArray(q.crosses) || !q.fixes) s.table = { lines: [], crosses: [], fixes: {}, sights: {} };
+    if (!q || !Array.isArray(q.lines) || !Array.isArray(q.crosses) || !q.fixes || !q.sights) s.table = { lines: [], crosses: [], fixes: {}, sights: {} };
     return s.table;
   }
   function follow(s) {
@@ -166,10 +166,10 @@
     }
   });
   // Tisch und Kartenbogen unter der eigentlichen Seekarte. x, y: Ecke der Karte, size: ihre Kante
-  function desk(g, W, H, x, y, size, t) {
+  function desk(g, W, H, x, y, size, now) {
     const { rect, text } = ART, c = C(), tile = wood(), m = 14;
     for (let j = ((y % 216) + 216) % 216 - 216; j < H; j += 216) for (let i = ((x % 384) + 384) % 384 - 384; i < W; i += 384) g.drawImage(tile, i, j);
-    props(g, x, y, size, t);
+    props(g, x, y, size, now);
     g.globalAlpha = 0.35; rect(g, x - m + 5, y - m + 6, size + m * 2, size + m * 2, '#1a0c0c'); g.globalAlpha = 0.25; rect(g, x - m + 2, y - m + 3, size + m * 2 + 5, size + m * 2 + 5, '#1a0c0c'); g.globalAlpha = 1;
     rect(g, x - m, y - m, size + m * 2, size + m * 2, '#efe1bd'); rect(g, x - m, y - m, size + m * 2, 1, '#fff6dc'); rect(g, x - m, y + size + m - 1, size + m * 2, 1, c.paper2); rect(g, x + size + m - 1, y - m, 1, size + m * 2, c.paper2);
     // Sektoren am Rand: Buchstaben von West nach Ost, Zahlen von Nord nach Süd
@@ -180,10 +180,10 @@
     }
   }
   // Gegenstände rund um den Kartenbogen
-  function props(g, x, y, size, t) {
+  function props(g, x, y, size, { t, time }) {
     const right = x + size + 14, low = y + size + 14;
-    mug(g, x + 34, low + 40, t); watch(g, x + size - 40, low + 38, owner ? owner.time : 0); stub(g, x + size * 0.42, low + 26, 1); stub(g, x + size * 0.36, y - 40, -1);
-    mug(g, right + 40, y + size - 40, t); watch(g, right + 40, y + 90, owner ? owner.time : 0); book(g, x - 78, y + 40); book(g, x + size - 96, y - 62);
+    mug(g, x + 34, low + 40, t); watch(g, x + size - 40, low + 38, time); stub(g, x + size * 0.42, low + 26, 1); stub(g, x + size * 0.36, y - 40, -1);
+    mug(g, right + 40, y + size - 40, t); watch(g, right + 40, y + 90, time); book(g, x - 78, y + 40); book(g, x + size - 96, y - 62);
   }
   function shadow(g, x, y, r) { g.globalAlpha = 0.35; ART.disc(g, x + 4, y + 5, r, '#1a0c0c'); g.globalAlpha = 1; }
   function mug(g, x, y, t) {
