@@ -1,7 +1,7 @@
 // Offline-Betrieb: Eine Fassung wird immer als Ganzes gespeichert und als Ganzes ausgeliefert.
 // So treffen nie Dateien aus zwei Versionen aufeinander. Eine neue Fassung meldet das Hauptmenü (main.js), sie startet über den Knopf dort oder beim nächsten Öffnen.
 const PREFIX = 'nebelsund-';
-const VERSION = '7a372fcfee'; // setzt tools/stamp.js
+const VERSION = '1198efc408'; // setzt tools/stamp.js
 const CACHE = PREFIX + VERSION;
 const APP = ['style.css', 'arcade.css', 'i18n.js', 'coasts.js', 'coast.js', 'regions.js', 'world.js', 'craft.js', 'drills.js', 'sim.js', 'charts.js', 'missions.js', 'career.js', 'art.js', 'fleet.js', 'water.js', 'table.js', 'stations.js', 'optics.js', 'views.js', 'radio.js', 'engine.js', 'scenes.js', 'soundscape.js', 'sound.js', 'net.js', 'meet.js', 'arena.js', 'picker.js', 'editor.js', 'board.js', 'arcade.js', 'main.js'].map((f) => `app/${f}?v=${VERSION}`);
 const VENDOR = ['jsqr.js', 'qrcode.js'].map((f) => `vendor/${f}?v=${VERSION}`);
