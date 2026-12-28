@@ -561,9 +561,10 @@
   // Wie weit das Boot bemerkt werden kann
   function noticeRange(s, watcherKind) {
     const b = s.boat, c = craftOf(b), still = canLook(s) && !onDiesel(s), noise = Math.abs(b.speed) * c.noise * racket(s);
-    if (isSurfaced(s)) return (watcherKind === 'escort' ? 1600 : 1000) * c.profile * (s.plan && night(s) ? 0.75 : 1) * Math.max(0.6, s.plan?.sight || 1) * (still ? 0.85 : 1);
+    if (isSurfaced(s)) return (watcherKind === 'escort' ? 1600 : 1000) * c.profile * (s.plan && night(s) ? 0.75 : 1) * Math.max(0.6, s.plan?.sight || 1) * (still ? 0.7 : 1);
     if (watcherKind !== 'escort') return 0;
-    if (canLook(s)) return (still ? 200 : 300) + noise * 120 + (b.scopeUp ? 250 : 0);
+    // Ohne Diesel fehlt der größte Lärm an Bord, im Stand wie in Fahrt. Ganz unten ist es trotzdem noch leiser
+    if (canLook(s)) return (still ? 160 + noise * 90 : 300 + noise * 120) + (b.scopeUp ? 250 : 0);
     return 90 + 30 * b.speed * b.speed * c.noise * racket(s); // Schleichfahrt zahlt sich aus, volle Fahrt hört man weit
   }
   function stepSuspicion(s, dt, events) {
