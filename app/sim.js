@@ -24,6 +24,11 @@
   // Reine Spielwerte, so gewählt, dass Vorhalten nötig ist und ein Schuss gut zu verfolgen bleibt
   const TORPEDO = { speed: 14, range: 2500, count: 6, reload: 12 };
   const GUN = { speed: 60, range: 1200 };
+  // Sorten im Torpedoraum. alert: So viel lauter macht ein Treffer die Suche, stray: So ungenau kennen die Begleitboote danach deine Position
+  const KINDS = { fast: { ...TORPEDO, alert: 0.45, stray: 0 }, quiet: { speed: 10, range: 1800, alert: 0.2, stray: 400 } };
+  // Torpedoraum. gap: Abstand zwischen zwei Schüssen, flood: So lange flutet ein Rohr im Verhältnis zur Ladezeit aus craft.js,
+  // din, hush: So viel weiter und so viele Sekunden lang ist ein Handgriff zu hören
+  const BAY = { gap: 3, flood: 0.5, din: 1.25, hush: 4 };
   // Eingestellte Entfernung in Metern: Grenzen und Raste. Der Torpedo zündet nur um diese Entfernung herum:
   // part: Spielraum als Anteil, least: mindestens so viele Meter nach beiden Seiten
   const FUSE = { min: 300, max: TORPEDO.range, step: 50, start: 1000, part: 0.15, least: 150 };
@@ -155,7 +160,7 @@
       lastKnown: null, aground: false, torpedoes: [], ammo: 0, reload: 0, fired: 0, sunk: 0, lost: [], alerts: 0, visited: 0, lastGoal: 0,
       charges: [], blasts: [], shells: [], damage: noDamage(), repair: null, decoys: decoysOf(mods), decoy: null, decoyWait: 0, radio: [], heard: [], machine: { ...CREW, heat: CREW_HEAT },
     };
-    s.ammo = fullAmmo(s);
+    s.bay = newBay(craftOf(s.boat)); s.ammo = fullAmmo(s);
     plan.groups.forEach((q, group) => {
       for (const d of q.ships || []) {
         const p = pathPoint(pathOf(q), s.convoy[group] + (d.offset || 0));
@@ -177,6 +182,7 @@
     s.ships = d.ships.filter((e) => !e.later).map((e) => ({ id: e.id, ...orbit(e, 0, 0) }));
     s.suspicion = d.suspicion || 0;
     if (s.suspicion) s.lastKnown = { x: s.boat.x, y: s.boat.y };
+    if (d.steps[0]?.unload) unload(s);
     return s;
   }
   // Ergänzt Spielstände aus älteren Fassungen
@@ -191,6 +197,8 @@
     s.radio = Array.isArray(s.radio) ? s.radio.filter((q) => q.kind !== 'report') : [];
     if (!Array.isArray(s.heard)) s.heard = [];
     s.machine = { ...fresh.machine, ...old.machine };
+    if (!soundBay(old.bay, craftOf(s.boat).tubes)) s.bay = newBay(craftOf(s.boat), s.ammo); // Früher lud die Besatzung, der Vorrat bleibt gleich
+    else s.ammo = stock(s.bay);
     s.waypoint = null; // Wegpunkte gibt es nur noch in der Arcade-Runde
     return s;
   }
@@ -213,6 +221,7 @@
     for (const id of step.spawn || []) s.ships.push({ id, ...orbit(d.ships.find((e) => e.id === id), s.time, WORLD.convoySpeed) });
     if (step.remove) s.ships = s.ships.filter((x) => !step.remove.includes(x.id));
     if (step.damage) Object.assign(s.damage, step.damage);
+    if (step.unload) unload(s);
     if (step.machine) Object.assign(s.machine, step.machine);
     if (step.suspicion) { s.suspicion = step.suspicion; s.lastKnown = { x: s.boat.x, y: s.boat.y }; }
     return true;
@@ -331,13 +340,81 @@
     if (before >= 0.2 && b.battery < 0.2) events.push({ type: 'battery', key: 'evBattery' });
   }
 
+  // --- Torpedoraum ---
+  // tubes: Rohre mit step (0 leer und zu, 1 offen, 2 Torpedo liegt drin, 3 Klappe zu, 4 wird geflutet), fill (0 bis 1, bei 1 ist das Rohr bereit) und
+  // kind (Sorte oder null). rack: Vorrat im Gestell, pick: Rohr, das als Nächstes feuert, loud: bis zu dieser Bordzeit ist das Laden zu hören.
+  // Nur der Spieler lädt, mit work(). s.ammo zählt immer alle Torpedos an Bord.
+  function newBay(craft, ammo = craft.ammo, quiet = ammo < craft.ammo ? Math.min(craft.quiet, Math.floor(ammo / 3)) : craft.quiet) {
+    if (!craft.tubes) return null;
+    const rack = { fast: ammo - quiet, quiet };
+    // Leise Torpedos liegen im letzten Rohr und sonst im Gestell
+    const tubes = Array.from({ length: craft.tubes }, (_, i) => {
+      const last = i === craft.tubes - 1, kind = (last && rack.quiet) || !rack.fast ? (rack.quiet ? 'quiet' : null) : 'fast';
+      if (kind) rack[kind]--;
+      return kind ? { step: 4, fill: 1, kind } : { step: 0, fill: 0, kind: null };
+    });
+    return { tubes, rack, pick: 0, loud: -1 };
+  }
+  const stock = (bay) => bay.rack.fast + bay.rack.quiet + bay.tubes.filter((q) => q.kind).length;
+  const whole = (v, max) => Number.isInteger(v) && v >= 0 && v <= max;
+  const soundBay = (bay, n) => (n ? Array.isArray(bay?.tubes) && bay.tubes.length === n && whole(bay.pick, n - 1) && whole(bay.rack?.fast, 99) && whole(bay.rack?.quiet, 99) && Number.isFinite(bay.loud)
+    && bay.tubes.every((q) => q && whole(q.step, 4) && Number.isFinite(q.fill) && (q.step > 1 ? !!KINDS[q.kind] : q.kind === null)) : bay === null);
+  const tubeReady = (q) => !!q && q.step === 4 && q.fill >= 1;
+  const readyTubes = (s) => (s.bay ? s.bay.tubes.filter(tubeReady).length : 0);
+  // Womit der nächste Schuss läuft, auch wenn das gewählte Rohr noch nicht bereit ist
+  const nextKind = (s) => (s.bay && s.bay.tubes[s.bay.pick]?.kind) || 'fast';
+  // Wählt nach einem Schuss das nächste bereite Rohr, am liebsten mit derselben Sorte
+  function pickNext(bay, kind) {
+    const n = bay.tubes.length, order = bay.tubes.map((_, i) => (bay.pick + i) % n).filter((i) => tubeReady(bay.tubes[i]));
+    bay.pick = order.find((i) => bay.tubes[i].kind === kind) ?? order[0] ?? bay.pick;
+  }
+  function unload(s) { if (s.bay) { s.bay.rack[s.bay.tubes[0].kind]++; Object.assign(s.bay.tubes[0], { step: 0, fill: 0, kind: null }); pickNext(s.bay); } }
+  // Ein Handgriff am Rohr i: open, load (mit Sorte), shut, flood oder empty (Torpedo zurück ins Gestell). false = geht gerade nicht
+  const HANDLES = { open: 0, load: 1, shut: 2, flood: 3 };
+  function work(s, i, act, kind) {
+    const { bay } = s, q = bay?.tubes[i];
+    if (!q || s.status !== 'playing') return false;
+    if (act === 'empty') {
+      if (!q.kind) return false;
+      bay.rack[q.kind]++; Object.assign(q, { step: 1, fill: 0, kind: null });
+      if (bay.pick === i) pickNext(bay);
+    } else {
+      if (!Object.hasOwn(HANDLES, act) || HANDLES[act] !== q.step) return false;
+      if (act === 'load') { if (!Object.hasOwn(KINDS, kind) || !bay.rack[kind]) return false; bay.rack[kind]--; q.kind = kind; }
+      q.step++; q.fill = 0;
+    }
+    bay.loud = s.time + BAY.hush;
+    return true;
+  }
+  function stepBay(s, dt, events) {
+    if (!s.bay) return;
+    const speed = (1 - 0.6 * (s.damage?.tubes || 0)) / (craftOf(s.boat).reload * BAY.flood);
+    s.bay.tubes.forEach((q, i) => {
+      if (q.step !== 4 || q.fill >= 1) return;
+      q.fill = Math.min(1, q.fill + dt * speed);
+      if (q.fill < 1) return;
+      if (!tubeReady(s.bay.tubes[s.bay.pick])) s.bay.pick = i;
+      events.push({ type: 'tube', key: 'evTube' });
+    });
+  }
+  // Nimmt den Torpedo aus dem gewählten Rohr und liefert seine Sorte. null = nicht bereit
+  function release(s) {
+    const q = s.bay.tubes[s.bay.pick], kind = q?.kind;
+    if (!tubeReady(q)) return null;
+    Object.assign(q, { step: 0, fill: 0, kind: null });
+    s.ammo = stock(s.bay); s.reload = BAY.gap; pickNext(s.bay, kind);
+    return kind;
+  }
+  // Wer gerade lädt, ist weiter zu hören
+  const din = (s) => (s.bay && s.time < s.bay.loud ? BAY.din : 1);
+
   // --- Torpedos ---
   const canShoot = (s) => canLook(s) && (!s.drill || !!drillOf(s).torpedoes);
   // Diese vier Funktionen kennen weder Spielerboot noch Geleitzug und lassen sich in anderen Modi nutzen.
   // from und target brauchen x und y, target zusätzlich heading, v (Fahrt) und length.
   const launch = (from, heading) => ({ x: from.x, y: from.y, heading: norm(heading), run: 0 });
   // Bewegt den Torpedo, false = Reichweite zu Ende oder Land erreicht. Schritte bis 0,25 s verwenden.
-  function moveTorpedo(t, dt, shot = TORPEDO) {
+  function moveTorpedo(t, dt, shot = KINDS[t.kind] || TORPEDO) {
     const d = shot.speed * dt;
     t.x += Math.sin(t.heading * RAD) * d; t.y -= Math.cos(t.heading * RAD) * d; t.run += d;
     return t.run < (t.range || shot.range) && depthAt(t.x, t.y) > 3;
@@ -375,18 +452,23 @@
   function setRange(s, r) { if (Number.isFinite(r)) s.setRange = roundRange(r); return s.setRange; }
 
   // Vorhalt für die gezielte Waffe des eigenen Boots
-  const aimBearing = (s, target) => leadBearing(s.boat, target, CRAFT.of(s.boat.type).weapon === 'gun' ? GUN : TORPEDO);
+  const aimBearing = (s, target) => leadBearing(s.boat, target, CRAFT.of(s.boat.type).weapon === 'gun' ? GUN : KINDS[nextKind(s)]);
 
   function fire(s, heading) {
     if (s.status !== 'playing' || !canShoot(s) || s.reload > 0 || s.ammo < 1) return false;
-    s.torpedoes.push({ ...launch(s.boat, heading), fuse: fuseFor(s.boat, heading, s.setRange, s.ships.filter((x) => x.sunkAt === undefined && s.recorded[x.id] >= 1)) });
-    s.ammo--; s.fired++; s.reload = craftOf(s.boat).reload;
+    const kind = s.bay ? release(s) : 'fast';
+    if (!kind) return false;
+    const tracked = s.ships.filter((x) => x.sunkAt === undefined && s.recorded[x.id] >= 1);
+    s.torpedoes.push({ ...launch(s.boat, heading), kind, fuse: fuseFor(s.boat, heading, s.setRange, tracked, KINDS[kind]) });
+    if (!s.bay) { s.ammo--; s.reload = craftOf(s.boat).reload; }
+    s.fired++;
     return true;
   }
   // early: Der Zünder ist noch nicht scharf, live: scharf, spent: Die eingestellte Entfernung liegt hinter ihm
   const fuseState = (t) => (!t.fuse ? 'live' : t.run < t.fuse.from ? 'early' : t.run > t.fuse.to ? 'spent' : 'live');
   function stepTorpedoes(s, dt, events) {
-    s.reload = Math.max(0, s.reload - dt * (1 - 0.6 * s.damage.tubes));
+    s.reload = Math.max(0, s.reload - dt * (s.bay ? 1 : 1 - 0.6 * s.damage.tubes));
+    stepBay(s, dt, events);
     s.torpedoes = s.torpedoes.filter((t) => {
       const running = moveTorpedo(t, dt), state = fuseState(t);
       let ship = s.ships.find((x) => x.sunkAt === undefined && torpedoHits(t, { ...x, length: defs[x.id].length }));
@@ -406,8 +488,9 @@
         } else events.push({ type: 'hit', key: 'evHurtShip', ship: ship.id });
         // Der Knall verrät, wo das Boot liegt
         if (s.ships.some((x) => x.sunkAt === undefined && isEscort(x.id))) {
-          s.suspicion = Math.max(s.suspicion, Math.min(0.8, s.suspicion + 0.45));
-          s.lastKnown = { x: s.boat.x, y: s.boat.y };
+          const { alert, stray } = KINDS[t.kind] || KINDS.fast, a = stray && random(s) * 2 * Math.PI, off = stray && stray * (0.5 + 0.5 * random(s));
+          s.suspicion = Math.max(s.suspicion, Math.min(0.8, s.suspicion + alert));
+          s.lastKnown = { x: s.boat.x + Math.sin(a) * off, y: s.boat.y - Math.cos(a) * off };
         }
         return false;
       }
@@ -415,7 +498,8 @@
       if (!t.early) events.push({ type: 'miss', key: running ? 'evSpent' : 'evMiss' });
       return false;
     });
-    if (s.drill && !s.ammo && !s.reload) s.ammo = fullAmmo(s);
+    // In Übungen geht der Vorrat nie aus. Wo es ums Schießen geht, lädt die Besatzung leere Rohre mit
+    if (s.drill && !s.reload && (!s.ammo || (drillOf(s).serve && s.bay.tubes.every((q) => !q.step)))) { s.bay = newBay(craftOf(s.boat)); s.ammo = stock(s.bay); }
     // Beim freien Üben tauchen versenkte Schiffe wieder auf
     if (s.drill && drillOf(s).respawn) for (const x of s.ships) if (s.time - x.sunkAt > SINK_SECONDS + 15) { delete x.sunkAt; delete x.hits; delete x.hurt; delete s.recorded[x.id]; }
   }
@@ -595,8 +679,8 @@
     if (isSurfaced(s)) return (watcherKind === 'escort' ? 1600 : 1000) * c.profile * (s.plan && night(s) ? 0.75 : 1) * Math.max(0.6, s.plan?.sight || 1) * (still ? 0.7 : 1);
     if (watcherKind !== 'escort') return 0;
     // Ohne Diesel fehlt der größte Lärm an Bord, im Stand wie in Fahrt. Ganz unten ist es trotzdem noch leiser
-    if (canLook(s)) return (still ? 160 + noise * 90 : 300 + noise * 120) + (b.scopeUp ? 250 : 0);
-    return 90 + 30 * b.speed * b.speed * c.noise * racket(s); // Schleichfahrt zahlt sich aus, volle Fahrt hört man weit
+    if (canLook(s)) return (still ? 160 + noise * 90 : 300 + noise * 120) * din(s) + (b.scopeUp ? 250 : 0);
+    return (90 + 30 * b.speed * b.speed * c.noise * racket(s)) * din(s); // Schleichfahrt zahlt sich aus, volle Fahrt hört man weit
   }
   function stepSuspicion(s, dt, events) {
     const before = s.suspicion;
@@ -782,7 +866,7 @@
     if (goalsMet(s)) { s.status = 'won'; events.push({ type: 'end' }); return; }
     const full = decoysOf(b.mods);
     if (s.ammo >= fullAmmo(s) && b.hull >= b.maxHull && s.decoys >= full && !repairing(s)) return;
-    s.ammo = fullAmmo(s); b.hull = b.maxHull; s.decoys = full; s.damage = noDamage(); s.repair = null; s.machine.heat = Math.min(s.machine.heat, 0.5);
+    s.bay = newBay(craftOf(b)); s.ammo = fullAmmo(s); b.hull = b.maxHull; s.decoys = full; s.damage = noDamage(); s.repair = null; s.machine.heat = Math.min(s.machine.heat, 0.5);
     events.push({ type: 'refill', key: 'evRefill' });
   }
 
@@ -809,6 +893,7 @@
   }
 
   const SIM = { MACHINE, CREW, onDiesel, charging, current, revs, heatGoal, racket, setMachine, handRepair, stepMachine, stepRepair, noDamage, CREW_HEAT, approaching, audible, hasEars, THROTTLE, DEPTHS, RANGE, TORPEDO, GUN, FUSE, fuseFor, fuseState, setRange, targetAt, noteRange, rangeTo, glimpse, LOOKOUT, SINK_SECONDS, SYSTEMS, ATTACK, RAM, DECOY, DAY, defs, isEscort, night, sight, routeLength, makePath, pathPoint, pathOf, classicPlan, clamp, norm, angleDiff, dist, bearing, coastRadius, depthAt, pathClear, lineClear, usable,
+  const SIM = { MACHINE, CREW, onDiesel, charging, current, revs, heatGoal, racket, setMachine, handRepair, stepMachine, stepRepair, noDamage, CREW_HEAT, approaching, audible, hasEars, THROTTLE, DEPTHS, RANGE, TORPEDO, KINDS, BAY, GUN, newBay, stock, tubeReady, readyTubes, nextKind, work, stepBay, release, din, SINK_SECONDS, SYSTEMS, ATTACK, RAM, DECOY, DAY, defs, isEscort, night, sight, routeLength, makePath, pathPoint, pathOf, classicPlan, clamp, norm, angleDiff, dist, bearing, coastRadius, depthAt, pathClear, lineClear, usable,
     routePoint, escortStation, goalState, met, goalsMet, bonusMet, repairing, dropDecoy, hullOf, newGame, newDrill, drillOf, nextStep, targetCount, upgrade, canShoot, fire, launch, moveTorpedo, torpedoHits, leadBearing, aimBearing, step, stepBoat, touch, impact, shove, isSurfaced, canLook, snorkeling, noticeRange, listening, hydrophone, onTarget, noteBearing, SECTOR, sectorOf, sectors };
   root.SIM = SIM;
   if (typeof module !== 'undefined') module.exports = SIM;

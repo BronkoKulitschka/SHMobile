@@ -93,7 +93,8 @@
       plane: null, planeWait: RULES.plane.first, planeWarned: -1e6, spotted: -1e6,
       contacts: {}, recorded: {}, pinged: {}, sonar: 0, ping: null, aim: null, look: null, notice: 0, status: 'playing', time: arena.time });
     if (arena.fast) p.quick = arena.rules.dive;
-    else Object.assign(p, { power: RULES.power, machine: { ...SIM.CREW, heat: SIM.CREW_HEAT }, damage: SIM.noDamage(), repair: null, decoys: CRAFT.of(p.type).surface ? 0 : RULES.decoys, decoy: null, decoyWait: 0, rammed: [], warned: -1e6 });
+    // Im Duell gibt es nur schnelle Torpedos, damit jeder ihre Blasenspur sehen kann
+    else Object.assign(p, { bay: SIM.newBay(CRAFT.of(p.type), CRAFT.of(p.type).arcadeAmmo, 0), power: RULES.power, machine: { ...SIM.CREW, heat: SIM.CREW_HEAT }, damage: SIM.noDamage(), repair: null, decoys: CRAFT.of(p.type).surface ? 0 : RULES.decoys, decoy: null, decoyWait: 0, rammed: [], warned: -1e6 });
   }
 
   // crafts: { Platz: Typ }, ohne Angabe fährt ein Platz das Standardboot
@@ -145,7 +146,14 @@
   // Der Spieler dichtet im Maschinenraum selbst ein Leck ab oder setzt eine Sicherung ein, n: Handgriffe
   function mend(arena, slot, k, n) {
     const p = player(arena, slot), turns = number(n, 0, 3);
-    if (p && !arena.fast && alive(p) && turns !== null && ['engine', 'battery'].includes(k)) SIM.handRepair(p, k, turns);
+    if (p && !arena.fast && alive(p) && turns !== null && ['engine', 'battery', 'tubes'].includes(k)) SIM.handRepair(p, k, turns);
+  }
+  // Ein Handgriff im Torpedoraum oder act „pick“: Rohr i für den nächsten Schuss wählen
+  function load(arena, slot, i, act, kind) {
+    const p = player(arena, slot);
+    if (!p || arena.over || !alive(p) || !p.bay?.tubes[i] || !Number.isInteger(i)) return false;
+    if (act === 'pick') { p.bay.pick = i; return true; }
+    return SIM.work(p, i, act, kind);
   }
   function decoy(arena, slot) {
     const p = player(arena, slot);
@@ -162,11 +170,13 @@
   function fire(arena, slot, heading, range) {
     const p = player(arena, slot);
     if (!p || arena.over || arena.endAt !== null || !alive(p) || !Number.isFinite(heading) || !SIM.canLook(p) || p.reload > 0 || p.ammo < 1) return false;
+    if (p.bay && !SIM.release(p)) return false;
     const shot = { ...SIM.launch(p.boat, heading), owner: slot }, craft = CRAFT.of(p.type);
     // Granaten fallen kurz hinter dem angepeilten Ziel ins Wasser
     if (craft.weapon === 'gun') arena.shells.push({ ...shot, range: Math.min(SIM.GUN.range, (p.aim ? p.aim.range : SIM.GUN.range) + 200) });
     else arena.torpedoes.push(arena.fast || !Number.isFinite(range) ? shot : { ...shot, fuse: SIM.fuseFor(p.boat, heading, SIM.clamp(range, SIM.FUSE.min, SIM.FUSE.max), bodies(arena).filter((o) => o !== p && alive(o) && p.recorded[o.id] >= 1).map((o) => ({ ...target(o), v: o.boat.speed }))) });
-    p.ammo--; p.reload = craft.reload; p.safeUntil = 0;
+    if (!p.bay) { p.ammo--; p.reload = craft.reload; }
+    p.safeUntil = 0;
     return true;
   }
   function bomb(arena, slot) {
@@ -253,6 +263,7 @@
     p.time = arena.time;
     b.scopeUp = p.look !== null && SIM.canLook(p) && !SIM.isSurfaced(p);
     SIM.stepBoat(p, dt, events);
+    SIM.stepBay(p, dt, events);
     if (p.machine) { SIM.stepMachine(p, dt, events); SIM.stepRepair(p, dt, events); }
     if (arena.fast) stepFast(arena, p, before, dt, events);
     for (const e of events) tell(p, e.key);
@@ -263,12 +274,12 @@
       if (arena.fast) { p.waypoint = null; b.targetHeading = SIM.bearing(b, arena.zone); } // dreht von selbst um
       p.edge = true;
     } else if (SIM.dist(b, arena.zone) < arena.zone.r - 60) p.edge = false;
-    p.reload = Math.max(0, p.reload - dt * (1 - 0.6 * (hurt.tubes || 0)));
+    p.reload = Math.max(0, p.reload - dt * (p.bay ? 1 : 1 - 0.6 * (hurt.tubes || 0)));
     p.sonar = Math.max(0, p.sonar - dt);
     p.bombReload = Math.max(0, p.bombReload - dt);
     const c = CRAFT.of(p.type), more = dt * (arena.rules.supply || 1);
     p.refill = p.ammo < c.arcadeAmmo ? p.refill + more : 0;
-    if (p.refill >= c.refill) { p.refill = 0; p.ammo++; }
+    if (p.refill >= c.refill) { p.refill = 0; p.ammo++; if (p.bay) p.bay.rack.fast++; }
     p.bombRefill = p.bombs < c.bombs ? p.bombRefill + more : 0;
     if (p.bombRefill >= c.bombRefill) { p.bombRefill = 0; p.bombs++; }
   }
@@ -400,7 +411,7 @@
   const loud = (b) => Math.abs(b.boat.speed) * 650 * CRAFT.of(b.type).noise * SIM.racket(b) * (SIM.canLook(b) && !SIM.onDiesel(b) ? 0.6 : 1);
   function hears(arena, a, b) {
     if (arena.fast) return SIM.dist(a.boat, b.boat) < arena.rules.near;
-    return SIM.audible(a, b.boat) && SIM.dist(a.boat, b.boat) < (300 + loud(b)) * (lure(b) ? RULES.hush : 1);
+    return SIM.audible(a, b.boat) && SIM.dist(a.boat, b.boat) < (300 + loud(b)) * SIM.din(b) * (lure(b) ? RULES.hush : 1);
   }
 
   function stepSenses(arena, dt) {
@@ -540,6 +551,7 @@
       planes: arena.players.filter((o) => o.plane && (o === p || (eye && SIM.dist(o.plane, b) < RULES.plane.seen)))
         .map((o) => ({ id: o.id, x: r1(o.plane.x), y: r1(o.plane.y), heading: r1(o.plane.heading), own: o === p })),
       ...(arena.fast ? {} : {
+        bay: p.bay && { ...p.bay, rack: { ...p.bay.rack }, tubes: p.bay.tubes.map((q) => ({ ...q, fill: r3(q.fill) })) },
         machine: { ...p.machine }, damage: { ...p.damage }, repair: p.repair, decoys: p.decoys, decoy: p.decoy, decoyWait: r1(p.decoyWait), power: p.power, brief: p.brief,
         fakes: arena.players.filter((o) => o !== p && alive(o) && lure(o)).map((o) => ({ id: o.id, x: Math.round(o.decoy.x), y: Math.round(o.decoy.y) })),
       }),
@@ -554,6 +566,6 @@
   function takeEvents(arena, slot) { const p = player(arena, slot), e = p.events; p.events = []; return e; }
   const scores = (arena) => arena.players.map((p) => ({ slot: p.slot, score: p.score })).sort((a, b) => b.score - a.score);
 
-  root.ARENA = { RULES, STYLES, isStyle, BOATS, boatId, outfit, newArena, player, order, look, fire, bomb, sonar, plane, mend, decoy, leave, step, viewFor, takeEvents, scores, inZone };
+  root.ARENA = { RULES, STYLES, isStyle, BOATS, boatId, outfit, newArena, player, order, look, fire, bomb, sonar, plane, mend, load, decoy, leave, step, viewFor, takeEvents, scores, inZone };
   if (typeof module !== 'undefined') module.exports = root.ARENA;
 })(globalThis);
