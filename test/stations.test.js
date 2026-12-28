@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert');
-for (const f of ['i18n', 'world', 'craft', 'drills', 'sim', 'art', 'fleet', 'water', 'stations', 'views', 'radio', 'engine']) require(`../app/${f}.js`);
+for (const f of ['i18n', 'world', 'craft', 'drills', 'sim', 'art', 'fleet', 'water', 'stations', 'views', 'radio', 'engine', 'tubes']) require(`../app/${f}.js`);
 const { ART, STATIONS, VIEWS, I18N, DRILLS } = globalThis;
 
 const SIZE = { w: 120, h: 44 }, AREA = { left: 4, right: 356, top: 4, bottom: 560 };
@@ -14,10 +14,10 @@ test('Jeder Raum hat eine Ansicht und einen Namen', () => {
   }
 });
 
-test('Jedes Boot und Schiff hat zu jedem Raum einen Zugang, und Tippen darauf öffnet ihn', () => {
+test('Jedes Boot und Schiff hat zu jedem Raum einen Zugang, nur den Torpedoraum haben allein U-Boote, und Tippen darauf öffnet ihn', () => {
   for (const [type, plan] of Object.entries(ART.PLANS)) {
     const list = STATIONS.doors(plan, 40, 100);
-    assert.deepEqual(list.map((d) => d.id), STATIONS.LIST.map((q) => q.id), type);
+    assert.deepEqual(list.map((d) => d.id), STATIONS.LIST.map((q) => q.id).filter((id) => id !== 'torpedo' || !plan.surface), type);
     for (const d of list) {
       assert.equal(STATIONS.hit(list, d.x + d.w / 2, d.y + d.h / 2, 10), d.id, type);
       assert.ok(d.x >= 40 && d.x + d.w <= 40 + plan.w, `${type} ${d.id}`);
@@ -27,7 +27,7 @@ test('Jedes Boot und Schiff hat zu jedem Raum einen Zugang, und Tippen darauf ö
 });
 
 test('Schilder überdecken sich nicht, auch nicht mit weiteren Räumen und Knöpfen am Rand', () => {
-  const more = [...STATIONS.LIST, ...['torpedo', 'bunks'].map((id) => ({ id, at: [id] }))];
+  const more = [...STATIONS.LIST, ...['charges', 'bunks'].map((id) => ({ id, at: [id] }))];
   const tools = [{ x: 250, y: 64, w: 100, h: 140 }];
   for (const type of ['small', 'standard', 'cruiser']) for (const y of [120, 250, 380]) {
     const plan = ART.planOf(type), list = STATIONS.doors(plan, 48, y, more), signs = arrange(plan, list, y, tools);

@@ -9,6 +9,7 @@
   // Reihenfolge: Wer zuerst kommt, bekommt sein Schild am dichtesten am Raum. Vom Rand zur Mitte kreuzen sich die Linien nicht.
   const LIST = [
     { id: 'engine', at: ['engine'], name: () => 'engineRoom', news: (s) => ENGINE.trouble(s) },
+    { id: 'torpedo', at: ['torpedo'], name: () => 'torpedoRoom', news: (s) => TUBES.trouble(s) }, // nur U-Boote
     { id: 'radio', at: ['radio'], name: () => 'radioRoom', news: (s) => RADIO.unread(s) },
     { id: 'sea', at: ['chart', 'control', 'mess', 'bunks'], name: () => 'map' },
     { id: 'look', at: ['tower'], name: (s) => (SIM.isSurfaced(s) ? 'bridge' : 'periscope') },

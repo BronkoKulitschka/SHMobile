@@ -350,6 +350,6 @@
   }
 
   VIEWS.engine = draw;
-  root.ENGINE = { layout, gauges, broken, trouble, report, down, move, up, tap, ring, nudge, relax, heard, follow };
+  root.ENGINE = { kit: { valve, steam, hint, pipe: tube }, layout, gauges, broken, trouble, report, down, move, up, tap, ring, nudge, relax, heard, follow };
   if (typeof module !== 'undefined') module.exports = root.ENGINE;
 })(globalThis);

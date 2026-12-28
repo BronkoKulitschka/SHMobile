@@ -808,6 +808,10 @@
     }
 
     for (const q of s.torpedoes) {
+      if (q.kind === 'quiet') { // Leise Torpedos ziehen keine Spur, nur ein Schimmer verrät sie
+        const d = Math.max(12, SIM.dist(q, b)), brg = SIM.bearing(b, q); if (inFront(brg)) rect(g, toX(brg) - 1, horizon + 1 + (5 / d) * f, SIM.clamp(260 / d, 2, 9), 1, Math.floor(t * 5) % 2 ? '#7fb0a4' : C.foam);
+        continue;
+      }
       // Blasenspur vom Torpedo zurück zum Boot
       for (let i = 0; i < 70; i++) {
         const back = i * 5 + (t * 14) % 5;
