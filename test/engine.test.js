@@ -36,10 +36,13 @@ test('Wer die Hitze nicht beachtet, beschädigt den Motor, und glühend reparier
   assert.equal(s.damage.engine, 0);
 });
 
-test('Laden kostet Fahrt und geht nur aufgetaucht mit Diesel', () => {
+test('Laden kostet Fahrt und geht mit Diesel aufgetaucht und langsamer am Schnorchel', () => {
   const rate = (mix, change = {}, m = {}) => SIM.current(boat(change, { mix, ...m }));
   assert.ok(rate(1) > 2 * rate(0.5)); assert.equal(rate(0), 0);
-  assert.equal(rate(1, { depth: 12 }), 0); // am Schnorchel hält die Batterie, mehr nicht
+  for (const mix of [0.5, 1]) assert.ok(rate(mix, { depth: 12 }) > 0 && rate(mix, { depth: 12 }) < rate(mix) / 2);
+  assert.equal(rate(0, { depth: 12 }), 0); assert.ok(rate(1, { depth: 12 }, { drive: 'electric' }) < 0);
+  const slow = boat({ depth: 12, depthOrder: 1, throttle: 4 }, { mix: 1 }), quick = boat({ depth: 12, depthOrder: 1, throttle: 4 }); run(slow, 60); run(quick, 60);
+  assert.ok(slow.boat.speed < quick.boat.speed * 0.7 && slow.machine.heat > quick.machine.heat);
   assert.ok(rate(1, { depth: 45 }) < 0 && rate(1, {}, { drive: 'electric' }) < 0);
   const a = boat({ throttle: 4 }, { mix: 1 }), b = boat({ throttle: 4 }, { mix: 0 }); run(a, 60); run(b, 60);
   assert.ok(a.boat.speed < b.boat.speed * 0.7);
@@ -112,6 +115,7 @@ test('Der Maschinist meldet das Dringendste, in beiden Sprachen', () => {
   for (const lang of ['de', 'en']) {
     I18N.lang = lang; const { T } = I18N, s = boat({ battery: 0.5 });
     assert.equal(ENGINE.report(s), T('engCharge', { n: 6 }));
+    s.boat.depth = 12; assert.equal(ENGINE.report(s), T('engSnorkel', { n: 14 }));
     s.damage.engine = 0.2; assert.equal(ENGINE.report(s), T('engLeak')); s.machine.heat = 0.9; assert.equal(ENGINE.report(s), T('engHot'));
   }
   I18N.lang = 'de';

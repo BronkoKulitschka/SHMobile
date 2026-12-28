@@ -26,8 +26,8 @@
     if (s.machine.heat >= SIM.MACHINE.hot) return T('engHot');
     if (broken(s, 'engine')) return T('engLeak');
     if (broken(s, 'battery')) return T('engFuse');
-    if (c > 0) return b.battery >= 1 ? T('engFull') : T('engCharge', { n: minutes((1 - b.battery) / c) });
-    if (SIM.onDiesel(s)) return T(SIM.isSurfaced(s) ? 'engDrive' : 'engSnorkel');
+    if (c > 0) return b.battery >= 1 ? T('engFull') : T(SIM.isSurfaced(s) ? 'engCharge' : 'engSnorkel', { n: minutes((1 - b.battery) / c) });
+    if (SIM.onDiesel(s)) return T('engDrive');
     return b.battery <= 0 ? T('engEmpty') : T('engElectric', { n: minutes(b.battery / -c) });
   }
 

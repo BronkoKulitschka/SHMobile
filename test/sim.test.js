@@ -60,15 +60,15 @@ test('Batterie sinkt in der Tiefe und lädt oben', () => {
   assert.ok(s.boat.battery > low);
 });
 
-test('Schnorchel: Auf Periskoptiefe bleibt die Batterie gleich, auch leer fährt das Boot voll', () => {
+test('Schnorchel: Auf Periskoptiefe lädt die Batterie langsamer als oben, auch leer fährt das Boot voll', () => {
   const s = SIM.newGame();
   Object.assign(s.boat, { depth: 12, depthOrder: 1, throttle: 4, battery: 0.5 });
   run(s, 200);
-  assert.equal(s.boat.battery, 0.5);
+  assert.ok(s.boat.battery > 0.55 && s.boat.battery < 0.5 + 200 * 0.0015 * 0.6);
   s.boat.battery = 0;
   run(s, 30);
   assert.ok(s.boat.speed > 3);
-  Object.assign(s.boat, { depth: 45, depthOrder: 2 });
+  Object.assign(s.boat, { depth: 45, depthOrder: 2, battery: 0 });
   assert.equal(SIM.snorkeling(s), false);
   run(s, 30);
   assert.ok(s.boat.speed < 1);
