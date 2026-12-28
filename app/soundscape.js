@@ -133,9 +133,9 @@
         if (age > 2 && age < SIM.SINK_SECONDS) ambient.push({ name: 'groan', id: s.id, every: 3.5, opts: outside(game, where, s, 3500) });
         continue;
       }
-      const at = place(game, where, s), close = !game.arcade && at.range < 700;
+      const at = place(game, where, s), close = !game.arcade && at.range < 700 && SIM.lineClear(game.boat, s);
       if (phones || (!c?.seen && !c?.heard && !close)) continue;
-      const kind = craftOf(s), quiet = kind.screw === 'sub' ? 0.6 : 1, gain = near(at.range, up ? 1600 : 6000) * ears * quiet;
+      const kind = craftOf(s), quiet = kind.screw === 'sub' ? 0.6 : 1, gain = near(at.range, up ? 1600 : SIM.RANGE.listen) * ears * quiet;
       if (gain > 0.004) m.screws.push({ id: s.id, loop: kind.screw, rate: clamp(kind.turns * (0.8 + 0.06 * (s.v || 3)), 0.4, 2.2), gain, pan: at.pan });
       // Das suchende Wachboot horcht hörbar: je näher, desto schneller
       if (!game.arcade && !up && SIM.isEscort(s.id) && game.suspicion >= 0.4 && at.range < 3000) {

@@ -20,7 +20,7 @@
     { depth: 12 },
     { depth: 45 },
   ];
-  const RANGE = { bridge: 4500, scope: 3000, listen: 6000, record: 1800 };
+  const RANGE = { bridge: 4500, scope: 3000, listen: 4000, record: 1800 };
   // Reine Spielwerte, so gewählt, dass Vorhalten nötig ist und ein Schuss gut zu verfolgen bleibt
   const TORPEDO = { speed: 14, range: 2500, count: 6, reload: 12 };
   const GUN = { speed: 60, range: 1200 };
@@ -514,11 +514,12 @@
   // --- Horchgerät ---
   // Es braucht Wasser um sich, und die eigene Schraube darf nicht lauter sein als alles andere.
   const listening = (s) => !isSurfaced(s) && Math.abs(s.boat.speed) < 2;
+  // Schall reicht nur so weit wie RANGE.listen, und Land zwischen Boot und Schiff schluckt ihn ganz
+  const audible = (s, ship) => listening(s) && dist(ship, s.boat) < RANGE.listen && lineClear(s.boat, ship);
   // Was in Richtung a zu hören ist, das Lauteste zuerst. off: Abstand zur genauen Peilung in Grad, power: Stärke in Peilrichtung, level: Stärke jetzt.
   // Genau in der Peilung ist es am lautesten, ein schwacher Rest verrät schon aus einigem Abstand, dass dort etwas ist.
   function hydrophone(s, a) {
-    if (!listening(s)) return [];
-    return s.ships.filter((x) => x.sunkAt === undefined && dist(x, s.boat) < RANGE.listen).map((x) => {
+    return s.ships.filter((x) => x.sunkAt === undefined && audible(s, x)).map((x) => {
       const off = angleDiff(bearing(s.boat, x), a), power = 0.35 + 0.65 * (1 - dist(x, s.boat) / RANGE.listen);
       return { id: x.id, off, power, level: power * (0.85 * Math.exp(-((off / HYDRO.width) ** 2)) + 0.15 * Math.exp(-((off / HYDRO.skirt) ** 2))) };
     }).sort((p, q) => q.level - p.level);
@@ -538,12 +539,11 @@
   function stepContacts(s, events) {
     const b = s.boat;
     const see = isSurfaced(s) || (canLook(s) && b.scopeUp) ? sight(s) : 0;
-    const hear = listening(s) ? RANGE.listen : 0;
     let fresh = null;
     for (const ship of s.ships) {
       if (ship.sunkAt !== undefined) continue;
       const d = dist(ship, b), c = s.contacts[ship.id];
-      const seen = d < see && lineClear(b, ship), heard = !seen && d < hear;
+      const seen = d < see && lineClear(b, ship), heard = !seen && audible(s, ship);
       if (seen) {
         if (!c || s.time - c.time > 240) fresh = 'evSeen';
         s.contacts[ship.id] = { x: ship.x, y: ship.y, heading: ship.heading, time: s.time, seen, heard: false };

@@ -191,6 +191,10 @@ test('Inseln verdecken die Sicht: kein Erfassen und kein Entdecken durch Land', 
   assert.equal(s.contacts.tanker?.seen ?? false, false);
   assert.equal(s.aim, null);
   assert.ok(!events.some((e) => e.type === 'recorded'));
+  // Getaucht verrät auch das Horchgerät nichts, erst neben der Insel
+  const listen = (x, y) => { place(s, x, y); Object.assign(s.boat, { depth: 45, depthOrder: 2, speed: 0, throttle: 1 }); s.contacts = {}; SIM.step(s, 0.01, null); return !!s.contacts.tanker?.heard; };
+  assert.equal(listen(isle.x, isle.y + 1300), false);
+  assert.equal(listen(ship.x, ship.y - 1000), true);
 });
 
 test('Beschädigte Spielstände werden erkannt', () => {

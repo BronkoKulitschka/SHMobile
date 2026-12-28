@@ -1,7 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert');
 for (const f of ['i18n', 'world', 'craft', 'drills', 'sim', 'missions', 'art', 'fleet', 'water', 'table', 'views', 'board', 'radio', 'soundscape']) require(`../app/${f}.js`);
-const { RADIO, SIM, SCAPE, MISSIONS, I18N } = globalThis;
+const { WORLD, RADIO, SIM, SCAPE, MISSIONS, I18N } = globalThis;
 
 function boat(range = 2000, id = 'tanker', angle = 90) {
   const s = SIM.newGame(); s.boat.depth = 12; s.boat.depthOrder = 1; s.boat.speed = 0;
@@ -14,8 +14,22 @@ test('Horchgerät: genau in der Peilung am lautesten, näher ist lauter', () => 
   const s = boat(), level = (a, q = s) => SIM.hydrophone(q, a)[0].level;
   for (const off of [3, 8, 20, 60]) assert.ok(level(90) > level(90 + off) && level(90 + off - 2) > level(90 + off), String(off));
   assert.ok(Math.abs(level(80) - level(100)) < 1e-9);
-  assert.ok(level(90, boat(500)) > level(90, boat(5000)));
+  assert.ok(level(90, boat(500)) > level(90, boat(2500)));
   assert.equal(SIM.hydrophone(boat(SIM.RANGE.listen + 50), 90).length, 0);
+});
+
+test('Horchgerät hört nicht durch Inseln und nicht über seine Reichweite hinaus', () => {
+  const s = boat(), isle = WORLD.islands.find((i) => i.name === 'Langskär'), ship = s.ships[0];
+  Object.assign(s.boat, { x: isle.x, y: isle.y + 1300 });
+  const hears = (x, y) => { Object.assign(ship, { x, y }); return SIM.hydrophone(s, 0).length > 0; };
+  assert.equal(hears(isle.x, isle.y - 1300), false);
+  assert.equal(SIM.noteBearing(s, 0), null);
+  assert.equal(hears(isle.x + 1300, isle.y + 1300), true);
+  // Freies Wasser nach Norden, nur die Entfernung zählt
+  Object.assign(s.boat, { x: 3600, y: 3700 });
+  assert.equal(hears(3600, 3700 - SIM.RANGE.listen + 1000), true);
+  s.boat.y = 4700;
+  assert.equal(hears(3600, 4700 - SIM.RANGE.listen - 50), false);
 });
 
 test('Horchgerät hört nur getaucht und bei kleiner Fahrt', () => {
