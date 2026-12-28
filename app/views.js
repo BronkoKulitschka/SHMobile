@@ -795,6 +795,7 @@
         if (age) sinkingShip(g, W, H, d, sx, base, k, aspect, t, age / SIM.SINK_SECONDS);
         else ART.ship(g, x.low ? 'mast' : d.kind, x.low ? 7 : d.length, sx, base, k, aspect, t + d.length);
         g.restore();
+        if (!age) OPTICS.ghost(g, W, H, s, x, sx, base, k, aspect, t + d.length);
         if (!age && !x.low && x.hurt > 0.15) ART.smoke(g, sx - Math.sin(aspect * RAD) * d.length * 0.15 * k, base - 9 * k, k, t * 2 + d.length, Math.min(1, x.hurt + 0.3));
         if (!age && !x.low && !s.arcade && day.dim > 0.08) lights.push([sx + Math.sin(aspect * RAD) * d.length * 0.08 * k, base - 24 * k, k, C.lamp], [sx - Math.sin(aspect * RAD) * d.length * 0.46 * k, base - 11 * k, k, '#ff7a5c'], [sx + Math.sin(aspect * RAD) * d.length * 0.44 * k, base - 12 * k, k, '#8fe0a4']);
         if (!age && !x.low && k > 0.3) { // Spiegelbild
@@ -849,9 +850,10 @@
     if (day.dim > 0.02) { g.globalAlpha = day.dim; rect(g, 0, 0, W, H, '#0b1430'); g.globalAlpha = 1; }
     for (const [x, y, k, c] of lights) { const r = SIM.clamp(k * 0.7, 1, 4); g.globalAlpha = 0.3; disc(g, x, y, r * 2.4 + 1, c); g.globalAlpha = 1; disc(g, x, y, r - 0.5, c); }
     rain(g, W, H, t, day.rain);
-    // Vorhaltemarke für erfasste Schiffe
+    // Vorhaltemarke für erfasste Schiffe. Außer im schnellen Stil und am Geschütz muss dafür auch die Entfernung gemessen sein
     const gun = globalThis.CRAFT && CRAFT.of(b.type).weapon === 'gun';
     if (SIM.canShoot(s)) for (const x of s.ships) {
+      if (!gun && s.arcade?.style !== 'fast' && !SIM.rangeTo(s, x.id)) continue;
       if (gun && x.low) continue; // Granaten treffen keine getauchten Boote
       if (x.sunkAt !== undefined || !(s.recorded[x.id] >= 1) || SIM.dist(x, b) > range) continue;
       const lead = SIM.aimBearing ? SIM.aimBearing(s, x) : SIM.leadBearing(b, x);
@@ -905,6 +907,7 @@
     // Peilskala: Dreieck zeigt den eigenen Bug
     for (let a = 0; a < 360; a++) if (inFront(a)) { const x = toX(a), h = a % 45 ? (a % 5 ? 4 : 10) : 18; rect(g, x - (a % 5 ? 0 : 1), H - h, a % 5 ? 1 : 2, h, C.bone); if (a % 10 === 0 && a % 45) text(g, String(a / 10).padStart(2, '0'), x, H - 17, C.bone); }
     if (inFront(b.heading)) { const x = toX(b.heading); for (let i = 0; i < 10; i++) rect(g, x - i, H - 30 + i, i * 2 + 1, 1, i < 2 ? '#e88a6c' : C.redLight); }
+    OPTICS.drum(g, W, H, s);
   }
   // Fernglas: zwei überlappende Kreise mit weichem, gerastertem Rand
   function binoculars(k, W, H) {

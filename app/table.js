@@ -9,7 +9,8 @@
   let owner = null, grab = null;
 
   // Was mit Bleistift auf der Karte steht, gehört zur Fahrt und wird mit ihr gespeichert.
-  // lines: { x, y, a }, crosses: { x, y }, fixes: eigener Ort bei der letzten Peilung am Horchgerät (hydro) und Sichtung (sight)
+  // lines: { x, y, a }, crosses: { x, y, t }, t nur bei Kreuzen vom Zirkel. fixes: eigener Ort bei der letzten Peilung am Horchgerät (hydro),
+  // Sichtung (sight) und Entfernungsmessung (range)
   function sheetOf(s) {
     const q = s.table;
     if (!q || !Array.isArray(q.lines) || !Array.isArray(q.crosses) || !q.fixes || !q.sights) s.table = { lines: [], crosses: [], fixes: {}, sights: {} };
@@ -22,21 +23,24 @@
     if (heard) q.fixes.hydro = { x: heard.x, y: heard.y, t: heard.t };
     for (const ship of s.ships) {
       if (!s.contacts[ship.id]?.seen || ship.sunkAt !== undefined) continue;
-      q.sights[ship.id] = { a: SIM.bearing(here, ship), r: SIM.dist(here, ship), t: s.time };
+      q.sights[ship.id] = { a: SIM.bearing(here, ship), t: s.time };
       q.fixes.sight = { ...here, t: s.time };
     }
+    const last = Object.values(s.ranged || {}).sort((a, b) => b.t - a.t)[0];
+    if (last) q.fixes.range = { x: last.x, y: last.y, t: last.t };
     if (hand.angle?.onBoat) hand.angle.at = here;
     return q;
   }
 
-  // Meldezettel: selbst notierte Horchpeilungen und Sichtungen. Eintragen muss sie der Spieler
+  // Meldezettel: selbst notierte Horchpeilungen und Sichtungen, dazu gemessene Entfernungen. Eintragen muss sie der Spieler
   function notes(s) {
     const q = follow(s), T = I18N.T, deg = (a) => String(Math.round(SIM.norm(a)) % 360).padStart(3, '0') + '°', min = (t) => Math.floor((s.time - t) / 60), out = [];
     for (const n of (s.heard || []).filter((q) => s.time - q.t < 900).slice(-3).reverse()) out.push(T(n.fast ? 'noteFast' : 'noteHeard', { a: deg(n.a), n: min(n.t) }));
     const near = s.ships.filter((x) => x.sunkAt === undefined).sort((a, b) => SIM.isEscort(b.id) - SIM.isEscort(a.id) || SIM.dist(a, s.boat) - SIM.dist(b, s.boat));
     for (const ship of near) {
-      const seen = q.sights[ship.id], age = seen ? s.time - seen.t : Infinity;
-      if (age < 600) out.push(T('noteSeen', { a: deg(seen.a), r: I18N.number(Math.round(seen.r / 50) * 50), n: min(seen.t) }));
+      const seen = q.sights[ship.id], far = s.ranged?.[ship.id];
+      if (far && s.time - far.t < 600) out.push(T('noteRange', { ship: I18N.pickText(SIM.defs[ship.id].short), a: deg(far.a), r: I18N.number(far.r), n: min(far.t) }));
+      else if (seen && s.time - seen.t < 600) out.push(T('noteSeen', { a: deg(seen.a), n: min(seen.t) }));
     }
     return out.slice(0, 5);
   }
@@ -69,6 +73,19 @@
     return best ? { x: best.x, y: best.y, boat: !!best.boat } : { x: SIM.clamp(p.x, 0, WORLD.size), y: SIM.clamp(p.y, 0, WORLD.size), boat: false };
   }
 
+  // Die zweite Zirkelspitze gleitet an einer Bleistiftlinie entlang und rastet dort alle 50 m ein, gemessen von der Spitze from
+  function slide(s, p, k, from) {
+    let best = null, far = SNAP / k;
+    for (const l of sheetOf(s).lines) {
+      const ux = Math.sin(l.a * RAD), uy = -Math.cos(l.a * RAD), on = (from.x - l.x) * ux + (from.y - l.y) * uy;
+      if (Math.hypot(from.x - l.x - ux * on, from.y - l.y - uy * on) > 1) continue; // Die Linie muss durch die andere Spitze gehen
+      const along = (p.x - from.x) * ux + (p.y - from.y) * uy, d = Math.hypot(p.x - from.x - ux * along, p.y - from.y - uy * along), way = Math.round(along / 50) * 50;
+      if (way + on >= 0 && d < far) { far = d; best = { x: from.x + ux * way, y: from.y + uy * way, boat: false }; }
+    }
+    return best;
+  }
+  const spanTip = (s, p, k, i) => { const q = snap(s, p, k); return q.x === p.x && q.y === p.y ? slide(s, p, k, hand.span[1 - i]) || q : q; };
+
   // Nimmt ein Werkzeug von der Ablage oder legt es zurück. Liefert den Schlüssel eines Hinweises oder null.
   function take(s, name, W, H) {
     const q = follow(s), k = VIEWS.mapScale(W, H);
@@ -76,6 +93,10 @@
       const { at, a } = hand.angle;
       q.lines.push({ x: at.x, y: at.y, a }); if (q.lines.length > MAX_MARKS) q.lines.shift();
       return null;
+    }
+    if (name === 'pencil' && hand.tool === 'span') { // Kreuz an der zweiten Zirkelspitze, mit Uhrzeit
+      q.crosses.push({ ...hand.span[1], t: s.time }); if (q.crosses.length > MAX_MARKS) q.crosses.shift();
+      return 'spanMarked';
     }
     if (hand.tool === name) { hand.tool = null; return null; }
     hand.tool = name; grab = null;
@@ -134,7 +155,7 @@
     const k = VIEWS.mapScale(W, H), to = VIEWS.unproject(p.x + (grab.dx || 0), p.y + (grab.dy || 0), W, H);
     if (grab.part === 'arm') turnArm(p, W, H, time);
     if (grab.part === 'disc') { const q = snap(s, to, k); hand.angle.at = { x: q.x, y: q.y }; hand.angle.onBoat = q.boat; }
-    if (grab.part === 'tip') { const hint = setTip(grab.i, snap(s, to, k), k, grab.open), first = hint && !grab.told; grab.told ||= !!hint; if (first) return hint; }
+    if (grab.part === 'tip') { const hint = setTip(grab.i, spanTip(s, to, k, grab.i), k, grab.open), first = hint && !grab.told; grab.told ||= !!hint; if (first) return hint; }
     if (grab.part === 'both') hand.span = [to, { x: to.x + grab.bx / k, y: to.y + grab.by / k }];
     return null;
   }
@@ -143,7 +164,7 @@
   function tap(s, p, W, H) {
     const q = follow(s), k = VIEWS.mapScale(W, H), at = VIEWS.unproject(p.x, p.y, W, H), c = hand.angle && VIEWS.project(hand.angle.at, W, H);
     if (hand.tool === 'angle' && Math.hypot(p.x - c.x, p.y - c.y) > 16) hand.angle.a = SIM.norm(Math.round(toward(c, p)));
-    if (hand.tool === 'span') return setTip(1, snap(s, at, k), k);
+    if (hand.tool === 'span') return setTip(1, spanTip(s, at, k, 1), k);
     if (hand.tool === 'pencil' && at.x > 0 && at.y > 0 && at.x < WORLD.size && at.y < WORLD.size) { const o = snap(s, at, k); q.crosses.push({ x: o.x, y: o.y }); if (q.crosses.length > MAX_MARKS) q.crosses.shift(); }
     if (hand.tool === 'eraser') {
       let best = null, far = 18 / k;
@@ -267,11 +288,11 @@
   function marks(g, W, H, s, label) {
     const q = follow(s), at = (p) => VIEWS.project(p, W, H);
     for (const l of q.lines) pencil(g, at(l), at(edge(l)));
-    for (const o of q.crosses) { const p = at(o); pencil(g, { x: p.x - 4, y: p.y - 4 }, { x: p.x + 4, y: p.y + 4 }); pencil(g, { x: p.x - 4, y: p.y + 4 }, { x: p.x + 4, y: p.y - 4 }); }
+    for (const o of q.crosses) { const p = at(o); pencil(g, { x: p.x - 4, y: p.y - 4 }, { x: p.x + 4, y: p.y + 4 }); pencil(g, { x: p.x - 4, y: p.y + 4 }, { x: p.x + 4, y: p.y - 4 }); if (o.t !== undefined) { VIEWS.ring(g, p.x, p.y, 7, GRAPHITE, 12); label(p.x, p.y + 17, I18N.T('markAge', { n: Math.floor((s.time - o.t) / 60) }), 'paper small'); } }
     for (const [kind, o] of Object.entries(q.fixes)) {
       const p = at(o), b = at(s.boat);
       if (s.time - o.t > 900 || Math.hypot(p.x - b.x, p.y - b.y) < 14) continue; // Am Boot selbst stört das Zeichen nur
-      VIEWS.ring(g, p.x, p.y, 5, GRAPHITE, 14); ART.rect(g, p.x, p.y, 1, 1, GRAPHITE); label(p.x, p.y + 15, I18N.T(kind === 'hydro' ? 'fixHydro' : 'fixSight'), 'paper small');
+      VIEWS.ring(g, p.x, p.y, 5, GRAPHITE, 14); ART.rect(g, p.x, p.y, 1, 1, GRAPHITE); label(p.x, p.y + 15, I18N.T({ hydro: 'fixHydro', range: 'fixRange' }[kind] || 'fixSight'), 'paper small');
     }
   }
   function tools(g, W, H) {

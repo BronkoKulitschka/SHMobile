@@ -126,7 +126,7 @@ test('Ganzer Einsatz ist mit normalen Befehlen zu schaffen', () => {
     const ship = s.ships.find((x) => x.id !== 'wachboot' && SIM.dist(x, s.boat) < 1500);
     s.boat.scopeUp = !!ship;
     const ready = ship && s.recorded[ship.id] >= 1, lead = ready ? SIM.leadBearing(s.boat, ship) : null;
-    if (lead !== null) SIM.fire(s, lead);
+    if (lead !== null) { SIM.setRange(s, SIM.dist(ship, s.boat)); SIM.fire(s, lead); }
     SIM.step(s, 0.25, ship ? { bearing: lead ?? SIM.bearing(s.boat, ship) } : null);
   }
   assert.ok(s.sunk >= 1, `Status ${s.status}`);
@@ -281,4 +281,62 @@ test('Rümpfe berühren sich nur, wo sie wirklich liegen', () => {
   assert.ok(SIM.touch(o(0, 0, 0), o(40, 0, 90))); // Bug in der Seite
   assert.ok(SIM.touch(o(0, 0, 0), o(0, 0, 90)).gap > 0);
   assert.equal(SIM.touch(o(0, 0, 0, 45), o(0, 0, 90)), null);
+});
+
+// Boot auf Periskoptiefe, ein Frachter genau im Norden, der nach Osten fährt
+function duel(away) {
+  const s = SIM.newGame(), ship = s.ships.find((x) => x.id === 'frachter');
+  Object.assign(s.boat, { x: 8300, y: 5000, depth: 12, depthOrder: 1, scopeUp: true, speed: 0, throttle: 1 });
+  s.ships = [ship]; s.plan = { groups: [{ route: [[8300, 5000 - away], [9900, 5000 - away]], loop: false, speed: 2.5, start: 0, ships: [{ id: 'frachter' }] }], goals: [{ type: 'sink', n: 1 }] };
+  s.convoy = [0]; s.alarm = [0]; Object.assign(ship, { group: 0, offset: 0, x: 8300, y: 5000 - away, heading: 90, v: 2.5 }); s.contacts = {};
+  return s;
+}
+
+test('Schiffe entdeckt man selbst: Ohne hinzusehen bleibt das Schiff verborgen, danach behält es die Besatzung im Auge', () => {
+  const s = duel(1000), run = (view, n = 8) => { let keys = []; for (let i = 0; i < n; i++) keys = keys.concat(SIM.step(s, 0.25, view).map((e) => e.key)); return keys; };
+  run(null); run({ bearing: 180, zoom: 1 }); assert.ok(!s.contacts.frachter?.seen);
+  assert.ok(run({ bearing: 10, zoom: 1 }).includes('evSeen')); assert.equal(s.contacts.frachter.seen, true);
+  run({ bearing: 180, zoom: 1 }); assert.equal(s.contacts.frachter.seen, true, 'bleibt im Auge');
+  s.boat.scopeUp = false; run(null, 1); assert.equal(s.contacts.frachter.seen, false);
+});
+
+test('Weit entfernte Schiffe sieht man nur vergrößert, nahe meldet auf der Brücke der Ausguck', () => {
+  const far = duel(2500), look = (s, view) => { for (let i = 0; i < 8; i++) SIM.step(s, 0.25, view); return !!s.contacts.frachter?.seen; };
+  assert.equal(look(far, { bearing: 0, zoom: 1 }), false); assert.equal(look(far, { bearing: 15, zoom: 4 }), false, 'enger Ausschnitt');
+  assert.equal(look(far, { bearing: 0, zoom: 4 }), true);
+  const near = duel(1500); Object.assign(near.boat, { depth: 0, depthOrder: 0 }); assert.equal(look(near, null), true);
+});
+
+test('Torpedo zündet nur um die eingestellte Entfernung', () => {
+  const shoot = (away, set) => {
+    const s = duel(away), keys = []; s.recorded.frachter = 1; SIM.setRange(s, set);
+    SIM.fire(s, SIM.leadBearing(s.boat, s.ships[0]));
+    for (let i = 0; i < 1200 && s.torpedoes.length; i++) keys.push(...SIM.step(s, 0.25, null).map((e) => e.key));
+    return keys;
+  };
+  assert.ok(shoot(1000, 1000).includes('evHit')); assert.ok(shoot(1000, 1100).includes('evHit'), 'kleiner Messfehler');
+  const early = shoot(1000, 1600); assert.ok(early.includes('evEarly') && !early.includes('evHit') && !early.includes('evSpent'));
+  const spent = shoot(1000, 500); assert.ok(spent.includes('evSpent') && !spent.includes('evHit'));
+});
+
+test('Die Einstellung rechnet mit dem Weg bis zum Treffpunkt, auch beim langsamen Torpedo', () => {
+  for (const heading of [0, 90, 180, 270]) for (const shot of Object.values(SIM.KINDS)) {
+    const from = { x: 0, y: 0 }, target = { x: 0, y: -900, heading, v: 3.5 }, way = SIM.fuseFor(from, SIM.leadBearing(from, target, shot), 900, [target], shot);
+    const t = { x: 0, y: 0, heading: SIM.leadBearing(from, target, shot), run: 0 }; let best = [Infinity, 0];
+    for (let i = 0; i < 4000; i++) {
+      t.x += Math.sin(t.heading * Math.PI / 180) * shot.speed * 0.1; t.y -= Math.cos(t.heading * Math.PI / 180) * shot.speed * 0.1; t.run += shot.speed * 0.1;
+      target.x += Math.sin(heading * Math.PI / 180) * 0.35; target.y -= Math.cos(heading * Math.PI / 180) * 0.35;
+      const d = SIM.dist(t, target); if (d < best[0]) best = [d, t.run];
+    }
+    assert.ok(best[0] < 5 && best[1] > way.from + 100 && best[1] < way.to - 100 + 1, `${heading} ${shot.speed}: ${best} ${JSON.stringify(way)}`);
+  }
+});
+
+test('Messung und Einstellung: Grenzen, Raste und alte Spielstände', () => {
+  const s = duel(1000);
+  assert.equal(SIM.setRange(s, 1234), 1250); assert.equal(SIM.setRange(s, 1), SIM.FUSE.min); assert.equal(SIM.setRange(s, 1e6), SIM.FUSE.max); assert.equal(SIM.setRange(s, NaN), SIM.FUSE.max);
+  assert.equal(SIM.noteRange(s, 'gibtsnicht', 900), null); assert.equal(SIM.noteRange(s, 'frachter', 987).r, 990);
+  assert.equal(SIM.rangeTo(s, 'frachter').a, 0); s.time += 400; assert.equal(SIM.rangeTo(s, 'frachter'), null, 'veraltet');
+  const old = JSON.parse(JSON.stringify(SIM.newGame())); for (const k of ['setRange', 'ranged', 'spotting']) delete old[k];
+  const next = SIM.upgrade(old); assert.equal(next.setRange, SIM.FUSE.start); assert.deepEqual(next.ranged, {});
 });

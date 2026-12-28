@@ -64,7 +64,8 @@ test('Leise Torpedos laufen langsamer und kürzer und verraten nach einem Treffe
     const s = SIM.newGame(); Object.assign(s.boat, SEA, { depth: 12, depthOrder: 1 }); s.suspicion = 0;
     s.bay.pick = s.bay.tubes.findIndex((q) => q.kind === kind);
     const ship = s.ships[0], guard = s.ships.find((x) => SIM.isEscort(x.id)); s.ships = [ship, guard];
-    SIM.fire(s, 0); const t = s.torpedoes[0]; assert.equal(t.kind, kind);
+    SIM.fire(s, 0); const t = s.torpedoes[0]; delete t.fuse; // hier zählt nur die Sorte, nicht die eingestellte Entfernung
+    assert.equal(t.kind, kind);
     const range = SIM.KINDS[kind].range; let far = 0; const q = { ...t }; while (SIM.moveTorpedo(q, 0.25)) far = q.run; assert.ok(far <= range);
     for (let i = 0; i < 4 && s.torpedoes.length; i++) { Object.assign(ship, { x: t.x, y: t.y }); SIM.step(s, 0.25, null); Object.assign(t, { x: ship.x, y: ship.y }); }
     return { s, stray: s.lastKnown ? SIM.dist(s.lastKnown, s.boat) : null };

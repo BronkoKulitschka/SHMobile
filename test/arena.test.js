@@ -251,3 +251,22 @@ test('Taktisch: Der Befehl nennt das Ziel und die Sektoren der Gegner', () => {
   const a = ARENA.newArena([0, 1]), v = ARENA.viewFor(a, 0);
   assert.deepEqual(v.brief.foes, [SIM.sectorOf(a.players[1].boat)]); assert.equal(v.brief.goal, 1);
 });
+
+test('Taktisch: Der Torpedo zündet nur um die eingestellte Entfernung, im schnellen Stil überall', () => {
+  const shoot = (style, range) => {
+    const a = ARENA.newArena([0, 1], { style }), [p, o] = a.players;
+    for (const q of [p, o]) { q.safeUntil = 0; Object.assign(q.boat, { depth: 0, depthOrder: 0, speed: 0, throttle: 1 }); }
+    Object.assign(p.boat, { x: 3000, y: 4800 }); Object.assign(o.boat, { x: 3000, y: 4000, heading: 90, targetHeading: 90 });
+    const hull = o.boat.hull; assert.equal(ARENA.fire(a, 0, 0, range), true); ARENA.step(a, 72 / a.rules.pace); return o.boat.hull < hull || o.sunkAt !== null;
+  };
+  assert.equal(shoot('tactic', 800), true); assert.equal(shoot('tactic', 1500), false); assert.equal(shoot('fast', 1500), true);
+});
+
+test('Taktisch: Ein fernes Boot sieht nur, wer hinschaut', () => {
+  const a = ARENA.newArena([0, 1], { style: 'tactic' }), [p, o] = a.players;
+  for (const q of [p, o]) Object.assign(q.boat, { depth: 0, depthOrder: 0, speed: 0, throttle: 1 });
+  Object.assign(p.boat, { x: 3000, y: 5200 }); Object.assign(o.boat, { x: 3000, y: 3200 });
+  const seen = () => { ARENA.step(a, 0.2); return !!p.contacts.boot1?.seen; };
+  ARENA.look(a, 0, null); assert.equal(seen(), false); ARENA.look(a, 0, 180, 4); assert.equal(seen(), false);
+  ARENA.look(a, 0, 0, 4); assert.equal(seen(), true); ARENA.look(a, 0, null); assert.equal(seen(), true, 'bleibt im Auge');
+});

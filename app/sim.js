@@ -29,6 +29,12 @@
   // Torpedoraum. gap: Abstand zwischen zwei Schüssen, flood: So lange flutet ein Rohr im Verhältnis zur Ladezeit aus craft.js,
   // din, hush: So viel weiter und so viele Sekunden lang ist ein Handgriff zu hören
   const BAY = { gap: 3, flood: 0.5, din: 1.25, hush: 4 };
+  // Eingestellte Entfernung in Metern: Grenzen und Raste. Der Torpedo zündet nur um diese Entfernung herum:
+  // part: Spielraum als Anteil, least: mindestens so viele Meter nach beiden Seiten
+  const FUSE = { min: 300, max: TORPEDO.range, step: 50, start: 1000, part: 0.15, least: 150 };
+  // Ausguck und Blick durchs Glas. watch: So nah, als Anteil der Sichtweite, meldet der Ausguck auf der Brücke Schiffe von selbst.
+  // naked: So weit sieht man ohne Vergrößerung. half: halber Blickwinkel in Grad. hold: So viele Sekunden muss ein Schiff im Blick sein
+  const LOOKOUT = { watch: 0.5, naked: 0.6, half: 21, hold: 0.8 };
   // Wasserbomben und Geschütz der Begleitboote. blast: [Abstand, Schaden], deaf: So nah hören sie vor eigenem Lärm nichts
   const ATTACK = { fuse: 7, pattern: 3, gap: 3, wait: 60, out: 600, reach: 70, deaf: 85, blast: [[28, 4], [55, 2], [90, 1]], gunRange: 1500, gunWait: 7, gunAt: 0.6, shell: 2 };
   // Zusammenstöße: Höchstens so viel Tiefenunterschied, auf „Tief“ passt das Boot unter jedem Schiff durch.
@@ -149,6 +155,7 @@
       version: 1, time: began, began, status: 'playing', plan, seed: plan.seed || 1,
       boat: { x: from.x, y: from.y, heading: from.heading, targetHeading: from.heading,
         speed: 0, throttle: 1, depth: 0, depthOrder: 0, battery: 1, scopeUp: false, type, hull, maxHull: hull, mods },
+      setRange: FUSE.start, ranged: {}, spotting: {},
       waypoint: null, convoy: plan.groups.map((q) => q.start || 0), alarm: plan.groups.map(() => 0), ships: [], contacts: {}, recorded: {}, suspicion: 0,
       lastKnown: null, aground: false, torpedoes: [], ammo: 0, reload: 0, fired: 0, sunk: 0, lost: [], alerts: 0, visited: 0, lastGoal: 0,
       charges: [], blasts: [], shells: [], damage: noDamage(), repair: null, decoys: decoysOf(mods), decoy: null, decoyWait: 0, radio: [], heard: [], machine: { ...CREW, heat: CREW_HEAT },
@@ -416,15 +423,33 @@
     const dx = t.x - target.x, dy = t.y - target.y, a = target.heading * RAD;
     return Math.abs(dx * Math.sin(a) - dy * Math.cos(a)) < target.length / 2 && Math.abs(dx * Math.cos(a) + dy * Math.sin(a)) < 12;
   }
-  // Vorhalt: Richtung zum Treffpunkt, wenn das Ziel Kurs und Fahrt hält. null = nicht erreichbar.
-  function leadBearing(from, target, shot = TORPEDO) {
+  // Treffpunkt, wenn das Ziel Kurs und Fahrt hält: Richtung (bearing) und Laufstrecke (run)
+  function intercept(from, target, shot) {
     const dx = target.x - from.x, dy = target.y - from.y, v = target.v || 0;
     const vx = Math.sin(target.heading * RAD) * v, vy = -Math.cos(target.heading * RAD) * v;
     const a = shot.speed ** 2 - v * v, b = dx * vx + dy * vy;
     const t = (b + Math.sqrt(b * b + a * (dx * dx + dy * dy))) / a;
-    if (t * shot.speed > shot.range) return null;
-    return bearing(from, { x: target.x + vx * t, y: target.y + vy * t });
+    return { bearing: bearing(from, { x: target.x + vx * t, y: target.y + vy * t }), run: t * shot.speed };
   }
+  // Vorhalt: Richtung zum Treffpunkt. null = nicht erreichbar.
+  function leadBearing(from, target, shot = TORPEDO) {
+    const to = intercept(from, target, shot);
+    return to.run > shot.range ? null : to.bearing;
+  }
+  // Wo auf seiner Laufstrecke der Torpedo zündet. set ist die eingestellte Entfernung zum Ziel beim Abfeuern. Läuft in Schussrichtung
+  // ein verfolgtes Ziel (tracked), rechnet die Besatzung ein, wie weit es bis zum Treffpunkt fährt.
+  function fuseFor(from, heading, set, tracked, shot = TORPEDO) {
+    let ratio = 1, best = 12;
+    for (const x of tracked) {
+      const to = intercept(from, x, shot), off = Math.abs(angleDiff(to.bearing, heading));
+      if (off < best) { best = off; ratio = to.run / Math.max(1, dist(from, x)); }
+    }
+    const run = set * ratio, room = Math.max(FUSE.least, run * FUSE.part);
+    return { from: run - room, to: Math.min(run + room, shot.range) };
+  }
+  const roundRange = (r) => clamp(Math.round(r / FUSE.step) * FUSE.step, FUSE.min, FUSE.max);
+  // Stellt die Entfernung für den nächsten Torpedo ein
+  function setRange(s, r) { if (Number.isFinite(r)) s.setRange = roundRange(r); return s.setRange; }
 
   // Vorhalt für die gezielte Waffe des eigenen Boots
   const aimBearing = (s, target) => leadBearing(s.boat, target, CRAFT.of(s.boat.type).weapon === 'gun' ? GUN : KINDS[nextKind(s)]);
@@ -433,17 +458,24 @@
     if (s.status !== 'playing' || !canShoot(s) || s.reload > 0 || s.ammo < 1) return false;
     const kind = s.bay ? release(s) : 'fast';
     if (!kind) return false;
-    s.torpedoes.push({ ...launch(s.boat, heading), kind });
+    const tracked = s.ships.filter((x) => x.sunkAt === undefined && s.recorded[x.id] >= 1);
+    s.torpedoes.push({ ...launch(s.boat, heading), kind, fuse: fuseFor(s.boat, heading, s.setRange, tracked, KINDS[kind]) });
     if (!s.bay) { s.ammo--; s.reload = craftOf(s.boat).reload; }
     s.fired++;
     return true;
   }
+  // early: Der Zünder ist noch nicht scharf, live: scharf, spent: Die eingestellte Entfernung liegt hinter ihm
+  const fuseState = (t) => (!t.fuse ? 'live' : t.run < t.fuse.from ? 'early' : t.run > t.fuse.to ? 'spent' : 'live');
   function stepTorpedoes(s, dt, events) {
     s.reload = Math.max(0, s.reload - dt * (s.bay ? 1 : 1 - 0.6 * s.damage.tubes));
     stepBay(s, dt, events);
     s.torpedoes = s.torpedoes.filter((t) => {
-      const running = moveTorpedo(t, dt);
-      const ship = s.ships.find((x) => x.sunkAt === undefined && torpedoHits(t, { ...x, length: defs[x.id].length }));
+      const running = moveTorpedo(t, dt), state = fuseState(t);
+      let ship = s.ships.find((x) => x.sunkAt === undefined && torpedoHits(t, { ...x, length: defs[x.id].length }));
+      if (ship && state === 'early') {
+        if (!t.early) events.push({ type: 'miss', key: 'evEarly', ship: ship.id });
+        t.early = true; ship = null;
+      }
       if (ship) {
         const hull = s.drill ? 1 : defs[ship.id].hull || 1;
         ship.hits = (ship.hits || 0) + 1; ship.hurt = Math.min(1, ship.hits / hull);
@@ -462,8 +494,8 @@
         }
         return false;
       }
-      if (running) return true;
-      events.push({ type: 'miss', key: 'evMiss' });
+      if (running && state !== 'spent') return true;
+      if (!t.early) events.push({ type: 'miss', key: running ? 'evSpent' : 'evMiss' });
       return false;
     });
     // In Übungen geht der Vorrat nie aus. Wo es ums Schießen geht, lädt die Besatzung leere Rohre mit
@@ -699,14 +731,27 @@
     return note;
   }
 
-  function stepContacts(s, events) {
+  // Reicht der Blick, um ein Schiff zu entdecken? off: Abstand zur Blickmitte in Grad, see: Sichtweite bei voller Vergrößerung.
+  // Durch das Glas sieht man weiter, aber nur einen schmalen Ausschnitt.
+  function glimpse(view, off, d, see) {
+    const zoom = view.zoom || 4;
+    return Math.abs(off) < Math.atan(Math.tan(LOOKOUT.half * RAD) / zoom) / RAD && d < see * (zoom > 1 ? 1 : LOOKOUT.naked);
+  }
+  // Schiffe entdeckt der Spieler selbst mit Periskop oder Fernglas. Auf der Brücke meldet der Ausguck nur, was schon nah ist.
+  // Ein entdecktes Schiff behält die Besatzung im Auge, solange es in Sicht bleibt.
+  function stepContacts(s, dt, view, events) {
     const b = s.boat;
     const see = isSurfaced(s) || (canLook(s) && b.scopeUp) ? sight(s) : 0;
     let fresh = null;
     for (const ship of s.ships) {
       if (ship.sunkAt !== undefined) continue;
       const d = dist(ship, b), c = s.contacts[ship.id];
-      const seen = d < see && lineClear(b, ship), heard = !seen && audible(s, ship);
+      let seen = d < see && lineClear(b, ship);
+      if (seen && !c?.seen && !(isSurfaced(s) && d < see * LOOKOUT.watch)) {
+        const held = view && glimpse(view, angleDiff(bearing(b, ship), view.bearing), d, see) ? (s.spotting[ship.id] || 0) + dt : 0;
+        s.spotting[ship.id] = held; seen = held >= LOOKOUT.hold;
+      }
+      const heard = !seen && audible(s, ship);
       if (seen) {
         if (!c || s.time - c.time > 240) fresh = 'evSeen';
         s.contacts[ship.id] = { x: ship.x, y: ship.y, heading: ship.heading, time: s.time, seen, heard: false };
@@ -718,7 +763,7 @@
     if (fresh) events.push({ type: 'contact', key: fresh });
   }
 
-  // view: { bearing } bei Blick durch Periskop oder von der Brücke, sonst null
+  // view: { bearing, zoom } bei Blick durch Periskop oder von der Brücke, sonst null
   function stepRecording(s, dt, view, events) {
     s.aim = null;
     if (!view || !canLook(s)) return;
@@ -738,6 +783,19 @@
       events.push({ type: 'recorded', key: canShoot(s) ? 'evRecorded' : 'evDrillRecorded', ship: best.id });
     }
   }
+  // Das entdeckte Schiff, das dem Fadenkreuz am nächsten liegt, oder null
+  function targetAt(s, a) {
+    const off = (x) => Math.abs(angleDiff(bearing(s.boat, x), a));
+    return s.ships.filter((x) => x.sunkAt === undefined && !x.veiled && s.contacts[x.id]?.seen && off(x) < 5).sort((p, q) => off(p) - off(q))[0] || null;
+  }
+  // Schreibt eine gemessene Entfernung auf, so genau, wie der Spieler gemessen hat. x, y: eigener Ort dabei
+  function noteRange(s, id, r) {
+    const ship = s.ships.find((x) => x.id === id);
+    if (!ship || !(r > 0)) return null;
+    return s.ranged[id] = { r: Math.round(r / 10) * 10, a: Math.round(bearing(s.boat, ship)) % 360, t: s.time, x: s.boat.x, y: s.boat.y };
+  }
+  // Die letzte Messung zu einem Schiff, solange sie noch etwas taugt
+  const rangeTo = (s, id) => { const q = s.ranged?.[id]; return q && s.time - q.t < 300 ? q : null; };
   const targetCount = (s) => s.ships.filter((x) => !isEscort(x.id)).length;
 
   // --- Aufträge ---
@@ -823,7 +881,7 @@
     stepRamming(s, events);
     if (s.status !== 'playing') return events;
     stepTorpedoes(s, dt, events);
-    stepContacts(s, events);
+    stepContacts(s, dt, view, events);
     stepRecording(s, dt, view, events);
     stepSuspicion(s, dt, events);
     if (s.drill) { if (s.status === 'playing') stepDrill(s, events); return events; }
@@ -834,7 +892,7 @@
     return events;
   }
 
-  const SIM = { MACHINE, CREW, onDiesel, charging, current, revs, heatGoal, racket, setMachine, handRepair, stepMachine, stepRepair, noDamage, CREW_HEAT, approaching, audible, hasEars, THROTTLE, DEPTHS, RANGE, TORPEDO, KINDS, BAY, GUN, newBay, stock, tubeReady, readyTubes, nextKind, work, stepBay, release, din, SINK_SECONDS, SYSTEMS, ATTACK, RAM, DECOY, DAY, defs, isEscort, night, sight, routeLength, makePath, pathPoint, pathOf, classicPlan, clamp, norm, angleDiff, dist, bearing, coastRadius, depthAt, pathClear, lineClear, usable,
+  const SIM = { MACHINE, CREW, onDiesel, charging, current, revs, heatGoal, racket, setMachine, handRepair, stepMachine, stepRepair, noDamage, CREW_HEAT, approaching, audible, hasEars, THROTTLE, DEPTHS, RANGE, TORPEDO, KINDS, BAY, GUN, FUSE, LOOKOUT, fuseFor, fuseState, setRange, targetAt, noteRange, rangeTo, glimpse, newBay, stock, tubeReady, readyTubes, nextKind, work, stepBay, release, din, SINK_SECONDS, SYSTEMS, ATTACK, RAM, DECOY, DAY, defs, isEscort, night, sight, routeLength, makePath, pathPoint, pathOf, classicPlan, clamp, norm, angleDiff, dist, bearing, coastRadius, depthAt, pathClear, lineClear, usable,
     routePoint, escortStation, goalState, met, goalsMet, bonusMet, repairing, dropDecoy, hullOf, newGame, newDrill, drillOf, nextStep, targetCount, upgrade, canShoot, fire, launch, moveTorpedo, torpedoHits, leadBearing, aimBearing, step, stepBoat, touch, impact, shove, isSurfaced, canLook, snorkeling, noticeRange, listening, hydrophone, onTarget, noteBearing, SECTOR, sectorOf, sectors };
   root.SIM = SIM;
   if (typeof module !== 'undefined') module.exports = SIM;
