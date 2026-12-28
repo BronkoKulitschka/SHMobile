@@ -16,8 +16,8 @@ test('Jeder Raum hat eine Ansicht und einen Namen', () => {
 
 test('Jedes Boot und Schiff hat zu jedem Raum einen Zugang, und Tippen darauf öffnet ihn', () => {
   for (const [type, plan] of Object.entries(ART.PLANS)) {
-    const own = STATIONS.open({ arcade: plan.surface }), list = STATIONS.doors(plan, 40, 100, own); // Überwasserschiffe gibt es nur in der Arcade-Runde
-    assert.deepEqual(list.map((d) => d.id), own.map((q) => q.id), type);
+    const list = STATIONS.doors(plan, 40, 100);
+    assert.deepEqual(list.map((d) => d.id), STATIONS.LIST.map((q) => q.id), type);
     for (const d of list) {
       assert.equal(STATIONS.hit(list, d.x + d.w / 2, d.y + d.h / 2, 10), d.id, type);
       assert.ok(d.x >= 40 && d.x + d.w <= 40 + plan.w, `${type} ${d.id}`);

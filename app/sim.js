@@ -41,6 +41,7 @@
   const MACHINE = { trim: [-0.3, 0.2], hot: 0.8, melt: 0.92, lag: 50, max: 1.15, work: 1 / 12, load: [0.4, 0, 0.35, 0.65, 1] };
   // So fährt die Besatzung, wenn niemand eingreift. Alle Wirkungen sind hierzu neutral.
   const CREW = { drive: 'diesel', trim: 0, pump: 0.5, mix: 0.5 };
+  const CREW_HEAT = 0.15; // Temperatur beim Ablegen
   const DAY = 3600; // Länge eines Tages in Bordzeit, wie in views.js
   const SINK_SECONDS = 25;
   const RECORD_SECONDS = 4;
@@ -144,7 +145,7 @@
         speed: 0, throttle: 1, depth: 0, depthOrder: 0, battery: 1, scopeUp: false, type, hull, maxHull: hull, mods },
       waypoint: null, convoy: plan.groups.map((q) => q.start || 0), alarm: plan.groups.map(() => 0), ships: [], contacts: {}, recorded: {}, suspicion: 0,
       lastKnown: null, aground: false, torpedoes: [], ammo: 0, reload: 0, fired: 0, sunk: 0, lost: [], alerts: 0, visited: 0, lastGoal: 0,
-      charges: [], blasts: [], shells: [], damage: noDamage(), repair: null, decoys: decoysOf(mods), decoy: null, decoyWait: 0, radio: [], heard: [], machine: { ...CREW, heat: 0.15 },
+      charges: [], blasts: [], shells: [], damage: noDamage(), repair: null, decoys: decoysOf(mods), decoy: null, decoyWait: 0, radio: [], heard: [], machine: { ...CREW, heat: CREW_HEAT },
     };
     s.ammo = fullAmmo(s);
     plan.groups.forEach((q, group) => {
@@ -219,18 +220,18 @@
   const snorkeling = (s) => !isSurfaced(s) && canLook(s) && s.machine?.drive !== 'electric';
 
   // --- Maschinenraum ---
-  // Die Arcade-Runde kennt keinen Maschinenraum, dort gilt immer CREW
+  // In der schnellen Arcade-Runde gibt es keinen Maschinenraum, dort gilt immer CREW
   const machineOf = (s) => s.machine || CREW;
   // Läuft der Diesel? Tief unten fehlt ihm die Luft, egal was am Hebel steht
   const onDiesel = (s) => canLook(s) && machineOf(s).drive !== 'electric';
   // Laden geht nur aufgetaucht, am Schnorchel reicht die Luft gerade für die Fahrt
   const charging = (s) => isSurfaced(s) && onDiesel(s);
-  // Änderung der Batterie je Sekunde, positiv = sie lädt
+  // Änderung der Batterie je Sekunde, positiv = sie lädt. power: Faktor der Arcade-Runde
   function current(s) {
-    const b = s.boat, { mix } = machineOf(s);
-    if (charging(s)) return 0.0015 * (mix < 0.5 ? mix * 2 : 1 + (mix - 0.5) * 3);
+    const b = s.boat, { mix } = machineOf(s), power = s.power || 1;
+    if (charging(s)) return power * 0.0015 * (mix < 0.5 ? mix * 2 : 1 + (mix - 0.5) * 3);
     if (onDiesel(s)) return 0;
-    return -((0.00008 + 0.000035 * b.speed * b.speed) / craftOf(b).battery) * (1 + 1.5 * (s.damage?.battery || 0));
+    return -power * ((0.00008 + 0.000035 * b.speed * b.speed) / craftOf(b).battery) * (1 + 1.5 * (s.damage?.battery || 0));
   }
   // Was die Einstellungen aus der befohlenen Fahrt machen
   function push(s) {
@@ -314,7 +315,8 @@
     }
     const floor = Math.max(0, depthAt(b.x, b.y) - 4);
     const target = Math.min(DEPTHS[b.depthOrder].depth, floor);
-    b.depth += clamp(target - b.depth, -0.9 * dt, 0.9 * dt);
+    const sink = 0.9 * (s.quick || 1) * dt; // quick: So viel schneller taucht es in der schnellen Arcade-Runde
+    b.depth += clamp(target - b.depth, -sink, sink);
 
     if (c.surface) return;
     const before = b.battery;
@@ -587,13 +589,16 @@
 
   // --- Horchgerät ---
   // Es braucht Wasser um sich, und die eigene Schraube darf nicht lauter sein als alles andere.
-  const listening = (s) => !isSurfaced(s) && Math.abs(s.boat.speed) < 2;
+  // Einige Überwasserschiffe haben ihr Horchgerät am Kiel und horchen immer.
+  const hasEars = (s) => !isSurfaced(s) || !!CRAFT.of(s.boat.type).listen;
+  const listening = (s) => hasEars(s) && Math.abs(s.boat.speed) < 2;
   // Schall reicht nur so weit wie RANGE.listen, und Land zwischen Boot und Schiff schluckt ihn ganz
   const audible = (s, ship) => listening(s) && dist(ship, s.boat) < RANGE.listen && lineClear(s.boat, ship);
   // Was in Richtung a zu hören ist, das Lauteste zuerst. off: Abstand zur genauen Peilung in Grad, power: Stärke in Peilrichtung, level: Stärke jetzt.
   // Genau in der Peilung ist es am lautesten, ein schwacher Rest verrät schon aus einigem Abstand, dass dort etwas ist.
+  // In der Arcade-Runde: mute = für dieses Boot nicht zu hören, fakes = Köder anderer Boote.
   function hydrophone(s, a) {
-    return s.ships.filter((x) => x.sunkAt === undefined && audible(s, x)).map((x) => {
+    return [...s.ships, ...(s.fakes || [])].filter((x) => x.sunkAt === undefined && !x.mute && audible(s, x)).map((x) => {
       const off = angleDiff(bearing(s.boat, x), a), power = 0.35 + 0.65 * (1 - dist(x, s.boat) / RANGE.listen);
       return { id: x.id, off, power, level: power * (0.85 * Math.exp(-((off / HYDRO.width) ** 2)) + 0.15 * Math.exp(-((off / HYDRO.skirt) ** 2))) };
     }).sort((p, q) => q.level - p.level);
@@ -745,7 +750,7 @@
     return events;
   }
 
-  const SIM = { MACHINE, CREW, onDiesel, charging, current, revs, heatGoal, racket, setMachine, handRepair, THROTTLE, DEPTHS, RANGE, TORPEDO, GUN, SINK_SECONDS, SYSTEMS, ATTACK, RAM, DECOY, DAY, defs, isEscort, night, sight, routeLength, makePath, pathPoint, pathOf, classicPlan, clamp, norm, angleDiff, dist, bearing, coastRadius, depthAt, pathClear, lineClear, usable,
+  const SIM = { MACHINE, CREW, onDiesel, charging, current, revs, heatGoal, racket, setMachine, handRepair, stepMachine, stepRepair, noDamage, CREW_HEAT, approaching, audible, hasEars, THROTTLE, DEPTHS, RANGE, TORPEDO, GUN, SINK_SECONDS, SYSTEMS, ATTACK, RAM, DECOY, DAY, defs, isEscort, night, sight, routeLength, makePath, pathPoint, pathOf, classicPlan, clamp, norm, angleDiff, dist, bearing, coastRadius, depthAt, pathClear, lineClear, usable,
     routePoint, escortStation, goalState, met, goalsMet, bonusMet, repairing, dropDecoy, hullOf, newGame, newDrill, drillOf, nextStep, targetCount, upgrade, canShoot, fire, launch, moveTorpedo, torpedoHits, leadBearing, aimBearing, step, stepBoat, touch, impact, shove, isSurfaced, canLook, snorkeling, noticeRange, listening, hydrophone, onTarget, noteBearing, SECTOR, sectorOf, sectors };
   root.SIM = SIM;
   if (typeof module !== 'undefined') module.exports = SIM;

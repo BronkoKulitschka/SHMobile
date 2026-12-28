@@ -14,7 +14,8 @@ function duel(types, north = 800, depth = 0) {
   Object.assign(o.boat, { depth, depthOrder: depth > 13 ? 2 : depth ? 1 : 0 });
   return a;
 }
-const run = (a, seconds) => { for (let t = 0; t < seconds && !a.over; t += 1 / 30) ARENA.step(a, 1 / 30); };
+// seconds: Sekunden bei vierfacher Zeit, unabhängig von RULES.pace
+const run = (a, seconds) => { for (let t = 0; t < seconds && !a.over; t += 1 / 30) ARENA.step(a, 4 / RULES.pace / 30); };
 
 test('Jeder Typ hat Namen und Beschreibung in beiden Sprachen, Unbekanntes wird zum Standardboot', () => {
   for (const id of CRAFT.ids) {

@@ -1,6 +1,6 @@
 // Maschinenraum: oben vier Anzeigen, in der Mitte Diesel, Kupplung und E-Maschine, unten die Bedienung.
 // Ohne Eingriff fährt die Besatzung wie immer. Wer selbst Hand anlegt, holt mehr Fahrt, Ladung oder Stille heraus und muss auf die Hitze achten.
-// Die Fahrt gibt man außerhalb der Arcade-Runde nur hier, am Maschinentelegrafen.
+// Die Fahrt gibt man außerhalb der schnellen Arcade-Runde nur hier, am Maschinentelegrafen.
 // Alle Regeln stehen in sim.js unter „Maschinenraum“, hier sind nur Bild und Finger. Alles mit Endung px in Bildpunkten.
 (function (root) {
   const RAD = Math.PI / 180;
@@ -15,7 +15,7 @@
 
   // --- Was die Anzeigen sagen ---
   const noise = (s) => (SIM.isSurfaced(s) ? (SIM.onDiesel(s) ? 0.45 : 0.15) + Math.abs(s.boat.speed) * 0.04 : SIM.noticeRange(s, 'escort') / 800);
-  const amps = (s) => { const c = SIM.current(s); return c > 0 ? (s.boat.battery >= 1 ? 0 : c / 0.00375) : Math.max(-1, -Math.sqrt(-c / 0.0009)); };
+  const amps = (s) => { const c = SIM.current(s) / (s.power || 1); return c > 0 ? (s.boat.battery >= 1 ? 0 : c / 0.00375) : Math.max(-1, -Math.sqrt(-c / 0.0009)); };
   // Vier Zeiger, 0 bis 1: Drehzahl, Wärme, Strom (0,5 = nichts), Lärm
   const gauges = (s) => [SIM.revs(s) / 1.25, s.machine.heat / SIM.MACHINE.max, 0.5 + amps(s) / 2, noise(s)].map((v) => clamp(v, 0, 1));
   const broken = (s, k) => Math.min(4, Math.ceil((s.damage?.[k] || 0) * 4 - 1e-6));
@@ -75,6 +75,7 @@
   function work(s, k, n) {
     if (k === 'engine' && s.machine.heat > SIM.MACHINE.melt) return 'engTooHot';
     const before = Math.ceil(s.damage[k] * 12 - 1e-6), done = SIM.handRepair(s, k, n);
+    if (s.arcade) ARCADE.mend(k, n);
     if (done || Math.ceil(s.damage[k] * 12 - 1e-6) < before) sounds.push(k === 'engine' ? 'wrench' : 'fuse');
     return done ? FIXED[k] : null;
   }

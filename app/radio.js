@@ -15,8 +15,14 @@
   const degrees = (a) => String(Math.round(SIM.norm(a)) % 360).padStart(3, '0') + '°';
   // Bordzeit wie auf der Uhr am Kartentisch: Ein Einsatz mit Zeit 0 beginnt um 18 Uhr
   function clockText(time) { const m = Math.floor((18 * 60 + time / 2.5) % 1440); return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`; }
+  // Befehl in der taktischen Arcade-Runde, siehe briefFor() in arena.js
+  function briefing({ goal, points, foes, ships }) {
+    const { T } = I18N;
+    return [T('radioOrders'), points ? T('arcOrderPoints', { goal, player: ARENA.RULES.points.player }) : T('arcOrder'), T('arcOrderFoes', { where: foes.join(', ') }), ...(ships.length ? [T('radioSector', { where: ships.join(', ') })] : [])].join('\n');
+  }
   function wording(s, q) {
     const { T } = I18N;
+    if (s.brief) return briefing(s.brief);
     if (q.kind === 'home') return T('radioHome', { harbour: WORLD.harbour.name });
     const { visit, ships } = SIM.sectors(s.plan);
     return [T('radioOrders'), ...s.plan.goals.map((g) => MISSIONBOARD.goalText(g) + '.'), ...(visit.length ? [T('radioMeet', { where: visit.join(', ') })] : []), ...(ships.length ? [T('radioSector', { where: ships.join(', ') })] : []), ...(s.plan.bonus ? [T('bonusLine', { text: MISSIONBOARD.bonusText(s.plan.bonus) }) + '.'] : [])].join('\n');
@@ -49,7 +55,7 @@
   // --- Horchgerät ---
   // Textschlüssel für das Schild am Horchgerät: Was meldet der Horcher?
   function status(s) {
-    if (SIM.isSurfaced(s)) return 'hydroUp';
+    if (!SIM.hasEars(s)) return 'hydroUp';
     if (!SIM.listening(s)) return 'hydroLoud';
     const hit = SIM.onTarget(s, hand.a);
     if (hit) return SIM.isEscort(hit.id) ? 'hydroFast' : 'hydroSlow';
@@ -58,7 +64,7 @@
   }
   // Ausschlag des grünen Auges, 0 bis 1. Er pulst im Takt der Schraube, damit es auch ohne Ton geht.
   function glow(s, t) {
-    if (SIM.isSurfaced(s)) return 0;
+    if (!SIM.hasEars(s)) return 0;
     const noise = 0.05 + 0.04 * Math.sin(t * 9) * Math.sin(t * 5.3);
     if (!SIM.listening(s)) return 0.45 + 0.3 * Math.abs(Math.sin(t * 13) * Math.sin(t * 4.1));
     const best = SIM.hydrophone(s, hand.a)[0];

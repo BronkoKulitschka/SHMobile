@@ -131,7 +131,7 @@
       ['mess', -84, 38, -13], ['radio', -44, 34, -13], ['control', -8, 48, -13], ['bunks', 42, 36, -13], ['engine', -92, 44, 13], ['charges', -46, 36, 13], ['ammo', -8, 34, 13], ['bunks', 28, 30, 13], ['torpedo', 60, 30, 13]] },
     speedboat: { surface: true, w: 220, h: 78, cx: 108, cy: 48, water: 54, deck: -16, keel: 20, stern: 98, nose: 108, label: 'S5', spots: { tower: [-20, -38, 32, 13] }, rooms: [['engine', -84, 40, 0], ['engine', -42, 30, 0], ['radio', -10, 32, 0], ['bunks', 24, 34, 0]] },
     corvette: { surface: true, w: 266, h: 112, cx: 134, cy: 80, water: 84, deck: -18, keel: 22, stern: 122, nose: 130, label: 'W12', spots: { tower: [2, -54, 34, 23] }, rooms: [['charges', -106, 38, 0], ['engine', -66, 44, 0], ['mess', -20, 38, 0], ['radio', 20, 34, 0], ['ammo', 56, 28, 0]] },
-    trawler: { surface: true, w: 206, h: 112, cx: 102, cy: 78, water: 82, deck: -18, keel: 24, stern: 88, nose: 98, label: 'F31', spots: { tower: [-55, -49, 37, 18], chart: [-62, -31, 44, 13] }, rooms: [['engine', -72, 40, 0], ['bunks', -30, 34, 0], ['hold', 6, 50, 0]] },
+    trawler: { surface: true, w: 206, h: 112, cx: 102, cy: 78, water: 82, deck: -18, keel: 24, stern: 88, nose: 98, label: 'F31', spots: { tower: [-55, -49, 37, 18], chart: [-62, -31, 44, 13] }, rooms: [['engine', -72, 40, 0], ['radio', -30, 34, 0], ['hold', 6, 50, 0]] },
   };
   for (const p of Object.values(PLANS)) p.draft = p.surface ? p.cy + p.keel - p.water : p.cy + p.r - 2 - p.water;
   const PROP_DROP = 4, SCOPE_OUT = 22; // Schraube unter der Rumpfmitte, Hub des Sehrohrs
