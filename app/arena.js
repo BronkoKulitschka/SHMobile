@@ -153,18 +153,19 @@
     tell(p, 'evDecoy');
     return true;
   }
-  // look: Blickrichtung durch Periskop oder von der Brücke, sonst null
-  function look(arena, slot, bearing) {
+  // look: Blickrichtung durch Periskop oder von der Brücke, sonst null. zoom: Vergrößerung
+  function look(arena, slot, bearing, zoom) {
     const p = player(arena, slot);
-    if (p) p.look = number(bearing, -1e6, 1e6);
+    if (p) { p.look = number(bearing, -1e6, 1e6); p.zoom = zoom === 1 ? 1 : 4; }
   }
-  function fire(arena, slot, heading) {
+  // range: am Torpedo eingestellte Entfernung, nur im taktischen Stil
+  function fire(arena, slot, heading, range) {
     const p = player(arena, slot);
     if (!p || arena.over || arena.endAt !== null || !alive(p) || !Number.isFinite(heading) || !SIM.canLook(p) || p.reload > 0 || p.ammo < 1) return false;
     const shot = { ...SIM.launch(p.boat, heading), owner: slot }, craft = CRAFT.of(p.type);
     // Granaten fallen kurz hinter dem angepeilten Ziel ins Wasser
     if (craft.weapon === 'gun') arena.shells.push({ ...shot, range: Math.min(SIM.GUN.range, (p.aim ? p.aim.range : SIM.GUN.range) + 200) });
-    else arena.torpedoes.push(shot);
+    else arena.torpedoes.push(arena.fast || !Number.isFinite(range) ? shot : { ...shot, fuse: SIM.fuseFor(p.boat, heading, SIM.clamp(range, SIM.FUSE.min, SIM.FUSE.max), bodies(arena).filter((o) => o !== p && alive(o) && p.recorded[o.id] >= 1).map((o) => ({ ...target(o), v: o.boat.speed }))) });
     p.ammo--; p.reload = craft.reload; p.safeUntil = 0;
     return true;
   }
@@ -347,12 +348,14 @@
 
   function stepTorpedoes(arena, dt) {
     arena.torpedoes = arena.torpedoes.filter((t) => {
-      const running = SIM.moveTorpedo(t, dt), by = player(arena, t.owner);
+      const running = SIM.moveTorpedo(t, dt), by = player(arena, t.owner), state = SIM.fuseState(t);
       // Auf Tauchtiefe „Tief“ laufen Torpedos über das Boot hinweg
-      const hit = bodies(arena).find((p) => open(arena, p, t.owner) && SIM.canLook(p) && SIM.torpedoHits(t, target(p)));
+      let hit = bodies(arena).find((p) => open(arena, p, t.owner) && SIM.canLook(p) && SIM.torpedoHits(t, target(p)));
+      if (hit && state === 'early') { if (!t.early) tell(by, 'evEarly', hit.id); t.early = true; hit = null; }
       if (hit) { harm(arena, hit, by, RULES.damage.torpedo); return false; }
-      if (!running) tell(by, 'evMiss');
-      return running;
+      if (running && state !== 'spent') return true;
+      if (!t.early) tell(by, running ? 'evSpent' : 'evMiss');
+      return false;
     });
   }
   // Granaten treffen nur, was über Wasser ist. Kleine Schritte, damit keine durch ein Ziel hindurchspringt.
@@ -383,11 +386,15 @@
     });
   }
 
-  function sees(arena, a, b) {
+  // known: schon entdeckt. Im taktischen Stil muss der Spieler selbst hinsehen, nur auf der Brücke meldet der Ausguck, was nah ist
+  function sees(arena, a, b, known = true) {
     // Im schnellen Stil schaut die Besatzung auch mit, wenn der Spieler gerade auf die Karte sieht
     if (arena.fast) return SIM.canLook(a) && SIM.canLook(b) && (SIM.isSurfaced(b) || SIM.dist(a.boat, b.boat) < arena.rules.scope) && SIM.lineClear(a.boat, b.boat);
     const eye = SIM.isSurfaced(a) ? 'surface' : a.boat.scopeUp ? 'scope' : null, target = SIM.isSurfaced(b) ? 'surface' : b.boat.scopeUp ? 'scope' : null;
-    return !!eye && !!target && SIM.dist(a.boat, b.boat) < RULES.sight[eye][target] * (target === 'surface' ? CRAFT.of(b.type).profile : 1) && SIM.lineClear(a.boat, b.boat);
+    if (!eye || !target) return false;
+    const d = SIM.dist(a.boat, b.boat), see = RULES.sight[eye][target] * (target === 'surface' ? CRAFT.of(b.type).profile : 1);
+    if (d >= see || !SIM.lineClear(a.boat, b.boat)) return false;
+    return known || (eye === 'surface' && d < see * SIM.LOOKOUT.watch) || (Number.isFinite(a.look) && SIM.glimpse({ zoom: a.zoom }, SIM.angleDiff(SIM.bearing(a.boat, b.boat), a.look), d, see));
   }
   // Horchen geht getaucht oder mit einem Horchgerät an Bord, aber nur bei kleiner Fahrt. Pumpen sind weit zu hören, die E-Maschine und ein Boot hinter seinem Köder kaum.
   const loud = (b) => Math.abs(b.boat.speed) * 650 * CRAFT.of(b.type).noise * SIM.racket(b) * (SIM.canLook(b) && !SIM.onDiesel(b) ? 0.6 : 1);
@@ -404,7 +411,7 @@
       let fresh = null, who = null;
       for (const o of bodies(arena)) {
         if (o === p || !alive(o)) continue;
-        const c = p.contacts[o.id], seen = sees(arena, p, o), pinged = p.pinged[o.id] > arena.time, heard = !seen && (pinged || hears(arena, p, o)), noise = arena.fast ? 'evHeard' : 'evNoise';
+        const c = p.contacts[o.id], seen = sees(arena, p, o, !!c?.seen), pinged = p.pinged[o.id] > arena.time, heard = !seen && (pinged || hears(arena, p, o)), noise = arena.fast ? 'evHeard' : 'evNoise';
         if (seen) {
           if (!c || (!c.seen && arena.time - c.time > 40)) fresh = 'arcSeen', who = o.id;
           p.contacts[o.id] = { x: o.boat.x, y: o.boat.y, heading: o.boat.heading, time: arena.time, seen, heard };
