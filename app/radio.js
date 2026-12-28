@@ -205,6 +205,6 @@
   }
 
   VIEWS.radio = draw;
-  root.RADIO = { hand, follow, unread, receive, form, wording, leaf, status, glow, layout, down, move, up, tap, turn };
+  root.RADIO = { kit: { plate, kept }, hand, follow, unread, receive, form, wording, leaf, status, glow, layout, down, move, up, tap, turn };
   if (typeof module !== 'undefined') module.exports = root.RADIO;
 })(globalThis);

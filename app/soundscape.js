@@ -38,6 +38,7 @@
     arcNewBoat: 'done', arcGo: 'horn', arcEcho: 'echo', arcPinged: 'pinged', arcGone: 'away',
     arcHurt: 'hurt', arcDamage: 'strike', arcSplash: 'splash',
     arcPlaneGo: 'takeoff', arcPlaneSpot: 'radio', arcPlaneBack: 'landing', arcPlaneNear: 'warn', arcPlaneSlow: 'warn', evDecoy: 'bubbles',
+    evHot: 'warn', evMelt: 'hurt', evDiesel: 'crank',
   };
 
   // Regeln der Fahrzeuge stehen in craft.js, falls vorhanden
@@ -71,7 +72,7 @@
   function snapshot(game) {
     const b = game.boat;
     return {
-      game, down: !!game.arcade?.down, ammo: game.ammo, bombs: game.bombs || 0, reload: game.reload, throttle: b.throttle, order: b.depthOrder, under: !SIM.isSurfaced(game), scope: !!b.scopeUp,
+      game, down: !!game.arcade?.down, ammo: game.ammo, bombs: game.bombs || 0, reload: game.reload, throttle: b.throttle, order: b.depthOrder, under: !SIM.isSurfaced(game), scope: !!b.scopeUp, drive: game.machine?.drive,
       aim: Object.fromEntries(Object.entries(game.recorded).map(([id, v]) => [id, Math.floor(v * 4 + 1e-6)])),
       charges: (game.charges || []).map(mark), blasts: (game.blasts || []).map(mark), shells: (game.shells || []).length, sonar: game.arcade?.sonar || 0,
     };
@@ -94,6 +95,7 @@
     if (b.order < a.order) add('blow');
     if (b.under !== a.under) add(b.under ? 'under' : 'emerge');
     if (b.scope !== a.scope) add('hoist', { step: b.scope ? 1 : -1 });
+    if (b.drive !== a.drive) add(b.drive === 'diesel' ? 'crank' : 'clutch');
     if (a.sonar > 0 && !b.sonar) add('ready');
     return list;
   }
@@ -103,7 +105,7 @@
   const MENU = { ...SILENCE, waves: 0.55, wind: 0.35, wet: 0.35, ambient: [{ name: 'gull', every: 16 }, { name: 'foghorn', every: 32 }] };
   function mix(game, where) {
     if (!game) return where?.menu ? MENU : SILENCE;
-    const b = game.boat, up = SIM.isSurfaced(game), v = Math.abs(b.speed), down = !!game.arcade?.down, phones = where?.station === 'radio', inside = where?.station === 'control' || phones, type = own(game);
+    const b = game.boat, up = SIM.isSurfaced(game), v = Math.abs(b.speed), down = !!game.arcade?.down, phones = where?.station === 'radio', below = where?.station === 'engine', inside = where?.station === 'control' || phones || below, type = own(game);
     const deep = clamp((b.depth - 4) / 40, 0, 1), ambient = [];
     const m = {
       ...SILENCE, ambient, screws: [],
@@ -111,10 +113,17 @@
       room: inside ? 1 : up ? 0 : 0.45, cut: up ? 9000 : 2600 - 1300 * deep, wet: up ? 0.12 : 0.45,
     };
     // Aufgetaucht und am Schnorchel läuft der Diesel auch im Stand, tiefer ist ein gestopptes Boot still
-    if (!down && up) m.engine = { loop: type.engine, rate: clamp(type.pitch * (0.55 + v * type.gear), 0.3, 2.2), gain: type.loud * (0.35 + 0.65 * clamp(v / 6, 0, 1)) * (inside ? 1 : 0.75), cut: inside ? 1500 : 3200 };
+    if (!down && up && SIM.onDiesel(game)) m.engine = { loop: type.engine, rate: clamp(type.pitch * (0.55 + v * type.gear), 0.3, 2.2), gain: type.loud * (0.35 + 0.65 * clamp(v / 6, 0, 1)) * (inside ? 1 : 0.75), cut: inside ? 1500 : 3200 };
     else if (!down && SIM.snorkeling(game)) m.engine = { loop: type.engine, rate: clamp(type.pitch * (0.5 + v * type.gear * 1.6), 0.3, 2.2), gain: type.loud * (0.25 + 0.45 * clamp(v / 3.5, 0, 1)), cut: 1100 };
     else if (!down && v > 0.1) m.engine = { loop: 'electric', rate: clamp(type.pitch * (0.5 + v * 0.22), 0.3, 2.2), gain: type.loud * (0.25 + 0.6 * clamp(v / 3.5, 0, 1)), cut: 3000 };
 
+    // Im Maschinenraum ist es am lautesten. Drehzahl und Hitze sind zu hören, Lecks zischen.
+    if (m.engine && game.machine) m.engine.rate = clamp(m.engine.rate * (1 + game.machine.trim * 0.6), 0.3, 2.2);
+    if (below && game.machine) {
+      if (m.engine) { m.engine.gain *= 1.5; m.engine.cut = 5200; }
+      if (game.damage?.engine > 0 || game.machine.heat >= SIM.MACHINE.hot) ambient.push({ name: 'steam', every: 1.1, steady: true });
+      if (game.damage?.battery > 0) ambient.push({ name: 'spark', every: 1.6 });
+    }
     // Im Funkraum trägt der Horcher Kopfhörer: Alles andere tritt zurück, und laut ist nur, worauf das Horchgerät zeigt
     if (phones) {
       m.room = 0.35; if (m.engine) m.engine.gain *= 0.35;
