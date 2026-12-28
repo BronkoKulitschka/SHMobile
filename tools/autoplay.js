@@ -101,9 +101,14 @@ function play(s, limit = 9000) {
       if (d < 1300 && SIM.canLook(s) && SIM.lineClear(b, ship)) {
         b.scopeUp = !SIM.isSurfaced(s);
         const aim = s.recorded[ship.id] >= 1 ? SIM.aimBearing(s, ship) : null;
-        if (aim !== null) SIM.setRange(s, d * (s.fired % 2 ? 0.96 : 1.04)); // misst nie ganz genau
-        if (aim !== null && goal.type === 'sink' && !s.torpedoes.length) SIM.fire(s, aim);
-        view = { bearing: aim ?? SIM.bearing(b, ship) };
+        // Misst wie ein Spieler, nie ganz genau. Verdeckt ein anderes Schiff das Ziel, wartet er
+        const fresh = () => s.time - s.ranged[ship.id]?.t < 20;
+        if (aim !== null && !fresh()) SIM.measure(s, SIM.bearing(b, ship), s.fired % 2 ? -0.8 : 0.8);
+        if (aim !== null && fresh()) {
+          SIM.setRange(s, s.ranged[ship.id].r);
+          if (goal.type === 'sink' && !s.torpedoes.length) SIM.fire(s, aim);
+        }
+        view = { bearing: aim !== null && fresh() ? aim : SIM.bearing(b, ship) };
       }
     }
     if (s.aground) back = s.time + 40; // festgefahren: auf der Stelle ins tiefste Wasser drehen, dann hinaus

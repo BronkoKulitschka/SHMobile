@@ -795,7 +795,6 @@
         if (age) sinkingShip(g, W, H, d, sx, base, k, aspect, t, age / SIM.SINK_SECONDS);
         else ART.ship(g, x.low ? 'mast' : d.kind, x.low ? 7 : d.length, sx, base, k, aspect, t + d.length);
         g.restore();
-        if (!age) OPTICS.ghost(g, W, H, s, x, sx, base, k, aspect, t + d.length);
         if (!age && !x.low && x.hurt > 0.15) ART.smoke(g, sx - Math.sin(aspect * RAD) * d.length * 0.15 * k, base - 9 * k, k, t * 2 + d.length, Math.min(1, x.hurt + 0.3));
         if (!age && !x.low && !s.arcade && day.dim > 0.08) lights.push([sx + Math.sin(aspect * RAD) * d.length * 0.08 * k, base - 24 * k, k, C.lamp], [sx - Math.sin(aspect * RAD) * d.length * 0.46 * k, base - 11 * k, k, '#ff7a5c'], [sx + Math.sin(aspect * RAD) * d.length * 0.44 * k, base - 12 * k, k, '#8fe0a4']);
         if (!age && !x.low && k > 0.3) { // Spiegelbild

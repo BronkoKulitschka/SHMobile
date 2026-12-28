@@ -31,6 +31,8 @@
   const BAY = { gap: 3, flood: 0.5, din: 1.25, hush: 4 };
   // Eingestellte Entfernung in Metern: Grenzen und Raste. Der Torpedo zündet nur um diese Entfernung herum:
   // part: Spielraum als Anteil, least: mindestens so viele Meter nach beiden Seiten
+  // Entfernung messen: part: größter Fehler je 1000 m Abstand, most: Obergrenze. Jede weitere Messung am selben Schiff halbiert ihn
+  const RANGING = { part: 0.1, most: 0.3 };
   const FUSE = { min: 300, max: TORPEDO.range, step: 50, start: 1000, part: 0.15, least: 150 };
   // Ausguck und Blick durchs Glas. watch: So nah, als Anteil der Sichtweite, meldet der Ausguck auf der Brücke Schiffe von selbst.
   // naked: So weit sieht man ohne Vergrößerung. half: halber Blickwinkel in Grad. hold: So viele Sekunden muss ein Schiff im Blick sein
@@ -794,6 +796,17 @@
     if (!ship || !(r > 0)) return null;
     return s.ranged[id] = { r: Math.round(r / 10) * 10, a: Math.round(bearing(s.boat, ship)) % 360, t: s.time, x: s.boat.x, y: s.boat.y };
   }
+  // Misst das Schiff am Fadenkreuz a, schreibt es auf und stellt den Torpedo darauf ein. Weit weg und mit beschädigtem Sehrohr ist es ungenauer.
+  // luck: -1 bis 1, Richtung und Größe des Fehlers. rough: Der Fehler kann größer sein als der Spielraum des Zünders. null = kein Schiff
+  function measure(s, a, luck = Math.random() * 2 - 1) {
+    const ship = canLook(s) ? targetAt(s, a) : null;
+    if (!ship) return null;
+    const old = rangeTo(s, ship.id), n = (old?.n || 0) + 1, off = old?.n ? old.off : luck, d = dist(s.boat, ship);
+    const error = Math.min(RANGING.most, (RANGING.part * d / 1000) * (1 + (s.damage?.scope || 0))) / 2 ** (n - 1);
+    const q = Object.assign(noteRange(s, ship.id, d * (1 + off * error)), { n, off });
+    if (canShoot(s)) setRange(s, q.r);
+    return { id: ship.id, r: q.r, n, rough: error * d > Math.max(FUSE.least, d * FUSE.part) };
+  }
   // Die letzte Messung zu einem Schiff, solange sie noch etwas taugt
   const rangeTo = (s, id) => { const q = s.ranged?.[id]; return q && s.time - q.t < 300 ? q : null; };
   const targetCount = (s) => s.ships.filter((x) => !isEscort(x.id)).length;
@@ -892,7 +905,7 @@
     return events;
   }
 
-  const SIM = { MACHINE, CREW, onDiesel, charging, current, revs, heatGoal, racket, setMachine, handRepair, stepMachine, stepRepair, noDamage, CREW_HEAT, approaching, audible, hasEars, THROTTLE, DEPTHS, RANGE, TORPEDO, KINDS, BAY, GUN, FUSE, LOOKOUT, fuseFor, fuseState, setRange, targetAt, noteRange, rangeTo, glimpse, newBay, stock, tubeReady, readyTubes, nextKind, work, stepBay, release, din, SINK_SECONDS, SYSTEMS, ATTACK, RAM, DECOY, DAY, defs, isEscort, night, sight, routeLength, makePath, pathPoint, pathOf, classicPlan, clamp, norm, angleDiff, dist, bearing, coastRadius, depthAt, pathClear, lineClear, usable,
+  const SIM = { MACHINE, CREW, onDiesel, charging, current, revs, heatGoal, racket, setMachine, handRepair, stepMachine, stepRepair, noDamage, CREW_HEAT, approaching, audible, hasEars, THROTTLE, DEPTHS, RANGE, TORPEDO, KINDS, BAY, GUN, FUSE, RANGING, LOOKOUT, fuseFor, fuseState, setRange, targetAt, measure, noteRange, rangeTo, glimpse, newBay, stock, tubeReady, readyTubes, nextKind, work, stepBay, release, din, SINK_SECONDS, SYSTEMS, ATTACK, RAM, DECOY, DAY, defs, isEscort, night, sight, routeLength, makePath, pathPoint, pathOf, classicPlan, clamp, norm, angleDiff, dist, bearing, coastRadius, depthAt, pathClear, lineClear, usable,
     routePoint, escortStation, goalState, met, goalsMet, bonusMet, repairing, dropDecoy, hullOf, newGame, newDrill, drillOf, nextStep, targetCount, upgrade, canShoot, fire, launch, moveTorpedo, torpedoHits, leadBearing, aimBearing, step, stepBoat, touch, impact, shove, isSurfaced, canLook, snorkeling, noticeRange, listening, hydrophone, onTarget, noteBearing, SECTOR, sectorOf, sectors };
   root.SIM = SIM;
   if (typeof module !== 'undefined') module.exports = SIM;
