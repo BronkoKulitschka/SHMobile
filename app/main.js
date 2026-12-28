@@ -496,7 +496,10 @@
     const t = reduced.matches ? 0 : clock;
     if (MAPS.open) return MAPS.frame();
     WORLD.use(game.plan?.chart || game.chart);
-    if (!$('menu').hidden) return VIEWS.menu(menuG, menuW, menuH, t);
+    if (!$('menu').hidden) {
+      const panel = $('menuPanel'), top = panel.offsetHeight ? panel.offsetTop / $('menu').clientHeight * menuH : menuH;
+      return VIEWS.menu(menuG, menuW, menuH, t, top);
+    }
     labelCount = 0;
     VIEWS[station](g, W, deskHeight(), game, t, label, 56 / scale);
     if (station === 'control') drawDoors();

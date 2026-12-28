@@ -158,5 +158,96 @@
     art.split(/\s+/).forEach((row, y) => [...row].forEach((q, x) => { if (q === '#') g.fillRect(x, y, 1, 1); }));
     document.documentElement.style.setProperty('--icon-' + name, `url(${c.toDataURL()})`);
   }
-  root.SCENES = { draw, portrait, rank, medal, kinds: Object.keys(KINDS) };
+
+  // --- Das Boot im Hauptmenü ------------------------------------------------
+  // Schräg von vorn und knapp über dem Wasser gesehen: Der Bug ragt rechts hoch auf, das Heck läuft links flach aus.
+  const BOW = { w: 330, h: 122, water: 112 };
+  const PLATE = ['#1a2b30', '#2b4146', '#456059', '#5e7a74', '#8ea79b', '#b6c8b6', '#dde6cf'];
+  const sheer = (x) => 4 + 39 * Math.pow(Math.max(0, x - 4) / 312, 1.25); // Höhe der Deckskante über dem Wasser
+  const stem = (h) => 299 + 16 * Math.pow(Math.max(0, h) / 43, 0.8); // Vorderkante des Bugs in dieser Höhe
+  const tone = (v, x, y) => PLATE[Math.max(0, Math.min(6, Math.floor(v + BAYER[(y & 3) * 4 + (x & 3)] / 16)))];
+  function bowHull(k) {
+    const at = (x, h, w, high, c) => rect(k, x, BOW.water - h, w, high, c);
+    for (let x = 4; x < 318; x++) {
+      const u = (x - 4) / 312, top = Math.round(sheer(x) - Math.pow(Math.max(0, x - 309) / 8, 2) * 5), casing = 2 + 8 * u;
+      for (let h = top; h > -3; h--) {
+        const edge = stem(h); if (x > edge) continue;
+        const y = BOW.water - h, down = top - h, front = 3 + 6 * Math.max(0, h) / 43; let c;
+        // Satteltank mittschiffs: ein flacher Wulst, der vor dem Bug im Bogen ausläuft
+        const tank = x > 40 && x < 206 ? (4 + 13 * (x - 40) / 166) * Math.min(1, Math.sqrt((206 - x) / 26)) : 0;
+        if (x > edge - front) c = tone(5.6 - (edge - x) / front * 1.4 - (h < 9 ? 1 : 0), x, y); // Vordersteven
+        else if (down < 1) c = PLATE[6];
+        else if (down < casing) c = tone(4.4 - down / casing * 0.9, x, y);
+        else if (down < casing + 1) c = PLATE[1];
+        else if (h < tank) c = tone(3.7 - (1 - h / tank) * 2.3, x, y);
+        else if (h < tank + 1 && tank > 3) c = PLATE[5];
+        else c = tone(2.45 - Math.min(1, (down - casing) / (top - casing + 1)) * 1.7 + u * 0.35, x, y);
+        if (h < 1 + 7 * u * u) c = x > edge - front ? C.redLight : mix(C.redDark, C.red, u); // roter Unterwasseranstrich
+        rect(k, x, y, 1, 1, c);
+      }
+    }
+    // Flutschlitze, Plattenstöße, Torpedoklappen und Anker werden nach vorn hin größer
+    for (let x = 16, i = 0; x < 292; i++) {
+      const u = x / 316, wide = 1 + 5 * u;
+      at(x, sheer(x) - 2 - 3.5 * u, wide, 1 + 1.6 * u, PLATE[0]); x += wide + 2 + 4 * u;
+    }
+    for (const x of [214, 238, 262, 284]) for (let h = sheer(x) - 12; h > 8; h--) at(x + (h > 20 ? 1 : 0), h, 1, 1, PLATE[0]);
+    for (const [x, h] of [[270, 21], [284, 23], [271, 14], [285, 15]]) { at(x, h, 9, 4, PLATE[0]); at(x + 1, h - 3, 8, 1, PLATE[3]); }
+    at(246, 27, 5, 2, PLATE[0]); at(248, 25, 1, 6, PLATE[4]); at(246, 20, 5, 1, PLATE[4]); at(245, 21, 1, 2, PLATE[4]); at(251, 21, 1, 2, PLATE[4]);
+    for (const [x, n] of [[232, 6], [248, 8], [205, 5], [160, 4]]) for (let i = 0; i < n; i++) if (hash(x + i) > 0.25) at(x, sheer(x) - 11 - i, 1, 1, '#7a4b38');
+  }
+  function bowTower(k) {
+    const deck = (x) => BOW.water - Math.round(sheer(x)), base = deck(96) + 2;
+    const block = (x, y, w, h, side, light, dark, front) => { // Seite links, gerundete Stirn rechts im Schatten
+      rect(k, x, y, w, h, side); rect(k, x, y, w, 1, light); rect(k, x, y, 1, h, light);
+      for (let j = 0; j < h; j++) for (let i = 0; i < front; i++) if (BAYER[(j & 3) * 4 + (i & 3)] / 16 < (i + 2) / front) rect(k, x + w - front + i, y + j, 1, 1, dark);
+    };
+    block(56, base - 9, 72, 10, PLATE[3], PLATE[5], PLATE[1], 16); // Sockel
+    for (let x = 60; x < 112; x += 7) rect(k, x, base - 5, 3, 2, PLATE[0]);
+    block(80, base - 42, 38, 33, C.red, C.redLight, C.redDark, 14); // Turm in den Farben des Spiels
+    block(80, base - 35, 38, 6, C.bone, '#fff8e2', C.boneDark, 14);
+    rect(k, 86, base - 18, 6, 9, C.redDark); rect(k, 87, base - 17, 4, 8, C.ink); for (const x of [101, 108]) { rect(k, x - 1, base - 24, 4, 4, C.redDark); rect(k, x, base - 23, 2, 2, C.lamp); }
+    for (let i = 0; i < 4; i++) rect(k, 95, base - 11 - i * 4, 3, 1, C.redDark);
+    rect(k, 78, base - 44, 43, 2, PLATE[5]); rect(k, 78, base - 42, 43, 1, PLATE[1]); // Brücke mit Schanzkleid
+    block(96, base - 49, 23, 5, PLATE[4], PLATE[6], PLATE[2], 9); for (let x = 99; x < 117; x += 5) rect(k, x, base - 47, 3, 1, C.ink);
+    const rail = (x0, x1, y, high) => { rect(k, x0, y - high, x1 - x0, 1, PLATE[5]); rect(k, x0, y - high / 2, x1 - x0, 1, PLATE[3]); for (let x = x0; x <= x1; x += 5) rect(k, x, y - high, 1, high, PLATE[5]); };
+    rail(78, 94, base - 44, 6); rail(57, 78, base - 9, 7);
+    // Flak achtern auf dem Sockel
+    rect(k, 65, base - 13, 6, 4, PLATE[1]); line(k, 66, base - 14, 57, base - 20, PLATE[0], 0, 2); rect(k, 67, base - 16, 4, 3, PLATE[4]);
+    // Sehrohrbock mit zwei Sehrohren, Funkmast und Laterne
+    rect(k, 84, base - 60, 14, 16, PLATE[2]); rect(k, 84, base - 60, 2, 16, PLATE[4]); rect(k, 95, base - 60, 3, 16, PLATE[1]); rect(k, 83, base - 62, 16, 2, PLATE[4]); rect(k, 83, base - 60, 16, 1, PLATE[0]); rect(k, 89, base - 57, 3, 10, PLATE[1]);
+    rect(k, 86, base - 78, 3, 16, PLATE[3]); rect(k, 86, base - 78, 1, 16, PLATE[5]); rect(k, 85, base - 81, 5, 4, PLATE[1]); rect(k, 89, base - 80, 2, 2, '#8fd0c4');
+    rect(k, 94, base - 69, 2, 8, PLATE[1]); rect(k, 93, base - 71, 5, 2, PLATE[1]);
+    rect(k, 80, base - 66, 1, 22, PLATE[0]); rect(k, 77, base - 64, 7, 1, PLATE[0]); rect(k, 78, base - 61, 5, 1, PLATE[0]); rect(k, 118, base - 52, 2, 3, C.lamp);
+    // Netzabweiser vom Turm zum Bug und zum Heck
+    line(k, 118, base - 45, 303, deck(303) - 10, PLATE[0]); line(k, 80, base - 43, 10, deck(10) - 6, PLATE[0]);
+    rect(k, 303, deck(303) - 11, 1, 11, PLATE[0]); line(k, 303, deck(303) - 10, 311, deck(311) - 1, PLATE[0]); rect(k, 10, deck(10) - 7, 1, 7, PLATE[0]);
+    // Deckgeschütz auf dem Vorschiff
+    const gun = deck(154);
+    rect(k, 146, gun - 3, 17, 4, PLATE[1]); rect(k, 146, gun - 3, 17, 1, PLATE[4]); rect(k, 150, gun - 11, 9, 8, PLATE[3]); rect(k, 150, gun - 11, 9, 1, PLATE[5]); rect(k, 156, gun - 10, 3, 7, PLATE[1]);
+    line(k, 159, gun - 8, 184, gun - 15, PLATE[0], 0, 3); line(k, 159, gun - 10, 184, gun - 17, PLATE[4]);
+    // Relingstützen, Poller und Luke werden nach vorn hin höher
+    for (let x = 194; x < 300; x += 12 + (x - 194) / 12) { const high = 3 + (x - 150) / 30; rect(k, x, deck(x) - high, 1, high, PLATE[1]); rect(k, x, deck(x) - high, 1, 1, PLATE[5]); }
+    rect(k, 222, deck(222) - 3, 10, 4, PLATE[2]); rect(k, 222, deck(222) - 3, 10, 1, PLATE[5]); for (const x of [272, 278]) { rect(k, x, deck(x) - 4, 3, 5, PLATE[1]); rect(k, x - 1, deck(x) - 5, 5, 1, PLATE[4]); }
+  }
+  // x: linker Rand, sea: Wasserlinie
+  function bow(g, x, sea, t) {
+    const y = Math.round(sea - BOW.water + Math.sin(t * 1.2) * 1.6), base = y + BOW.water - Math.round(sheer(96)) + 2; x = Math.round(x);
+    for (const [at, cap] of [[103, C.bone], [110, C.ink]]) { const nod = Math.sin(t * 0.8 + at) > 0.8 ? 1 : 0; rect(g, x + at, base - 55 + nod, 4, 3, '#e8b48c'); rect(g, x + at - 1, base - 57 + nod, 6, 2, cap); rect(g, x + at - 1, base - 52 + nod, 6, 4, '#e8b23c'); }
+    g.drawImage(still('bow', BOW.w, BOW.h, (k) => { bowTower(k); bowHull(k); }), x, y);
+    for (let i = 0; i < 9; i++) rect(g, x + 78 - i, base - 65 + Math.sin(i * 0.8 - t * 5) * 0.8, 1, 5, i > 2 && i < 6 ? C.bone : C.redLight); // Flagge am Funkmast
+    // Spiegelung, Gischt am Bug und Schaum die Bordwand entlang
+    for (let j = 0; j < 13; j++) for (let i = 6; i < 304; i += 2) if ((13 - j) / 13 * (0.25 + 0.5 * i / 304) > BAYER[(j & 3) * 4 + ((i >> 1) & 3)] / 16) rect(g, x + i + Math.sin(j * 1.1 + t * 1.6) * 2, sea + 2 + j, 2, 1, C.sea4);
+    for (let i = 2; i < 318; i++) {
+      const u = i / 314, front = Math.max(0, 1 - Math.abs(i - 302) / (i > 302 ? 17 : 52)), flick = hash(i + Math.floor(t * 7) * 3);
+      const swell = Math.sin((i + t * 16) / 11) * (0.6 + u) + Math.sin(i / 5 - t * 2) * 0.6, high = 1 + 1.3 * u + front * front * (8 + 1.5 * Math.sin(t * 2.3)) + front * 2.5 * flick, low = Math.round(sea + 1 + swell * 0.6);
+      if (i < 306) rect(g, x + i, low, 1, 3, hash(Math.floor((i + t * 9) / 5)) > 0.5 ? C.sea2 : C.sea3);
+      rect(g, x + i, low - high, 1, high, C.foam); if (front > 0.2 || (i + Math.floor(t * 14)) % 9 < 4) rect(g, x + i, low - high, 1, 1 + high * 0.35, C.bone);
+      if (front > 0.15) { for (let j = 1; j < high - 2; j++) if (BAYER[(j & 3) * 4 + (i & 3)] / 16 > j / high + 0.35) rect(g, x + i, low - j, 1, 1, '#8fb8ac'); if (hash(i + Math.floor(t * 5)) > 0.55) rect(g, x + i, low + hash(i) * 4, 2, 1, C.foam); }
+    }
+    for (let i = 0; i < 20; i++) { const q = (t * (0.7 + 0.4 * hash(i)) + hash(i + 9)) % 1; rect(g, x + 300 + (hash(i + 4) - 0.35) * 34 * q, sea - 8 - Math.sin(q * 3.1) * (4 + 11 * hash(i + 2)) + q * 8, 1 + (i % 3 === 0), 1, i % 2 ? C.bone : C.foam); }
+    for (let i = 0; i < 14; i++) { const q = (t * 0.16 + i / 14) % 1; g.globalAlpha = 0.8 * (1 - q); rect(g, x + 292 - q * 210 + 8 * hash(i), sea + 5 + q * 9 + hash(i + 6) * 3, 6 + 12 * hash(i + 1), 1, i % 2 ? C.foam : '#8fb8ac'); }
+    g.globalAlpha = 1;
+  }
+  root.SCENES = { draw, bow, portrait, rank, medal, kinds: Object.keys(KINDS) };
 })(globalThis);

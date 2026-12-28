@@ -226,8 +226,9 @@
   }
 
   // --- Hauptmenü: Abend vor dem Leuchtturm ----------------------------------
-  function menu(g, W, H, t) {
-    const water = Math.round(H * 0.42), towerX = Math.round(W * 0.8), isle = Math.min(W * 0.36, 180);
+  // floor: Oberkante der Knöpfe. Auf kleinen Bildschirmen rückt der Horizont höher, damit das Boot darüber zu sehen ist
+  function menu(g, W, H, t, floor = H) {
+    const water = Math.round(Math.min(H * 0.42, Math.max(234, floor - 12))), sea = Math.min(water + 38, Math.max(water + 9, floor - 4)), towerX = Math.round(W * 0.8), isle = Math.min(W * 0.36, 180);
     const land = (x) => { const u = (x - towerX) / isle; return Math.abs(u) < 1 ? 40 * Math.pow(1 - u * u, 0.6) + 4 * Math.sin(x / 10) + 1.5 * Math.sin(x / 3.1) : 0; };
     const lampY = water - 132;
     g.drawImage(cached('menu', W, H, (k) => {
@@ -236,7 +237,7 @@
       for (const [x, y, w, seed] of [[0.18, 0.72, 100, 5], [0.55, 0.62, 70, 6], [0.38, 0.84, 130, 7]]) cloud(k, W * x, water * y, w, seed);
       hills(k, W, water, 18, '#7f6688', 2); hills(k, W, water, 11, '#5f5075', 5);
       gradient(k, water, H - water, [C.sea1, C.sea2, C.sea3, C.sea4, C.sea4]);
-    }), 0, 0);
+    }, water), 0, 0);
     WATER.sea(g, 'menu', W, H - water, water, t * 0.7, ['#8a7f8c', C.sea1, C.sea2, C.sea3, C.sea4], 0, 1, 0);
     for (let i = 0; i < 9; i++) if (Math.sin(t * 1.7 + i * 2.4) > 0.2) { // Funkeln
       const x = Math.round(hash(i + 60) * W), y = Math.round(hash(i + 90) * water * 0.45);
@@ -292,23 +293,14 @@
       // Steg
       const px = Math.round(towerX - isle) - 12;
       rect(k, px, water - 5, 40, 2, '#8a6a4c'); rect(k, px, water - 5, 40, 1, '#b08a62'); for (let x = 2; x < 40; x += 9) rect(k, px + x, water - 7, 2, 11, '#4a3628');
-    }), 0, 0);
+    }, water), 0, 0);
     for (let i = 0; i < 7; i++) { // Rauch aus den Schornsteinen
       const k = (t * 0.12 + i / 7) % 1, x = towerX + (i % 2 ? -36 : -68), y = water - land(x) - 24;
       g.globalAlpha = 0.45 * (1 - k); disc(g, x - k * 16 + Math.sin(k * 7) * 2, y - k * 34, 1 + k * 4, '#8d86a0');
     }
     g.globalAlpha = 1;
-    const plan = ART.BOAT, sea = water + 28, x0 = Math.round((W - ART.BOAT.w) / 2 - W * 0.06), y0 = Math.round(sea - ART.BOAT.water + Math.sin(t * 1.2) * 3);
     glitter(g, towerX, water + 3, water + 50, t, C.lamp, 18);
-    ART.boat(g, x0, y0, t, true, 16, 1);
-    for (let x = 0; x < W; x++) {
-      const y = sea + Math.round(Math.sin((x + t * 14) / 22) * 2.6 + Math.sin(x / 10 - t) * 1.2);
-      if (x >= x0 + plan.cx - 92 && x < x0 + plan.cx + 102) continue;
-      if (x > x0 + 8 && x < x0 + ART.BOAT.w - 6) {
-        const n = (x + Math.floor(t * 16)) % 14;
-        rect(g, x, y, 1, 1, C.bone); rect(g, x, y + 1, 1, 1, C.foam); if (n < 7) rect(g, x, y - 1, 1, 1, C.foam); if (n < 3) rect(g, x, y - 2, 1, 1, C.bone);
-      }
-    }
+    SCENES.bow(g, W > 620 ? Math.min((W - 330) / 2, towerX - isle - 310) : (W - 320) / 2, sea, t);
     if (t) for (let i = 0; i < 3; i++) { // Möwen
       const x = (W + 40 - (t * 11 + i * 23) % (W + 80)), y = water * 0.6 + i * 9 + Math.sin(t + i) * 4, up = Math.floor(t * 4 + i) % 2;
       rect(g, x - 4, y - up, 3, 1, C.bone); rect(g, x - 1, y + 1 - up, 2, 1, C.bone); rect(g, x + 1, y - up, 3, 1, C.bone);
