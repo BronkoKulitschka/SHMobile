@@ -270,3 +270,14 @@ test('Taktisch: Ein fernes Boot sieht nur, wer hinschaut', () => {
   ARENA.look(a, 0, null); assert.equal(seen(), false); ARENA.look(a, 0, 180, 4); assert.equal(seen(), false);
   ARENA.look(a, 0, 0, 4); assert.equal(seen(), true); ARENA.look(a, 0, null); assert.equal(seen(), true, 'bleibt im Auge');
 });
+
+test('Schnell: Auf Grund dreht das Boot ab und läuft von selbst weiter', () => {
+  const a = duel(0, 'fast'), p = a.players[0], isle = require('../app/world.js').islands.find((i) => i.name === 'Möwenrücken');
+  Object.assign(p.boat, { x: isle.x, y: isle.y - isle.r - 200, heading: 180, targetHeading: 180, throttle: 4 });
+  a.zone = { ...a.zone, x: isle.x, y: isle.y };
+  run(a, 25); assert.equal(p.aground, true); assert.equal(p.boat.throttle, 1);
+  ARENA.takeEvents(a, 0);
+  ARENA.order(a, 0, { n: 1, throttle: 1, targetHeading: 0 }); run(a, 30);
+  assert.equal(p.boat.throttle, 4); assert.equal(p.aground, false);
+  assert.ok(ARENA.takeEvents(a, 0).filter((e) => e.key === 'arcAground').length <= 1);
+});

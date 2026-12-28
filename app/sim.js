@@ -138,6 +138,11 @@
     const inside = (v) => clamp(v, 100, WORLD.size - 100); // Manche Wege führen dicht am Kartenrand entlang
     return { x: inside(p.x + Math.sin(out) * d), y: inside(p.y - Math.cos(out) * d) };
   }
+  // Liegt der Platz p an Land, rückt er so weit zum Weg der Gruppe, bis genug Wasser da ist. Sonst käme das Schiff nie los
+  function afloat(p, way) {
+    for (let k = 0; k <= 1; k += 0.05) { const q = { x: p.x + (way.x - p.x) * k, y: p.y + (way.y - p.y) * k }; if (depthAt(q.x, q.y) > 8) return q; }
+    return way;
+  }
   // Wiederholbarer Zufall, der mit dem Spielstand gespeichert wird
   function random(s) { s.seed = (Math.imul(s.seed, 1664525) + 1013904223) >>> 0; return s.seed / 4294967296; }
 
@@ -169,7 +174,7 @@
         s.ships.push({ id: d.id, group, offset: d.offset || 0, x: p.x, y: p.y, heading: p.heading, v: q.speed });
       }
       for (const d of q.escorts || []) {
-        const e = escortStation(s, q, s.convoy[group], d);
+        const e = afloat(escortStation(s, q, s.convoy[group], d), pathPoint(pathOf(q), s.convoy[group] + (d.ahead ?? 100)));
         s.ships.push({ id: d.id, group, x: e.x, y: e.y, heading: 90 });
       }
     });
@@ -709,7 +714,8 @@
   // Es braucht Wasser um sich, und die eigene Schraube darf nicht lauter sein als alles andere.
   // Einige Überwasserschiffe haben ihr Horchgerät am Kiel und horchen immer.
   const hasEars = (s) => !isSurfaced(s) || !!CRAFT.of(s.boat.type).listen;
-  const listening = (s) => hasEars(s) && Math.abs(s.boat.speed) < 2;
+  // Ein Gerät am Kiel hört auch noch bei „Klein“ über Wasser.
+  const listening = (s) => hasEars(s) && Math.abs(s.boat.speed) < (isSurfaced(s) ? 3 : 2);
   // Schall reicht nur so weit wie RANGE.listen, und Land zwischen Boot und Schiff schluckt ihn ganz
   const audible = (s, ship) => listening(s) && dist(ship, s.boat) < RANGE.listen && lineClear(s.boat, ship);
   // Was in Richtung a zu hören ist, das Lauteste zuerst. off: Abstand zur genauen Peilung in Grad, power: Stärke in Peilrichtung, level: Stärke jetzt.
@@ -771,7 +777,7 @@
     if (!view || !canLook(s)) return;
     let best = null;
     for (const ship of s.ships) {
-      if (isEscort(ship.id) || ship.sunkAt !== undefined) continue;
+      if (isEscort(ship.id) || ship.sunkAt !== undefined || !s.contacts[ship.id]?.seen) continue; // erst entdecken, dann verfolgen
       const off = Math.abs(angleDiff(bearing(s.boat, ship), view.bearing)), range = dist(ship, s.boat);
       const see = sight(s);
       if (off < RECORD_ANGLE && range < see && (!best || off < best.off) && lineClear(s.boat, ship)) best = { id: ship.id, off, range };

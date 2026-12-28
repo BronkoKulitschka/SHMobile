@@ -136,3 +136,8 @@ test('Freie Fahrt: Im genannten Sektor ist an den meisten Stellen bald etwas zu 
     assert.ok(found.size >= spots.length / 2, `${place} ${r}: ${found.size} von ${spots.length}`);
   }
 });
+
+test('Freie Fahrt: Kein Begleitboot startet an Land, sonst käme es nie los', () => {
+  let seed = 5; const rnd = () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296; };
+  for (const place of PLACES) for (let i = 0; i < 14; i++) for (const x of SIM.newGame('standard', free(2, rnd, place)).ships) assert.ok(SIM.depthAt(x.x, x.y) > 4, `${place} ${x.id}`);
+});

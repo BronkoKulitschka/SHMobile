@@ -253,6 +253,8 @@
         clearTimeout(timer);
         if (!current()) return link.close();
         mine.pending = null;
+        // Inzwischen können andere mit dem Raumcode den letzten Platz genommen haben
+        if (mine.players.length >= ARENA.RULES.players) { link.onclose = () => {}; link.send({ t: 'no', why: 'arcFull' }); setTimeout(link.close, 1000); return fail('arcFull', lobby); }
         enroll(mine, link); lobby();
       };
       link.complete(answer).catch(() => { if (current()) { mine.pending = null; link.close(); fail('arcNoWay', lobby); } });
@@ -385,6 +387,7 @@
     // Der Gastgeber kennt den letzten Befehl noch nicht: eigene Wünsche weiter anzeigen
     if (view.order !== orders && !view.arcade.down) { Object.assign(game.boat, { throttle, depthOrder, targetHeading }); game.waypoint = waypoint; if (tactic()) { Object.assign(game.machine, settings(machine)); game.repair = repair; } }
     else known = JSON.stringify(wishes());
+    if (wasDown && !view.arcade.down) lookSent = null; // Das neue Boot kennt die Blickrichtung noch nicht
     if (!waypoint !== !game.waypoint || !wasDown !== !view.arcade.down) ui.refreshTools();
     heardAt = performance.now();
   }
