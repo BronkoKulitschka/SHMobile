@@ -43,11 +43,22 @@ test('Schießen: Marke anvisieren und feuern versenkt den Tanker', () => {
   const s = run(SIM.newDrill('shoot'), 400, (g) => {
     g.boat.scopeUp = true;
     const ship = g.ships[0];
-    if (g.recorded.tanker >= 1) { const lead = SIM.leadBearing(g.boat, ship); SIM.fire(g, lead); return { bearing: lead }; }
+    if (g.recorded.tanker >= 1) { SIM.noteRange(g, 'tanker', SIM.dist(g.boat, ship)); SIM.setRange(g, SIM.dist(g.boat, ship)); const lead = SIM.leadBearing(g.boat, ship); SIM.fire(g, lead); return { bearing: lead }; }
     return { bearing: SIM.bearing(g.boat, ship) };
   });
   assert.equal(s.status, 'won');
   assert.ok(s.time < 80, 'der erste Schuss trifft');
+});
+
+test('Messen und Zirkel: nur mit brauchbarer Messung, Linie und Kreuz am richtigen Ort', () => {
+  const s = SIM.newDrill('range'), b = s.boat, ship = s.ships[0], look = () => ({ bearing: SIM.bearing(b, ship) });
+  run(s, 5, () => { b.scopeUp = true; return look(); }); assert.equal(s.drill.step, 1);
+  SIM.noteRange(s, 'tanker', SIM.dist(b, ship) * 2); run(s, 1, look); assert.equal(s.drill.step, 1, 'falsch gemessen');
+  const q = SIM.noteRange(s, 'tanker', SIM.dist(b, ship)); run(s, 1, look); assert.equal(s.drill.step, 2);
+  s.table = { lines: [{ x: b.x, y: b.y, a: q.a }], crosses: [], fixes: {}, sights: {} }; run(s, 1); assert.equal(s.drill.step, 3);
+  s.table.crosses.push({ x: b.x, y: b.y, t: 1 }); run(s, 1); assert.equal(s.drill.step, 3, 'Kreuz am falschen Ort');
+  s.table.crosses.push({ x: q.x + Math.sin(q.a * Math.PI / 180) * q.r, y: q.y - Math.cos(q.a * Math.PI / 180) * q.r, t: 1 }); SIM.setRange(s, q.r); run(s, 1);
+  assert.equal(s.status, 'won');
 });
 
 test('Ausweichen: Wegtauchen klappt, Stehenbleiben und Auftauchen nicht', () => {
@@ -77,7 +88,7 @@ test('Ein normaler Einsatz enthält keine Übung', () => {
 test('Tutorial lässt sich wie beschrieben durchspielen', () => {
   const s = SIM.newDrill('tutorial'), b = s.boat, mark = DRILLS.tutorial.buoys[0];
   const act = [,,, () => { b.throttle = 3; }, () => { b.targetHeading = 90; }, () => { s.drill.view = 'sea'; }, () => { b.targetHeading = SIM.bearing(b, mark); }, null,
-    () => { b.depthOrder = 1; }, () => { b.throttle = 2; }, () => { s.drill.view = 'radio'; }, null, () => { s.drill.view = 'control'; }, null, () => { s.drill.view = 'look'; b.scopeUp = true; }, () => { s.drill.zoom = 4; }, null, null, null,
+    () => { b.depthOrder = 1; }, () => { b.throttle = 2; }, () => { s.drill.view = 'radio'; }, null, () => { s.drill.view = 'control'; }, null, () => { s.drill.view = 'look'; b.scopeUp = true; }, () => { s.drill.zoom = 4; }, null, null, null, null, null,
     () => { b.depthOrder = 2; b.scopeUp = false; }, () => { b.targetHeading = 200; }, () => { b.depthOrder = 0; }];
   let step = -1;
   for (let i = 0; i < 6000 && s.status === 'playing'; i++) {
@@ -85,8 +96,9 @@ test('Tutorial lässt sich wie beschrieben durchspielen', () => {
     const ship = s.ships.find((x) => x.id === 'tanker');
     if (step === 11) SIM.noteBearing(s, SIM.bearing(b, ship));
     const lead = ship && s.recorded.tanker >= 1 ? SIM.leadBearing(s.boat, ship) : null;
-    if (step >= 17 && step <= 18 && lead !== null) SIM.fire(s, lead);
-    SIM.step(s, 0.25, step >= 14 && step <= 18 && ship ? { bearing: lead ?? SIM.bearing(b, ship) } : null);
+    if (step >= 17 && step <= 20 && ship && lead !== null) { SIM.noteRange(s, 'tanker', SIM.dist(b, ship)); SIM.setRange(s, SIM.dist(b, ship)); }
+    if (step >= 19 && step <= 20 && lead !== null) SIM.fire(s, lead);
+    SIM.step(s, 0.25, step >= 14 && step <= 20 && ship ? { bearing: lead ?? SIM.bearing(b, ship) } : null);
   }
   assert.equal(s.status, 'won', `Schritt ${s.drill.step}`);
 });

@@ -264,8 +264,8 @@
     if (m.t === 'craft' && CRAFT.has(m.type) && room?.players.includes(slot)) { room.crafts[slot] = m.type; if (!a) { tellRoom(); if (screen === 'lobby') lobby(); } }
     if (!a) return;
     if (m.t === 'order') ARENA.order(a, slot, m);
-    if (m.t === 'look') ARENA.look(a, slot, m.b);
-    if (m.t === 'fire') ARENA.fire(a, slot, m.b);
+    if (m.t === 'look') ARENA.look(a, slot, m.b, m.z);
+    if (m.t === 'fire') ARENA.fire(a, slot, m.b, m.r);
     if (m.t === 'bomb') ARENA.bomb(a, slot);
     if (m.t === 'plane') ARENA.plane(a, slot, m);
     if (m.t === 'sonar') ARENA.sonar(a, slot);
@@ -365,14 +365,14 @@
   }
 
   // --- Laufende Runde ---
-  let known = '', orders = 0, lookSent = null, lookAt = 0, heardAt = 0, handwork = {}, startedAt = 0;
+  let known = '', orders = 0, lookSent = null, zoomSent = 1, lookAt = 0, heardAt = 0, handwork = {}, startedAt = 0;
   const tactic = () => game.arcade.style === 'tactic';
   const settings = ({ drive, trim, pump, mix }) => ({ drive, trim, pump, mix });
   const wishes = () => ({ ...(tactic() ? { machine: settings(game.machine), repair: game.repair } : {}), throttle: game.boat.throttle, depthOrder: game.boat.depthOrder, targetHeading: Math.round(game.boat.targetHeading * 10) / 10, waypoint: game.waypoint });
   function begin(view) {
     orders = 0; lookSent = null; lookAt = 0; handwork = {}; startedAt = view.time;
-    // radio, heard: Funksprüche und notierte Peilungen bleiben auf dem eigenen Handy
-    game = { status: 'playing', chart: room.chart, radio: [], heard: [], ...view };
+    // radio, heard, ranged, setRange: Funksprüche, notierte Peilungen, Messungen und Einstellung des Torpedos bleiben auf dem eigenen Handy
+    game = { status: 'playing', chart: room.chart, radio: [], heard: [], setRange: SIM.FUSE.start, ranged: {}, ...view };
     WORLD.use(room.chart);
     heardAt = performance.now(); known = JSON.stringify(wishes());
     hide(); ui.play(game);
@@ -389,7 +389,7 @@
     heardAt = performance.now();
   }
   function toHost(data) {
-    if (room.host) { const { t, b } = data; if (t === 'order') ARENA.order(room.arena, room.me, data); if (t === 'look') ARENA.look(room.arena, room.me, b); if (t === 'fire') ARENA.fire(room.arena, room.me, b); if (t === 'bomb') ARENA.bomb(room.arena, room.me); if (t === 'plane') ARENA.plane(room.arena, room.me, data); if (t === 'sonar') ARENA.sonar(room.arena, room.me); if (t === 'mend') ARENA.mend(room.arena, room.me, data.k, data.n); if (t === 'load') ARENA.load(room.arena, room.me, data.i, data.act, data.kind); if (t === 'decoy') ARENA.decoy(room.arena, room.me); } else room.links.get(-1)?.send(data);
+    if (room.host) { const { t, b, r, z } = data; if (t === 'order') ARENA.order(room.arena, room.me, data); if (t === 'look') ARENA.look(room.arena, room.me, b, z); if (t === 'fire') ARENA.fire(room.arena, room.me, b, r); if (t === 'bomb') ARENA.bomb(room.arena, room.me); if (t === 'plane') ARENA.plane(room.arena, room.me, data); if (t === 'sonar') ARENA.sonar(room.arena, room.me); if (t === 'mend') ARENA.mend(room.arena, room.me, data.k, data.n); if (t === 'load') ARENA.load(room.arena, room.me, data.i, data.act, data.kind); if (t === 'decoy') ARENA.decoy(room.arena, room.me); } else room.links.get(-1)?.send(data);
   }
   function flush() {
     for (const k of Object.keys(handwork)) { toHost({ t: 'mend', k, n: handwork[k] }); delete handwork[k]; }
@@ -406,11 +406,11 @@
     game.radio.push({ kind: 'orders', t: game.time, got: 0 }); news([{ key: 'evRadio' }]);
   }
   // Wird in jedem Bild aufgerufen. bearing: Blickrichtung oder null
-  function tick(seconds, bearing) {
+  function tick(seconds, bearing, zoom) {
     if (!game || !room) return;
     flush(); radio();
     const now = performance.now(), look = bearing === null ? null : Math.round(bearing * 100) / 100;
-    if (look !== lookSent && (now - lookAt > 80 || (look === null) !== (lookSent === null))) { lookSent = look; lookAt = now; toHost({ t: 'look', b: look }); }
+    if ((look !== lookSent || (look !== null && zoom !== zoomSent)) && (now - lookAt > 80 || (look === null) !== (lookSent === null))) { lookSent = look; zoomSent = zoom; lookAt = now; toHost({ t: 'look', b: look, z: zoom }); }
     if (!room.host) return glide(seconds, now);
     const a = room.arena;
     ARENA.step(a, seconds);
@@ -445,7 +445,7 @@
     if (game.arcade.won && game.arcade.down) return T(game.arcade.ram ? 'arcRammed' : 'arcSunk', { ship: I18N.pickText(SIM.defs[game.arcade.by].name) });
     return game.arcade.down ? T(game.arcade.ram ? 'arcRamDown' : 'arcDown', { ship: I18N.pickText(SIM.defs[game.arcade.by].name), n: game.arcade.down }) : '';
   }
-  const fire = (bearing) => { if (game && !game.arcade.down) toHost({ t: 'fire', b: bearing }); };
+  const fire = (bearing) => { if (game && !game.arcade.down) toHost({ t: 'fire', b: bearing, ...(tactic() ? { r: game.setRange } : {}) }); };
 
   const bomb = () => { if (game && !game.arcade.down && game.bombs && !game.bombReload) toHost({ t: 'bomb' }); };
   const plane = ({ x, y }) => { if (game && !game.arcade.down && game.planeReady) toHost({ t: 'plane', x, y }); };

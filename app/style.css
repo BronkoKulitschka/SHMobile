@@ -35,6 +35,7 @@ header { display: flex; gap: 10px; align-items: center; padding: 6px 8px; }
 #labels .paper.isle { color: #3a3a22; }
 #readout, #message { position: absolute; left: 8px; pointer-events: none; background: #12262ad9; padding: 4px 8px; font-size: 19px; }
 #readout { top: 8px; max-width: calc(100% - 84px); }
+#tools button[data-value=take] { background: var(--sun); color: var(--ink); }
 #pause { position: absolute; top: 8px; right: 8px; background: var(--red); padding-inline: 12px; }
 #readout:empty, #message:empty { display: none; }
 #bottom { position: absolute; left: 8px; right: 8px; bottom: 8px; display: grid; gap: 4px; justify-items: start; pointer-events: none; z-index: 1; }
@@ -66,6 +67,9 @@ header { display: flex; gap: 10px; align-items: center; padding: 6px 8px; }
   #tools button { grid-column: 2; pointer-events: auto; }
   #tools button:is([data-value=course], [data-value=fire], [data-value=sonar], [data-value=clear], [data-value=plane]) { grid-column: 1; justify-self: start; }
   #tools .tubes { grid-column: 1; justify-self: start; }
+  /* Links unten steht die Trommel für die Entfernung */
+  [data-station=look]:not(.fast) #bottom { left: 70px; }
+  [data-station=look]:not(.fast) #tools button[data-value=bow] { display: none; }
 }
 /* Durchs Fernglas liegen die Knöpfe im dunklen Rand über dem Bild, damit nichts das Ziel verdeckt */
 @container (min-height: 480px) {
