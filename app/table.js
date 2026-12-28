@@ -89,40 +89,61 @@
     const dx = b.x - a.x, dy = b.y - a.y, u = SIM.clamp(((p.x - a.x) * dx + (p.y - a.y) * dy) / (dx * dx + dy * dy || 1), 0, 1);
     return Math.hypot(p.x - a.x - dx * u, p.y - a.y - dy * u);
   }
+  // Der Zirkel hat feste Schenkel und geht nur bis OPEN Bildpunkte auf. Zoomt man danach heran, wird er als Ganzes größer (size).
+  const LEG = 110, OPEN = 200;
+  // Gelenk über den Spitzen a und b
   function hinge(a, b) {
-    const d = Math.hypot(b.x - a.x, b.y - a.y), leg = Math.max(84, d / 2 + 18), up = Math.sqrt(leg * leg - d * d / 4), side = b.x < a.x ? -1 : 1;
-    return d < 1 ? { x: a.x, y: a.y - leg } : { x: (a.x + b.x) / 2 + ((b.y - a.y) / d) * up * side, y: (a.y + b.y) / 2 - ((b.x - a.x) / d) * up * side };
+    const d = Math.hypot(b.x - a.x, b.y - a.y), size = Math.max(1, d / OPEN), leg = LEG * size, up = Math.sqrt(leg * leg - d * d / 4), side = b.x < a.x ? -1 : 1;
+    return d < 1 ? { x: a.x, y: a.y - leg, size } : { size, x: (a.x + b.x) / 2 + ((b.y - a.y) / d) * up * side, y: (a.y + b.y) / 2 - ((b.x - a.x) / d) * up * side };
+  }
+  // Setzt Spitze i, höchstens so weit weg, wie der Zirkel aufgeht. Liefert einen Hinweis, wenn er am Anschlag ist.
+  function setTip(i, q, k, open = OPEN) {
+    const o = hand.span[1 - i], d = SIM.dist(o, q) * k, u = Math.min(1, open / (d || 1));
+    hand.span[i] = { x: o.x + (q.x - o.x) * u, y: o.y + (q.y - o.y) * u };
+    return u < 1 ? 'spanFull' : null;
   }
   const toward = (from, p) => SIM.norm(Math.atan2(p.x - from.x, from.y - p.y) / RAD);
 
   // Finger auf der Karte, p in Bildpunkten. down liefert true, wenn ein Werkzeug angefasst wurde. Sonst verschiebt Wischen die Karte.
-  function down(s, p, W, H) {
+  function down(s, p, W, H, time) {
     follow(s); grab = null;
     if (hand.tool === 'angle') {
       const c = VIEWS.project(hand.angle.at, W, H), d = Math.hypot(p.x - c.x, p.y - c.y), a = hand.angle.a * RAD, end = { x: c.x + Math.sin(a) * (ARM + 14), y: c.y - Math.cos(a) * (ARM + 14) };
       if (d < TOUCH) grab = { part: 'disc', dx: c.x - p.x, dy: c.y - p.y };
-      else if (off(p, c, end) < 24 || d < DISC + 8) grab = { part: 'arm', turn: SIM.angleDiff(hand.angle.a, toward(c, p)) };
+      else if (off(p, c, end) < 24 || d < DISC + 8) grab = { part: 'arm', finger: toward(c, p), free: hand.angle.a, time };
     }
     if (hand.tool === 'span') {
       const [a, b] = hand.span.map((q) => VIEWS.project(q, W, H)), top = hinge(a, b), far = [a, b, top].map((q) => Math.hypot(q.x - p.x, q.y - p.y)), i = far.indexOf(Math.min(...far));
-      if (far[i] < TOUCH + 6) grab = i < 2 ? { part: 'tip', i, dx: [a, b][i].x - p.x, dy: [a, b][i].y - p.y } : { part: 'both', dx: a.x - p.x, dy: a.y - p.y, bx: b.x - a.x, by: b.y - a.y };
+      if (far[i] < TOUCH + 6) grab = i < 2 ? { part: 'tip', i, open: Math.max(OPEN, Math.hypot(b.x - a.x, b.y - a.y)), dx: [a, b][i].x - p.x, dy: [a, b][i].y - p.y } : { part: 'both', dx: a.x - p.x, dy: a.y - p.y, bx: b.x - a.x, by: b.y - a.y };
     }
     return !!grab;
   }
-  function move(s, p, W, H) {
-    if (!grab) return;
+  // Das Lineal rastet bei jedem vollen Grad ein. free ist die Stellung ohne Raste: Erst ein Stück hinter der Mitte springt es weiter,
+  // damit es zwischen zwei Rasten nicht zittert.
+  const DETENT = 0.65, FINE = 0.3;
+  // Langsames Drehen ist untersetzt, zum genauen Einstellen. Schnelles folgt dem Finger. speed in Grad je Sekunde
+  const gear = (speed) => FINE + (1 - FINE) * SIM.clamp((speed - 30) / 70, 0, 1);
+  function turnArm(p, W, H, time) {
+    const finger = toward(VIEWS.project(hand.angle.at, W, H), p), by = SIM.angleDiff(finger, grab.finger), dt = (time - grab.time) / 1000;
+    grab.free = SIM.norm(grab.free + by * (dt > 0 ? gear(Math.abs(by) / dt) : 1)); grab.finger = finger; grab.time = time;
+    if (Math.abs(SIM.angleDiff(grab.free, hand.angle.a)) > DETENT) hand.angle.a = SIM.norm(Math.round(grab.free));
+  }
+  // time: Zeitpunkt der Berührung in Millisekunden. Liefert wie tap den Schlüssel eines Hinweises oder null, je Griff nur einmal.
+  function move(s, p, W, H, time) {
+    if (!grab) return null;
     const k = VIEWS.mapScale(W, H), to = VIEWS.unproject(p.x + (grab.dx || 0), p.y + (grab.dy || 0), W, H);
-    if (grab.part === 'arm') hand.angle.a = SIM.norm(toward(VIEWS.project(hand.angle.at, W, H), p) + grab.turn);
+    if (grab.part === 'arm') turnArm(p, W, H, time);
     if (grab.part === 'disc') { const q = snap(s, to, k); hand.angle.at = { x: q.x, y: q.y }; hand.angle.onBoat = q.boat; }
-    if (grab.part === 'tip') { const q = snap(s, to, k); hand.span[grab.i] = { x: q.x, y: q.y }; }
+    if (grab.part === 'tip') { const hint = setTip(grab.i, snap(s, to, k), k, grab.open), first = hint && !grab.told; grab.told ||= !!hint; if (first) return hint; }
     if (grab.part === 'both') hand.span = [to, { x: to.x + grab.bx / k, y: to.y + grab.by / k }];
+    return null;
   }
   function up() { grab = null; }
   // Tippen: Lineal dorthin drehen, zweite Zirkelspitze setzen, Kreuz zeichnen oder etwas wegradieren
   function tap(s, p, W, H) {
     const q = follow(s), k = VIEWS.mapScale(W, H), at = VIEWS.unproject(p.x, p.y, W, H), c = hand.angle && VIEWS.project(hand.angle.at, W, H);
-    if (hand.tool === 'angle' && Math.hypot(p.x - c.x, p.y - c.y) > 16) hand.angle.a = toward(c, p);
-    if (hand.tool === 'span') { const o = snap(s, at, k); hand.span[1] = { x: o.x, y: o.y }; }
+    if (hand.tool === 'angle' && Math.hypot(p.x - c.x, p.y - c.y) > 16) hand.angle.a = SIM.norm(Math.round(toward(c, p)));
+    if (hand.tool === 'span') return setTip(1, snap(s, at, k), k);
     if (hand.tool === 'pencil' && at.x > 0 && at.y > 0 && at.x < WORLD.size && at.y < WORLD.size) { const o = snap(s, at, k); q.crosses.push({ x: o.x, y: o.y }); if (q.crosses.length > MAX_MARKS) q.crosses.shift(); }
     if (hand.tool === 'eraser') {
       let best = null, far = 18 / k;
@@ -130,6 +151,7 @@
       q.lines.forEach((o) => { const d = off(at, o, edge(o)); if (d < far) { far = d; best = [q.lines, o]; } });
       if (best) best[0].splice(best[0].indexOf(best[1]), 1);
     }
+    return null;
   }
 
   // --- Zeichnen ---
@@ -279,14 +301,14 @@
     disc(g, x, y, 4, '#6f4a1e'); disc(g, x, y, 3, '#e3b562'); rect(g, x, y, 1, 1, '#2b2a22');
   }
   function dividers(g, a, b) {
-    const { line, disc, rect } = ART, top = hinge(a, b);
+    const { line, disc, rect } = ART, top = hinge(a, b), z = top.size;
     for (const p of [a, b]) {
-      const n = Math.hypot(p.x - top.x, p.y - top.y), dx = (p.x - top.x) / n, dy = (p.y - top.y) / n, leg = (u0, u1, w0, w1) => [[top.x + dx * u0 - dy * w0, top.y + dy * u0 + dx * w0], [top.x + dx * u1 - dy * w1, top.y + dy * u1 + dx * w1], [top.x + dx * u1 + dy * w1, top.y + dy * u1 - dx * w1], [top.x + dx * u0 + dy * w0, top.y + dy * u0 - dx * w0]];
+      const n = Math.hypot(p.x - top.x, p.y - top.y), dx = (p.x - top.x) / n, dy = (p.y - top.y) / n, at = (u, w) => [top.x + dx * u - dy * w * z, top.y + dy * u + dx * w * z], leg = (u0, u1, w0, w1) => [at(u0, w0), at(u1, w1), at(u1, -w1), at(u0, -w0)];
       g.globalAlpha = 0.3; poly(g, leg(0, n - 8, 4, 2).map(([i, j]) => [i + 4, j + 4]), '#1a0c0c'); g.globalAlpha = 1;
       poly(g, leg(0, n * 0.62, 4, 3), '#7d5324'); poly(g, leg(0, n * 0.62, 3, 2), '#d9a850'); line(g, top.x + dx * 6, top.y + dy * 6, top.x + dx * n * 0.6, top.y + dy * n * 0.6, '#f5d795');
       poly(g, leg(n * 0.6, n - 1, 2.6, 0.7), '#4d5a5c'); line(g, top.x + dx * n * 0.62, top.y + dy * n * 0.62, p.x, p.y, '#c4d0cc'); rect(g, p.x, p.y, 1, 1, C().red);
     }
-    disc(g, top.x, top.y, 8, '#6f4a1e'); disc(g, top.x, top.y, 7, '#c08a3e'); disc(g, top.x - 1, top.y - 1, 5, '#ecc57a'); disc(g, top.x, top.y, 2, '#6f4a1e');
+    disc(g, top.x, top.y, 8 * z, '#6f4a1e'); disc(g, top.x, top.y, 7 * z, '#c08a3e'); disc(g, top.x - 1, top.y - 1, 5 * z, '#ecc57a'); disc(g, top.x, top.y, 2 * z, '#6f4a1e');
   }
   // Lupe über der Skala: Hier wird abgelesen. Winkel in Grad, Zirkel in Metern.
   const reading = () => (hand.tool === 'angle' ? { value: hand.angle.a, tick: 1, mark: 5, round: 360 } : hand.tool === 'span' ? { value: SIM.dist(...hand.span), tick: 100, mark: 500, round: 0 } : null);
@@ -333,6 +355,6 @@
     const board = layer(384, 54); board.getContext('2d').drawImage(wood(), 0, 0); document.documentElement.style.setProperty('--wood', `url(${board.toDataURL()})`);
   }
 
-  root.TABLE = { hand, sheetOf, follow, notes, meet, edge, snap, take, down, move, up, tap, reading, covers, desk, weights, light, marks, tools, lens, icons };
+  root.TABLE = { hand, sheetOf, follow, notes, meet, hinge, edge, snap, take, down, move, up, tap, reading, covers, desk, weights, light, marks, tools, lens, icons };
   if (typeof module !== 'undefined') module.exports = root.TABLE;
 })(globalThis);

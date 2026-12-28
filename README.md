@@ -25,7 +25,7 @@ Vorbild für den Spielablauf. Name, Grafik, Schiffe, Texte und Regeln sind neu, 
   Es reicht 4 km weit und hört nicht durch Land. Wer nichts hört, muss näher heran oder um die Insel herum.
   Die Peilung liegt danach auf dem Zettel am Kartentisch. Schnelle Schrauben gehören zu Begleitbooten. In der Arcade-Runde gibt es den Raum nicht, dort horcht die Besatzung.
 - **Kartentisch:** Auf dem Zettel stehen nur Peilungen (eigene Horchpeilungen und Sichtungen), Schiffe stehen nicht auf der Karte. Mit Winkelmesser und Lineal misst du
-  den Kurs, liest ihn unter der Lupe ab und setzt ihn mit „Kurs übernehmen“ oder am Kompass. Der Bleistift zieht Peillinien, der Zirkel misst Entfernungen.
+  den Kurs, liest ihn unter der Lupe ab und setzt ihn mit „Kurs übernehmen“ oder am Kompass. Das Lineal rastet bei jedem vollen Grad ein, langsames Drehen ist untersetzt. Der Bleistift zieht Peillinien, der Zirkel misst Entfernungen.
   In der Arcade-Runde trägt die Besatzung alles selbst ein: Dort setzt Tippen weiter einen Wegpunkt.
 - **Periskop oder Brücke:** Wischen dreht den Blick. Erfasst wird ein Schiff im Fadenkreuz bis 1.800 m.
   Danach zeigt eine gelbe Marke den Vorhalt: Fadenkreuz darauf und „Feuer“.
