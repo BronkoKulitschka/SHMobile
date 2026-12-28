@@ -42,7 +42,7 @@ test('Befehle und Abschuss klingen genau einmal', () => {
   assert.deepEqual(names(after((g) => { g.boat.depthOrder = 2; }, (g) => { g.boat.depth = 12; g.boat.depthOrder = 1; })), ['flood']);
   assert.deepEqual(names(after((g) => { g.boat.throttle = 3; })), ['telegraph']);
   assert.deepEqual(names(after((g) => { SIM.fire(g, 0); })), ['launch']);
-  assert.deepEqual(names(after((g) => { g.reload = 0; }, (g) => { g.reload = 1; })), ['loaded']);
+  assert.deepEqual(names(after((g) => { g.reload = 0; }, (g) => { g.bay = null; g.reload = 1; })), ['loaded']);
   assert.deepEqual(names(after((g) => { g.boat.scopeUp = true; })), ['hoist']);
   assert.deepEqual(names(after((g) => { g.recorded.tanker = 1; }, (g) => { g.recorded.tanker = 0.9; })), ['lock']);
 });

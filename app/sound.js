@@ -175,6 +175,10 @@
       clutch: ['in', 2, (o) => { clank(o, 230, 0.2); clank(o, 340, 0.14, 0.18); tone(o, 'sawtooth', 90, 300, 0.05, 1.1, 0.2, 0.3); }],
       ratchet: ['in', 5, (o) => { hiss(o, 2300, 1500, 0.08, 0.03, 0, 0.002, 'bandpass', 3); tone(o, 'triangle', 480, 360, 0.05, 0.04, 0, 0.002); }],
       wrench: ['in', 2.4, (o) => { groan(o, 210, 0.14, 0.25); clank(o, 520, 0.1, 0.12); }],
+      // Torpedoraum: Klappe, Kettenzug, Wasser läuft ins Rohr
+      door: ['in', 2, (o) => { groan(o, 150, 0.12, 0.3); clank(o, 170, 0.26, 0.22); clank(o, 290, 0.12, 0.3); }],
+      chain: ['in', 1.8, (o) => { for (let i = 0; i < 7; i++) clank(o, rand(620, 880), 0.05, i * 0.07); hiss(o, 700, 300, 0.14, 0.5, 0.4, 0.1, 'bandpass', 2); clank(o, 150, 0.24, 0.8); }],
+      soak: ['in', 1.8, (o) => { clank(o, 360, 0.12); hiss(o, 1500, 420, 0.24, 2.4, 0.08, 0.15); bubbles(o, 18, 2.2, 0.09, 0.3); }],
       fuse: ['in', 3, (o) => { clank(o, 760, 0.08); hiss(o, 5200, 3000, 0.06, 0.08, 0.05, 0.002, 'bandpass', 2); }],
       steam: ['in', 1.8, (o) => { hiss(o, 5600, 3600, 0.1, 1.2, 0, 0.15, 'bandpass', 0.8); }],
       spark: ['in', 2.6, (o) => { for (let i = 0; i < 4; i++) hiss(o, 6500, 2500, 0.1, 0.03, i * rand(0.04, 0.1), 0.001, 'bandpass', 1.5); }],

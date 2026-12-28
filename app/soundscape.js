@@ -38,7 +38,7 @@
     arcNewBoat: 'done', arcGo: 'horn', arcEcho: 'echo', arcPinged: 'pinged', arcGone: 'away',
     arcHurt: 'hurt', arcDamage: 'strike', arcSplash: 'splash',
     arcPlaneGo: 'takeoff', arcPlaneSpot: 'radio', arcPlaneBack: 'landing', arcPlaneNear: 'warn', arcPlaneSlow: 'warn', evDecoy: 'bubbles',
-    evHot: 'warn', evMelt: 'hurt', evDiesel: 'crank',
+    evTube: 'loaded', evHot: 'warn', evMelt: 'hurt', evDiesel: 'crank',
   };
 
   // Regeln der Fahrzeuge stehen in craft.js, falls vorhanden
@@ -88,7 +88,7 @@
     if (a.down || b.down) return list; // Beim Sinken und mit dem neuen Boot springen alle Werte
     if (b.ammo < a.ammo && !gun) add(weapon(game) === 'gun' ? 'gun' : 'launch');
     if (b.bombs < a.bombs && !charges.length) add('splash');
-    if (a.reload > 0 && b.reload <= 0 && b.ammo > 0) add('loaded');
+    if (a.reload > 0 && b.reload <= 0 && b.ammo > 0 && !game.bay) add('loaded'); // Rohre melden sich mit evTube
     for (const id of Object.keys(b.aim)) if (b.aim[id] > (a.aim[id] || 0)) add(b.aim[id] >= 4 ? 'lock' : 'aim', { step: b.aim[id] });
     if (b.throttle !== a.throttle) add('telegraph', { step: b.throttle });
     if (b.order > a.order) { if (a.order === 0 && !a.under) add('klaxon'); add('flood'); }
