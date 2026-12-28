@@ -37,9 +37,9 @@ Vorbild für den Spielablauf. Name, Grafik, Schiffe, Texte und Regeln sind neu, 
   Im schnellen Arcade-Stil trägt die Besatzung alles selbst ein: Dort setzt Tippen einen Wegpunkt.
 - **Periskop oder Brücke:** Wischen dreht den Blick. Schiffe entdeckt man selbst: Vergrößert reicht der Blick weiter, zeigt aber nur einen schmalen Ausschnitt.
   Auf der Brücke meldet der Ausguck nur, was schon nah ist (`LOOKOUT` in `app/sim.js`). Verfolgt wird ein Schiff im Fadenkreuz bis 1.800 m.
-  „Messen“ zeigt es doppelt: Das zweite Bild hochschieben, bis seine Wasserlinie auf der Mastspitze liegt, dann „Notieren“. Weit weg ist die Messung ungenauer.
-  Die Messung steht danach auf dem Zettel am Kartentisch.
-- **Schießen:** Die Trommel am linken Rand stellt die Entfernung ein. Der Torpedo zündet nur in ihrer Nähe, mit 15 % Spielraum (`FUSE` in `app/sim.js`).
+  „Messen“ gibt die Entfernung zum Schiff im Fadenkreuz: Die Mannschaft liest ab, schreibt sie auf den Zettel am Kartentisch und stellt den Torpedo ein.
+  Weit weg und mit beschädigtem Sehrohr ist die Messung ungenauer. Jede weitere halbiert den Fehler (`RANGING` in `app/sim.js`).
+- **Schießen:** Die Trommel am linken Rand zeigt die eingestellte Entfernung und lässt sich von Hand verstellen. Der Torpedo zündet nur in ihrer Nähe, mit 15 % Spielraum (`FUSE` in `app/sim.js`).
   Ist das Ziel verfolgt und gemessen, zeigt eine gelbe Marke den Vorhalt: Fadenkreuz darauf und „Feuer“. Im schnellen Arcade-Stil entfallen Messen und Einstellen.
 - **Tutorial:** Führt Schritt für Schritt durch alle Anzeigen und Befehle bis zum ersten Treffer.
 - **Übungsplatz:** Steuern, Tauchen, Maschinenraum, Torpedoraum, Periskop, Horchen, Messen mit Zirkel, Schießen und Ausweichen einzeln üben, ohne die laufende Fahrt zu gefährden.
@@ -92,7 +92,7 @@ Texte und Bilder für den Store liegen in `store/`, die Datenschutzerklärung in
 | `app/water.js` | Bewegte Wasseroberfläche |
 | `app/table.js` | Kartentisch: Tisch, Werkzeuge, Bleistiftlinien, Meldezettel |
 | `app/stations.js` | Räume, die man von der Übersicht aus betritt, und ihre Schilder. Neue Räume hier eintragen |
-| `app/optics.js` | Entfernungsmesser und Einstelltrommel an Periskop und Fernglas |
+| `app/optics.js` | Einstelltrommel für Torpedos an Periskop und Fernglas |
 | `app/views.js` | Übersicht, Karte, Periskop |
 | `app/radio.js` | Funkraum: Funksprüche, Horchgerät mit Handrad |
 | `app/engine.js` | Maschinenraum: Anzeigen, Diesel und E-Maschine, Bedienung, Lecks und Sicherungen |

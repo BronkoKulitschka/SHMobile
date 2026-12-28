@@ -128,11 +128,3 @@ test('Zettel: Eine gesehene Peilung nennt keine Entfernung, eine Messung schon',
   assert.deepEqual(TABLE.sheetOf(s).fixes.range, { x: 5000, y: 6900, t: 500 });
 });
 
-test('Entfernungsmesser: Steht das zweite Bild auf der Mastspitze, stimmt die Entfernung', () => {
-  const { OPTICS, ART } = globalThis, s = table(); s.ships = [{ id: 'tanker', x: 5000, y: 5700, heading: 90 }]; s.contacts = { tanker: { seen: true, time: 0 } }; s.boat.depth = 12;
-  VIEWS.scope.bearing = 90; assert.equal(OPTICS.start(s), false, 'kein Schiff im Fadenkreuz');
-  VIEWS.scope.bearing = 2; assert.equal(OPTICS.start(s), true); assert.equal(VIEWS.scope.zoom, 4);
-  const top = Math.max(...ART.SHIPS.tanker.parts.map((q) => q[2] + q[3])) * VIEWS.focal(W) / 1200;
-  OPTICS.lift(W, top - OPTICS.shift(W)); assert.equal(OPTICS.take(s).r, 1200); assert.equal(OPTICS.measuring(), false);
-  OPTICS.start(s); s.contacts.tanker.seen = false; assert.equal(OPTICS.check(s), false); assert.equal(OPTICS.measuring(), false);
-});

@@ -332,6 +332,17 @@ test('Die Einstellung rechnet mit dem Weg bis zum Treffpunkt, auch beim langsame
   }
 });
 
+test('Messen: ein Tippen genügt nah, weit weg wird es mit jeder Messung genauer', () => {
+  const s = duel(1000), ship = s.ships.find((x) => x.id === 'frachter'), at = SIM.bearing(s.boat, ship); s.boat.depth = 12; s.contacts.frachter = { seen: true, time: s.time };
+  assert.equal(SIM.measure(s, at + 30, 1), null, 'kein Schiff im Fadenkreuz');
+  const near = SIM.measure(s, at + 2, 1); assert.deepEqual(near, { id: 'frachter', r: 1100, n: 1, rough: false }); assert.equal(s.setRange, 1100, 'Torpedo eingestellt');
+  assert.equal(SIM.measure(s, at, -1).r, 1050, 'der Fehler halbiert sich, auch wenn der Zufall anders fällt');
+  s.time += 400; assert.equal(SIM.measure(s, at, -1).n, 1, 'eine alte Messung hilft nicht mehr');
+  Object.assign(ship, { x: s.boat.x, y: s.boat.y - 2000 }); s.ranged = {};
+  assert.equal(SIM.measure(s, 0, 1).rough, true); assert.equal(SIM.measure(s, 0, 1).rough, false);
+  s.boat.depth = 40; assert.equal(SIM.measure(s, 0, 1), null, 'zu tief');
+});
+
 test('Messung und Einstellung: Grenzen, Raste und alte Spielstände', () => {
   const s = duel(1000);
   assert.equal(SIM.setRange(s, 1234), 1250); assert.equal(SIM.setRange(s, 1), SIM.FUSE.min); assert.equal(SIM.setRange(s, 1e6), SIM.FUSE.max); assert.equal(SIM.setRange(s, NaN), SIM.FUSE.max);
