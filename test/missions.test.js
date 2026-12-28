@@ -101,3 +101,38 @@ test('Der Befehl nennt die Sektoren, in denen die Ziele beim Ablegen stehen', ()
   }
   assert.deepEqual(SIM.sectors(find('pickup')), { visit: ['D4'], ships: [] });
 });
+
+// Peilungen gibt es nur am Horchgerät, und das hört weder weit noch durch Land. Trotzdem muss jedes Ziel zu finden sein.
+function listener(plan) {
+  const s = SIM.newGame('standard', plan), home = { ...s.boat }, ids = plan.goals.flatMap((q) => q.ids || []), sector = SIM.sectors(plan).ships[0];
+  return {
+    s, home, middle: sector && { x: ('ABCDE'.indexOf(sector[0]) + 0.5) * SIM.SECTOR, y: (sector[1] - 0.5) * SIM.SECTOR },
+    hears: (p) => SIM.hydrophone({ ...s, boat: { ...home, x: p.x, y: p.y, depth: 12, speed: 0 } }, 0).some((q) => (ids.length ? ids.includes(q.id) : !SIM.isEscort(q.id))),
+    wait: (seconds) => { for (let i = 0; i < seconds; i++) { Object.assign(s.boat, home); s.suspicion = 0; SIM.step(s, 1, null); } },
+  };
+}
+
+test('Jeder Einsatz: Auf dem geraden Weg zum genannten Sektor ist das Ziel mehrere Minuten lang zu hören', () => {
+  for (const m of MISSIONS) {
+    const { home, middle, hears, wait } = listener(m);
+    if (!middle) continue;
+    let heard = 0;
+    for (let t = 0; t < 1800; t += 10) {
+      const k = Math.min(1, (t * 5) / SIM.dist(home, middle));
+      if (hears({ x: home.x + (middle.x - home.x) * k, y: home.y + (middle.y - home.y) * k })) heard += 10;
+      wait(10);
+    }
+    assert.ok(heard >= 240, `${m.id}: ${heard} s`);
+  }
+});
+
+test('Freie Fahrt: Im genannten Sektor ist an den meisten Stellen bald etwas zu hören', () => {
+  for (const place of PLACES) for (const r of [0.1, 0.6, 0.9]) {
+    const { home, middle, hears, wait } = listener(free(1, () => r, place)), spots = [];
+    for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) { const p = { x: middle.x + i * 400, y: middle.y + j * 400 }; if (SIM.depthAt(p.x, p.y) > 20) spots.push(p); }
+    const start = SIM.dist(home, middle) / 5, found = new Set();
+    wait(Math.round(start));
+    for (let t = 0; t < 1500; t += 60) { spots.forEach((p) => { if (!found.has(p) && hears(p)) found.add(p); }); wait(60); }
+    assert.ok(found.size >= spots.length / 2, `${place} ${r}: ${found.size} von ${spots.length}`);
+  }
+});

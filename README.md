@@ -22,6 +22,7 @@ Vorbild für den Spielablauf. Name, Grafik, Schiffe, Texte und Regeln sind neu, 
   Der Kartentisch steht in der Zentrale, Periskop und Brücke sind im Turm, der Funkraum liegt daneben.
 - **Funkraum:** Über Funk kommen nur Befehle, bis hinunter auf Periskoptiefe. Sie nennen den Sektor (A1 bis E5 auf der Seekarte), in dem das Ziel beim Ablegen ungefähr steht. Peilungen gibt es allein am Horchgerät. Eine rote Lampe am Schild zeigt einen neuen Spruch, Tippen auf das Funkgerät blättert.
   Am Horchgerät sucht man die Schiffe selbst: getaucht und langsam das Handrad drehen, bis es am lautesten ist und das grüne Auge sich schließt, dann „Notieren“.
+  Es reicht 4 km weit und hört nicht durch Land. Wer nichts hört, muss näher heran oder um die Insel herum.
   Die Peilung liegt danach auf dem Zettel am Kartentisch. Schnelle Schrauben gehören zu Begleitbooten. In der Arcade-Runde gibt es den Raum nicht, dort horcht die Besatzung.
 - **Kartentisch:** Auf dem Zettel stehen nur Peilungen (eigene Horchpeilungen und Sichtungen), Schiffe stehen nicht auf der Karte. Mit Winkelmesser und Lineal misst du
   den Kurs, liest ihn unter der Lupe ab und setzt ihn mit „Kurs übernehmen“ oder am Kompass. Der Bleistift zieht Peillinien, der Zirkel misst Entfernungen.
