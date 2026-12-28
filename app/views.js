@@ -113,10 +113,10 @@
     // Ferne Unterwasserberge, je weiter weg, desto langsamer und blasser
     for (const [part, high, slow, tone, seed] of [[0.7, 46, 0.12, '#173f47', 3], [0.86, 38, 0.25, '#123139', 8]]) {
       const c = deep(tone), crest = deep(shade(tone, 0.12)), base = water + (H - water) * part, off = Math.floor(drift * slow);
-      for (let x = 0; x < W; x++) {
+      for (let x = -(off & 1); x < W; x += 2) {
         const u = x + off, y = Math.round(base - high * (0.35 + 0.35 * Math.sin(u / 61 + seed) + 0.22 * Math.sin(u / 23 + seed * 2) + 0.08 * Math.abs(Math.sin(u / 7))));
         if (y >= H) continue;
-        const fade = Math.min(48, H - y); g.drawImage(ridgeStrip(c), u & 3, 0, 1, fade, x, y, 1, fade); if ((u + y) % 3) rect(g, x, y, 1, 1, crest);
+        const fade = Math.min(48, H - y); g.drawImage(ridgeStrip(c), u & 2, 0, 2, fade, x, y, 2, fade); if ((u >> 1) % 3) rect(g, x, y, 2, 1, crest);
       }
     }
     const bed = SIM.clamp(SIM.depthAt(b.x, b.y), 4, 90);
@@ -342,6 +342,7 @@
   // Die Karte entsteht in Kacheln genau in Bildschirmauflösung, deshalb bleiben Küsten in jeder Stufe fein.
   const TILE = 128, tiles = new Map(); let tileScale = 0;
   const INK = ART.rgb('#8c7f58'), GRID = ART.rgb('#b3a06e'), GROUND = [C.paper, C.paper1, C.paper2, '#bcc3a0', C.land, C.land1, '#aaa460', C.coast, '#6a6636'].map(ART.rgb);
+  const FOLDS = [3350, 6650]; // Meter
   const reach = (i) => i.r * 1.25 + 45 * 6 + 60;
   let near = [], stamp = -1;
   // Andere Karte oder geändertes Land: alles Gezeichnete verwerfen. changed: Nur rund um diese Inseln hat sich etwas geändert.
@@ -386,7 +387,11 @@
         if (Math.floor(x / 2000) !== Math.floor((X + 1) / k / 2000) || Math.floor(y / 2000) !== Math.floor((Y + 1) / k / 2000)) p = GRID; // Sektorgrenzen
         else if (d > 40 && hash(X * 3.1 + Y * 57.7) > 0.985) p = GROUND[1];
       }
-      img.data[o] = p[0]; img.data[o + 1] = p[1]; img.data[o + 2] = p[2]; img.data[o + 3] = 255;
+      // Knicke vom Zusammenfalten: heller Grat, daneben ein Schatten, an manchen Stellen abgerieben
+      let worn = 0;
+      for (const f of FOLDS) { const at = Math.round(f * k); if (X === at || Y === at) worn = 14; else if (X === at + 1 || Y === at + 1) worn = -13; else if ((X > at + 1 && X < at + 7 && b > (X - at) / 7) || (Y > at + 1 && Y < at + 7 && b > (Y - at) / 7)) worn = -5; }
+      if (worn && hash(Math.floor((X + Y) / 3) * 1.7 + Math.abs(X - Y) * 0.31) < 0.18) worn = 0;
+      img.data[o] = p[0] + worn; img.data[o + 1] = p[1] + worn; img.data[o + 2] = p[2] + worn; img.data[o + 3] = 255;
     }
     g.putImageData(img, 0, 0);
     // Gelotete Tiefen in Küstennähe
@@ -426,10 +431,13 @@
   function sectorNames(g, W, H) {
     const step = SIM.SECTOR;
     const write = (name, x, y) => { for (const [i, j] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) ART.text(g, name, x + i, y + j, C.paper, 2); ART.text(g, name, x, y, '#6a4a24', 2); }; // heller Rand, damit es auch auf Land lesbar ist
+    const names = [...WORLD.islands.filter((i) => i.name).map((i) => [i.name === WORLD.harbour.name ? WORLD.harbour : i, i.name]), ...WORLD.places.map(([n, x, y]) => [{ x, y }, I18N.pickText(n)])].map(([at, n]) => ({ ...project(at, W, H), w: String(n).length * 4 + 10 }));
     for (let y = 0; y < WORLD.size; y += step) for (let x = 0; x < WORLD.size; x += step) {
       const name = SIM.sectorOf({ x, y }), p = project({ x, y }, W, H), q = project({ x: x + step, y: y + step }, W, H);
       if (q.x < 0 || q.y < 0 || p.x > W || p.y > H) continue;
-      write(name, p.x + 12, p.y + 5);
+      // Steht dort schon ein Ortsname, rückt die Bezeichnung in eine freie Ecke
+      const spots = [[p.x + 12, p.y + 5], [q.x - 12, p.y + 5], [p.x + 12, q.y - 15]], open = spots.find(([sx, sy]) => names.every((n) => Math.abs(n.x - sx) > n.w || Math.abs(n.y - sy - 5) > 14)) || spots[0];
+      write(name, ...open);
       if (map.zoom === 2) write(name, q.x - 12, q.y - 15);
     }
   }
@@ -739,7 +747,8 @@
     for (let i = from; i < to; i += wide) g.drawImage(tilt, i, top, wide, high, i, top + Math.round(drop - (i - x) * slope), wide, high);
   }
   // Blick über das eigene Vorschiff, sobald man Richtung Bug schaut
-  function foredeck(g, W, H, toX, inFront, b, t) {
+  // tone: Kennung der Einfärbung, bei jeder Änderung wird das feste Bild neu gezeichnet
+  function foredeck(g, W, H, toX, inFront, b, t, tone) {
     if (!inFront(b.heading)) return;
     const p = ART.planOf(b.type), ship = p.surface, x = Math.round(toX(b.heading)), high = Math.min(110, Math.round(H * 0.22)), top = H - high + Math.round(Math.sin(t * 0.9) * 3), wide = ship ? 100 : 72, half = (v) => Math.round(wide * Math.pow(Math.max(0, v), 0.62));
     const c = ship ? '#a08a5b' : '#7d958b', light = shade(c, 0.25), dark = shade(c, -0.22), deep = shade(c, -0.45), flank = ship ? '#5d6f72' : C.hullDark, speed = SIM.clamp(Math.abs(b.speed) / 8, 0, 1);
@@ -749,17 +758,21 @@
       rect(g, x + side * (half(q) + out), top + 4 + q * high, 3 + 9 * q, 1, i % 3 ? C.foam : C.bone);
     }
     if (speed > 0.15) for (let i = 0; i < 16; i++) { const side = i % 2 ? 1 : -1, q = (t * 1.1 + i / 16) % 1; puff(g, x + side * (4 + half(q * 0.6)), top + 6 + q * high * 0.55 - Math.sin(q * 3.1) * 16 * speed, 3 + 7 * q * speed, 0.15 + q * 0.85, ART.SPRAY, i); }
-    for (let y = 0; y < high + 6; y++) {
-      const v = y / high, w = half(v), wall = Math.round(9 * v), at = top + y, near = 1 / Math.max(0.05, v);
-      rect(g, x - w - wall, at, wall + 1, 1, shade(flank, 0.12)); rect(g, x + w, at, wall + 1, 1, shade(flank, -0.25)); // Bordwand
-      rect(g, x - w, at, w * 2, 1, c);
-      const slat = Math.floor(9 * Math.log(v + 0.12) * 4) !== Math.floor(9 * Math.log(v + 0.12 + 1 / high) * 4), walk = Math.round(w * (ship ? 0.9 : 0.42)); // Querfugen rücken zum Bug hin zusammen
-      if (slat && w > 5) rect(g, x - walk, at, walk * 2, 1, dark);
-      if (!ship) { rect(g, x - walk, at, 1, 1, deep); rect(g, x + walk, at, 1, 1, deep); if (Math.floor(near * 4) % 2 && w > 14) for (const q of [-0.72, 0.68]) rect(g, x + q * w, at, Math.max(2, w * 0.07), 1, deep); } // Laufsteg und Flutschlitze
-      else for (let i = -6; i <= 6; i++) if (Math.abs(i) * 14 * v < w - 3) rect(g, x + i * 14 * v, at, 1, 1, dark);
-      for (let i = Math.round(w * 0.3); i < w; i++) if (BAYER[(at & 3) * 4 + ((x + i) & 3)] / 16 < (i / w - 0.4) * 0.8) rect(g, x + i, at, 1, 1, dark); // Schatten rechts
-      rect(g, x - w, at, 2, 1, light); rect(g, x + w - 2, at, 2, 1, deep);
-    }
+    const span = wide + 14, hull = cached('foredeck', span * 2, high + 6, (g) => {
+      const x = span, top = 0;
+      for (let y = 0; y < high + 6; y++) {
+        const v = y / high, w = half(v), wall = Math.round(9 * v), at = top + y, near = 1 / Math.max(0.05, v);
+        rect(g, x - w - wall, at, wall + 1, 1, shade(flank, 0.12)); rect(g, x + w, at, wall + 1, 1, shade(flank, -0.25)); // Bordwand
+        rect(g, x - w, at, w * 2, 1, c);
+        const slat = Math.floor(9 * Math.log(v + 0.12) * 4) !== Math.floor(9 * Math.log(v + 0.12 + 1 / high) * 4), walk = Math.round(w * (ship ? 0.9 : 0.42)); // Querfugen rücken zum Bug hin zusammen
+        if (slat && w > 5) rect(g, x - walk, at, walk * 2, 1, dark);
+        if (!ship) { rect(g, x - walk, at, 1, 1, deep); rect(g, x + walk, at, 1, 1, deep); if (Math.floor(near * 4) % 2 && w > 14) for (const q of [-0.72, 0.68]) rect(g, x + q * w, at, Math.max(2, w * 0.07), 1, deep); } // Laufsteg und Flutschlitze
+        else for (let i = -6; i <= 6; i++) if (Math.abs(i) * 14 * v < w - 3) rect(g, x + i * 14 * v, at, 1, 1, dark);
+        for (let i = Math.round(w * 0.3); i < w; i++) if (BAYER[(at & 3) * 4 + ((x + i) & 3)] / 16 < (i / w - 0.4) * 0.8) rect(g, x + i, at, 1, 1, dark); // Schatten rechts
+        rect(g, x - w, at, 2, 1, light); rect(g, x + w - 2, at, 2, 1, deep);
+      }
+    }, b.type + tone);
+    g.drawImage(hull, x - span, top);
     // Relingstützen mit Draht, nach hinten höher
     let last = null;
     for (const v of [0.06, 0.16, 0.3, 0.48, 0.7, 0.95]) {
@@ -953,7 +966,7 @@
     if (glass) g.drawImage(cached('glasses', W, H, binoculars), 0, 0);
     else if (surfaced) {
       tinted(veil(day, 0, !!s.arcade), () => {
-        foredeck(g, W, H, toX, inFront, b, t);
+        foredeck(g, W, H, toX, inFront, b, t, day.step + (s.arcade ? 'a' : ''));
         // Reling, Rettungsring und Deck
         const y = H - 40 + Math.round(Math.sin(t * 0.9) * 4);
         for (let x = 16; x < W; x += 52) { rect(g, x, y - 2, 4, 40, C.boneDark); rect(g, x, y - 2, 1, 40, C.bone); rect(g, x + 3, y - 2, 1, 40, '#8f8569'); rect(g, x - 1, y - 3, 6, 3, C.bone); }
@@ -965,7 +978,7 @@
     } else {
       g.drawImage(cached('mask', W, H, (k) => {
         const r = Math.min(W, H) / 2 - 6, ry = Math.min(H / 2 - 6, r * 1.25), rx = Math.min(W / 2 - 6, r * 1.25);
-        housing(k, W, H, (x, y) => { const v = Math.hypot((x - W / 2) / rx, (y - H / 2) / ry); return [(v - 1) * rx, v >= 1 ? 9 : (v - 0.955) / 0.06, Math.atan2(y - H / 2, x - W / 2)]; }, [C.red, C.redDark, C.redLight]);
+        housing(k, W, H, (x, y) => { const v = Math.hypot((x - W / 2) / rx, (y - H / 2) / ry); return [(v - 1) * rx, v >= 1 ? 9 : (v - 0.955) / 0.06, x - W / 2, y - H / 2]; }, [C.red, C.redDark, C.redLight]);
       }), 0, 0);
     }
     const mx = Math.round(W / 2), my = Math.round(H / 2), aim = s.aim, ok = aim && aim.close;
@@ -989,12 +1002,13 @@
     OPTICS.drum(g, W, H, s);
   }
   // Gehäuse um das Bild von Sehrohr und Fernglas: gerasterter Schatten am Rand, lackierter Ring mit Schrauben, Riffelung, dahinter genarbtes Metall.
-  // shape(x, y): [Abstand vom Bildrand in Bildpunkten, Schattenanteil im Bild ab 0, Winkel]
+  // shape(x, y): [Abstand vom Bildrand in Bildpunkten, Schattenanteil im Bild ab 0, Richtung zur Mitte als dx, dy]
   function housing(k, W, H, shape, [ring, low, high]) {
     const img = k.createImageData(W, H), black = ART.rgb('#0b181b'), tones = [ring, low, high, '#1c3a3f', C.ink, '#0f2024', '#17302f', '#c08a3e', '#2c4a4c'].map(ART.rgb);
     for (let y = 0, o = 0; y < H; y++) for (let x = 0; x < W; x++, o += 4) {
-      const [out, soft, a] = shape(x + 0.5, y + 0.5), b = BAYER[(y & 3) * 4 + (x & 3)] / 16, lit = -Math.sin(a) * 0.8 - Math.cos(a) * 0.35;
+      const [out, soft, dx, dy] = shape(x + 0.5, y + 0.5), b = BAYER[(y & 3) * 4 + (x & 3)] / 16;
       if (out < 0 && b >= soft) continue;
+      const a = out >= 5.5 && out < 13 ? Math.atan2(dy, dx) : 0, lit = -(dy * 0.8 + dx * 0.35) / (Math.hypot(dx, dy) || 1);
       let c = black;
       if (out >= 1.5 && out < 4.5) c = lit > 0.55 + b * 0.3 ? tones[2] : lit > -0.2 + b * 0.4 ? tones[0] : tones[1];
       else if (out >= 5.5 && out < 13) { // Kragen mit Riffelung und Schrauben
@@ -1009,7 +1023,7 @@
   // Fernglas: zwei überlappende Kreise, unten das Gelenk mit der Rändelschraube
   function binoculars(k, W, H) {
     const r = Math.min(W * 0.37, H / 2 - 5), off = Math.min(r * 0.62, W / 2 - 3 - r), mid = Math.round(W / 2), y0 = Math.round(H / 2 + Math.sqrt(Math.max(0, r * r - off * off)) + 16);
-    housing(k, W, H, (x, y) => { const dx = Math.abs(x - W / 2) - off, out = Math.hypot(dx, y - H / 2) - r; return [out, (out + 9) / 10, Math.atan2(y - H / 2, x < W / 2 ? -dx : dx)]; }, ['#2c4a4c', '#1c3a3f', '#5e7a74']);
+    housing(k, W, H, (x, y) => { const dx = Math.abs(x - W / 2) - off, out = Math.hypot(dx, y - H / 2) - r; return [out, (out + 9) / 10, x < W / 2 ? -dx : dx, y - H / 2]; }, ['#2c4a4c', '#1c3a3f', '#5e7a74']);
     if (y0 + 40 > H) return;
     for (let y = 0; y < Math.min(64, H - y0 - 34); y++) { const w = 13 - Math.round(3 * Math.sin(y / 64 * Math.PI)); rect(k, mid - w - 1, y0 + y, w * 2 + 2, 1, '#0b181b'); rect(k, mid - w, y0 + y, w * 2, 1, '#1c3a3f'); rect(k, mid - w, y0 + y, 3, 1, '#2c4a4c'); rect(k, mid + w - 4, y0 + y, 4, 1, '#0f2024'); }
     for (let y = 0; y < 22 && y0 + 18 + y < H - 34; y++) for (let i = -17; i < 17; i++) rect(k, mid + i, y0 + 18 + y, 1, 1, y === 0 || y === 21 ? '#0b181b' : i % 3 === 0 ? '#0f2024' : i < -8 ? '#5e7a74' : i < 6 ? '#2c4a4c' : '#1c3a3f');

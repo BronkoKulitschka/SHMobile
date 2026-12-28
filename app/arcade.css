@@ -34,3 +34,7 @@
 .fast #overview { min-height: 56px; font-size: 26px; --icon: var(--icon-sea); }
 .fast[data-station=sea] #overview { --icon: var(--icon-look); }
 .fast[data-station=look] #tools button { min-height: 60px; min-width: 116px; font-size: 24px; }
+/* Kopfbild auf den Einstiegstafeln. Wo QR-Code, Kamera, Eingabe oder Spielerliste den Platz brauchen, entfällt es */
+@media (orientation: portrait) and (min-height: 800px) {
+  #arcade > div:not(:has(.qr, video, input, .crew, .missionList))::before { content: ''; aspect-ratio: 360 / 104; background: var(--duel) center / 100% 100% no-repeat; image-rendering: pixelated; outline: 2px solid var(--ink); }
+}

@@ -5,7 +5,7 @@
 (function (root) {
   const RAD = Math.PI / 180;
   const { C, BAYER, rect, disc, line, text, shade, hash } = ART;
-  const { clamp } = SIM, { plate, kept } = RADIO.kit;
+  const { clamp } = SIM, { plate, kept, cageLamp, notice, extinguisher, wrenches } = RADIO.kit;
   const WALL = '#5a4640', STEEL = '#8d9a94', IRON = '#3f4d4b', GREEN = '#4c6354', BRASS = '#c08a3e', COPPER = '#a85f38', DARK = '#1b2426';
   const [TRIM0, TRIM1] = SIM.MACHINE.trim;
   // Wechselt nur das Bild: laufende Phasen, träge Zeiger, Reihenfolge der Lecks und Sicherungen
@@ -187,6 +187,11 @@
     // Flurplatten
     rect(g, hall.x, floor, hall.w, hall.y + hall.h - floor, '#2a2b2c'); rect(g, hall.x, floor, hall.w, 1, STEEL);
     for (let x = hall.x + 3; x < hall.x + hall.w; x += 7) for (let y = floor + 3; y < hall.y + hall.h; y += 4) rect(g, x + (y % 8 ? 0 : 3), y, 3, 1, '#4c5352');
+    // Lampen, Werkzeug und Löscher an der Wand
+    for (const u of [0.24, 0.52]) cageLamp(g, Math.round(d.x + d.w * u) + 14, hall.y + 6, 40);
+    const spare = floor - board.y - board.h - 4; if (m.y - board.y - board.h > 34) extinguisher(g, board.x + board.w - 16, board.y + board.h + 7);
+    if (board.y - hall.y > 34) notice(g, board.x + 6, board.y - 30, 30, 24, false);
+    if (board.x - d.x - d.w > 34 && spare > 40) wrenches(g, d.x + d.w + 8, d.y + 8, 3);
     // Schatten hinter den Maschinen
     g.globalAlpha = 0.35; rect(g, d.x + 5, d.y + 10, d.w + 4, floor - d.y - 10, '#120d10'); rect(g, m.x + 5, m.y + 4, m.w + 3, m.h - 4, '#120d10'); g.globalAlpha = 1;
     // Auspuffrohr, verschwindet nach oben links
@@ -273,8 +278,7 @@
   }
   // Dampfstrahl aus einer undichten Stelle
   function steam(g, x, y, t, n, size) {
-    for (let i = 0; i < 9; i++) { const k = (t * 1.3 + i / 9 + n * 0.37) % 1, side = (hash(i + n * 9) - 0.5) * 2; g.globalAlpha = 0.6 * (1 - k); disc(g, x + side * k * size * 0.5, y - k * size, 1 + k * size * 0.13, k < 0.4 ? '#ffffff' : C.bone); }
-    g.globalAlpha = 1;
+    for (let i = 0; i < 9; i++) { const k = (t * 1.3 + i / 9 + n * 0.37) % 1, side = (hash(i + n * 9) - 0.5) * 2; ART.puff(g, x + side * k * size * 0.5, y - k * size, 1.5 + k * size * 0.16, k * k, ['#ffffff', '#e6e2d2', '#b9bdb4'], i); }
   }
   function machinery(g, q, s, t) {
     const { diesel: d, motor: m, shaft, clutch, floor } = q, p = dieselParts(d), heat = s.machine.heat, glow = clamp((heat - 0.6) / 0.4, 0, 1), on = SIM.onDiesel(s), fast = revsNow(s) > 0.05;

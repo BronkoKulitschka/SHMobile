@@ -4,7 +4,7 @@
 (function (root) {
   const RAD = Math.PI / 180;
   const { C, BAYER, rect, disc, line, shade } = ART;
-  const { clamp } = SIM, { plate, kept } = RADIO.kit, { valve, steam, hint, pipe } = ENGINE.kit;
+  const { clamp } = SIM, { plate, kept, cageLamp, extinguisher, rope, wrenches } = RADIO.kit, { valve, steam, hint, pipe } = ENGINE.kit;
   const WALL = '#57443a', STEEL = '#8d9a94', DARK = '#1b2426', BRASS = '#c08a3e', COPPER = '#a85f38', GREEN = '#4c6354', PLATE = '#4b5653', SEA = '#4a8a90';
   const BAND = { fast: C.red, quiet: SEA }, NAME = { fast: 'bayFast', quiet: 'bayQuiet' };
   const TURN = 330; // so viel Grad schließen die Klappe
@@ -180,8 +180,9 @@
     }
     pipe(g, 0, q.main - 4, q.w, 8, COPPER, 90);
     pipe(g, 0, q.rail, q.w, 6, '#c79a3a'); for (let x = 0; x < q.w; x += 12) rect(g, x, q.rail + 2, 6, 2, DARK);
-    // Gestell
+    // Gestell, dahinter Lampe, Tau, Werkzeug und Löscher
     const s = q.shelf;
+    if (s.w > 200 && q.rows.fast.h > 56) { cageLamp(g, s.x + s.w * 0.42, q.rail + 6, 46); wrenches(g, s.x + s.w - 58, q.rows.fast.y + 10, 4); rope(g, s.x + 30, q.rows.quiet.y + 20); rope(g, s.x + 56, q.rows.quiet.y + 20); extinguisher(g, s.x + s.w - 34, q.rows.quiet.y + 9); }
     for (const x of [s.x + 4, s.x + s.w - 7]) { rect(g, x - 1, s.y, 5, s.h, DARK); rect(g, x, s.y, 3, s.h, STEEL); rect(g, x, s.y, 1, s.h, '#c9d2cc'); }
     for (const k of ['fast', 'quiet']) { const y = q.rows[k].y + q.rows[k].h - 5; rect(g, s.x, y, s.w, 5, DARK); rect(g, s.x, y + 1, s.w, 2, '#8a5a34'); }
     if (!q.wide) { rect(g, 0, q.low - 7, W, 7, '#2a2b2c'); rect(g, 0, q.low - 7, W, 1, STEEL); }
@@ -212,6 +213,16 @@
   function lamp(g, x, y, color) { disc(g, x, y, 6, DARK); disc(g, x, y, 5, BRASS); disc(g, x, y, 3, color); rect(g, x - 2, y - 2, 2, 1, '#fff'); }
   function arc(g, x, y, r, share, color) { for (let n = 0; n < 72 * share; n++) { const a = n * 5 * RAD; rect(g, x + Math.sin(a) * r - 1, y - Math.cos(a) * r - 1, 3, 3, color); } }
 
+  // Geschlossene Klappe: gewölbter Stahl mit Riegeln, gebürstet im Kreis
+  function lid(g, c, r) {
+    disc(g, c, c, r - 1, shade(STEEL, -0.35));
+    for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) {
+      const d = Math.hypot(i, j) / (r - 2); if (d > 1) continue;
+      const b = (BAYER[(j & 3) * 4 + (i & 3)] / 16 - 0.5) * 0.16, lit = (-i * 0.5 - j * 0.8) / r, v = (d > 0.8 ? -lit * 0.4 : lit * 0.42) + b + 0.06 * Math.sin(d * 40);
+      rect(g, c + i, c + j, 1, 1, shade(STEEL, Math.round(Math.max(-0.45, Math.min(0.4, v)) * 8) / 8));
+    }
+    for (let n = 0; n < 6; n++) { const a = n * 60 * RAD, x = c + Math.sin(a) * r * 0.86, y = c - Math.cos(a) * r * 0.86; disc(g, x, y + 1, 2, DARK); disc(g, x, y, 2, BRASS); rect(g, x - 1, y - 1, 1, 1, '#ffe2a0'); }
+  }
   function mouth(g, o, q, t) {
     const { x, y, r } = o;
     if (q.step === 1 || q.step === 2) {
@@ -223,7 +234,7 @@
       for (let n = 0; n < 3; n++) { const a = (n * 120 + 20) * RAD; disc(g, x + Math.sin(a) * k * 0.3, y - Math.cos(a) * k * 0.3, k * 0.2, BRASS); }
       return disc(g, x, y, 2, DARK);
     }
-    disc(g, x, y, r - 1, shade(STEEL, -0.3)); disc(g, x - 1, y - 1, r - 3, STEEL); disc(g, x, y, r * 0.8, shade(STEEL, -0.12));
+    g.drawImage(kept('lid', r * 2 + 3, r * 2 + 3, (k) => lid(k, r + 1, r)), x - r - 1, y - r - 1);
     if (q.step === 4 && q.fill < 1) for (let j = Math.round(r * 0.8); j > Math.round(r * 0.8 * (1 - 2 * q.fill)); j--) { const w = Math.sqrt(Math.max(0, (r * 0.8) ** 2 - j * j)); rect(g, x - w, y + j, w * 2, 1, (j + Math.floor(t * 6)) % 7 ? '#5f979a' : '#a9d0c8'); }
     handwheel(g, x, y, r * 0.55, q.kind ? BAND[q.kind] : '#6b7472', 20);
   }

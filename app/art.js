@@ -67,7 +67,7 @@
     for (let j = -Math.floor(r); j <= r; j++) { const h = Math.round(Math.sqrt(r * r - j * j)); g.fillRect(x - h, y + j, h * 2 + 1, 1); }
   }
   // Winzige Schrift für Skalen und Seekarte, 5 Pixel hoch. Je Zeile ein Zeichen im 32er-System, N und W sind breiter
-  const GLYPHS = { A: '25755', B: '65656', C: '34443', D: '65556', 0: '75557', 1: '26227', 2: '71747', 3: '71717', 4: '55711', 5: '74717', 6: '74757', 7: '71122', 8: '75757', 9: '75717', N: '9db99', O: '75557', E: '74647', S: '74717', W: 'hhlla', U: '55557', K: '55655', F: '74644', M: 'hrlhh' };
+  const GLYPHS = { ' ': '00000', H: '55755', A: '25755', B: '65656', C: '34443', D: '65556', 0: '75557', 1: '26227', 2: '71747', 3: '71717', 4: '55711', 5: '74717', 6: '74757', 7: '71122', 8: '75757', 9: '75717', N: '9db99', O: '75557', E: '74647', S: '74717', W: 'hhlla', U: '55557', K: '55655', F: '74644', M: 'hrlhh' };
   const GLYPH_WIDTH = { N: 4, W: 5, M: 5 };
   function text(g, str, x, y, color, size = 1) {
     const wide = [...str].map((ch) => GLYPH_WIDTH[ch] || 3);
@@ -115,13 +115,14 @@
     const fade = Math.max(0, Math.floor(age * 8)), kind = Math.abs(Math.floor(seed)) % 3, list = tint ? tones.map(hue) : tones, id = `${r}/${fade}/${kind}/${list}`;
     if (!puffs.has(id)) {
       if (puffs.size > 700) puffs.clear();
-      const size = Math.ceil(r * 2.4) + 2, c = layer(size, size), k = c.getContext('2d'), m = size / 2;
+      const size = Math.ceil(r * 2.4) + 2, c = layer(size, size), k = c.getContext('2d'), m = size / 2, img = k.createImageData(size, size), colors = list.map(rgb);
       for (let j = 0; j < size; j++) for (let i = 0; i < size; i++) {
         const dx = (i + 0.5 - m) / r, dy = (j + 0.5 - m) / r, a = Math.atan2(dy, dx), q = Math.hypot(dx, dy) / (0.9 + 0.12 * Math.sin(a * 3 + kind * 2) + 0.08 * Math.sin(a * 7 + kind * 4)), b = BAYER[(j & 3) * 4 + (i & 3)] / 16;
         if (q >= 1 || b < fade / 8 * (0.55 + 0.6 * q)) continue;
         const v = -dx * 0.5 - dy * 0.75 + 0.3 * Math.sin(dx * 5 + kind) * Math.sin(dy * 5 + 1) + (b - 0.5) * 0.4;
-        k.fillStyle = list[v > 0.32 ? 0 : v > -0.3 ? 1 : 2]; k.fillRect(i, j, 1, 1);
+        img.data.set(colors[v > 0.32 ? 0 : v > -0.3 ? 1 : 2], (j * size + i) * 4); img.data[(j * size + i) * 4 + 3] = 255;
       }
+      k.putImageData(img, 0, 0);
       puffs.set(id, c);
     }
     const c = puffs.get(id); g.drawImage(c, Math.round(x - c.width / 2), Math.round(y - c.height / 2));
@@ -132,8 +133,9 @@
     r = Math.round(r); wide = Math.round(wide); const id = `${r}/${wide}/${color}/${strength}`;
     if (!halos.has(id)) {
       if (halos.size > 24) halos.clear();
-      const c = layer(wide * 2, wide * 2), k = c.getContext('2d'); k.fillStyle = color;
-      for (let j = 0; j < wide * 2; j++) for (let i = 0; i < wide * 2; i++) { const d = (Math.hypot(i + 0.5 - wide, j + 0.5 - wide) - r) / (wide - r); if (d < 1 && BAYER[(j & 3) * 4 + (i & 3)] / 16 < strength * (1 - Math.max(0, d)) ** 1.8 - 0.03) k.fillRect(i, j, 1, 1); }
+      const size = wide * 2, c = layer(size, size), k = c.getContext('2d'), img = k.createImageData(size, size), tone = rgb(color);
+      for (let j = 0; j < size; j++) for (let i = 0; i < size; i++) { const d = (Math.hypot(i + 0.5 - wide, j + 0.5 - wide) - r) / (wide - r); if (d < 1 && BAYER[(j & 3) * 4 + (i & 3)] / 16 < strength * (1 - Math.max(0, d)) ** 1.8 - 0.03) { img.data.set(tone, (j * size + i) * 4); img.data[(j * size + i) * 4 + 3] = 255; } }
+      k.putImageData(img, 0, 0);
       halos.set(id, c);
     }
     g.drawImage(halos.get(id), Math.round(x) - wide, Math.round(y) - wide);
@@ -216,6 +218,12 @@
     if (style === 'f') { rect(g, x, y, w * 0.25, h, light); rect(g, x + w * 0.68, y, w * 0.32 + 0.5, h, dark); return; }
     rect(g, x, y, w, 1, light); rect(g, x + w - Math.max(1, w * 0.06), y + 1, Math.max(1, w * 0.06), h - 1, dark);
     if (style) rect(g, x, y + h - 1, w, 1, dark);
+    if (style === 't' && w > 8) { // Turm: rund gewölbt, vorn hell, hinten gerastert dunkler
+      for (let j = 1; j < h; j++) for (let i = 0; i < w; i++) {
+        const u = dir > 0 ? i / w : 1 - i / w, b = BAYER[((Math.round(y) + j) & 3) * 4 + (i & 3)] / 16;
+        if (b > 0.15 + u * 3.2 || b < (u - 0.86) * 3) rect(g, x + i, y + j, 1, 1, dark); else if (u > 0.6 && u < 0.84 && b < 0.32) rect(g, x + i, y + j, 1, 1, light);
+      }
+    }
     if (style === 'k' && w > 7) for (let i = 1; i < 4; i++) rect(g, x + (w * i) / 4, y + 1, 1, h - 1, dark);
     if (style === 'h') {
       const size = Math.max(1, Math.round(1.1 * px)), gap = Math.max(3, Math.round(2.9 * px)), n = Math.floor((w - 2) / gap);
@@ -283,7 +291,11 @@
     rect(g, x - w / 2 - 2 * scale, y - 1, w + 4 * scale, 1, C.foam);
     if (side && scale > 0.4 && m.deck > 2) {
       const front = x + dir * (w * (m.sub ? 0.48 : 0.45));
-      for (let i = 0; i < 7; i++) rect(g, front - dir * i * 1.3 * scale, y - 1 - (2.2 - i * 0.3) * scale * (0.8 + 0.2 * Math.sin(time * 4 + i)), 1.4 * scale, Math.max(1, (2.2 - i * 0.3) * scale), i % 3 ? C.foam : C.bone);
+      for (let i = -Math.round(1.5 * scale), n = 9 * scale; i < n; i++) { // Bugwelle, jede Spalte einzeln
+        const u = Math.max(0, i / n), h = Math.max(1, (i < 0 ? 1.2 : 2.6 * (1 - u) ** 1.3 + 0.4 * Math.sin(time * 4 + i / scale * 1.4)) * scale), px = front - dir * i;
+        rect(g, px, y - h, 1, h, C.foam); rect(g, px, y - h, 1, Math.max(1, h * 0.3), C.bone); if (h > 4 && i % 3 === 0) rect(g, px, y - h * 0.45, 1, h * 0.3, '#8fb8ac');
+      }
+      for (let i = 0, n = 16 * scale; i < n; i++) if (hash(i + Math.floor(time * 6)) > i / n) rect(g, x - dir * (w / 2 + i), y - 1 - (i < n * 0.3 ? hash(i) * scale : 0), 1, 1 + (i % 2), i % 3 ? C.foam : C.bone); // Kielwasser
     }
   }
 
