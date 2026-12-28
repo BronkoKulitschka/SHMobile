@@ -26,7 +26,7 @@
     sight: { surface: { surface: 3000, scope: 900 }, scope: { surface: 2200, scope: 600 } },
     lock: 1800,
     // Schaden in Rumpfpunkten (craft.js). Wasserbomben treffen nur getauchte Boote, näher dran richtet mehr an.
-    damage: { torpedo: 6, shell: 2 },
+    damage: { torpedo: 6, shell: 2, ram: 3 }, // ram: höchstens so viel bei einem Zusammenstoß
     bomb: { fuse: 6, reload: 5, blast: [[45, 4], [90, 2], [130, 1]], warn: 500 },
     // Sonar: zeigt Boote in der Nähe nur ungefähr und verrät dafür die eigene Richtung
     sonar: { range: 2600, deep: 1500, error: 260, wait: 80, heard: 4000, trace: 24, fresh: 60 },
@@ -90,7 +90,7 @@
   function newArena(slots, { goal, random = Math.random, crafts = {}, chart = null } = {}) {
     WORLD.use(chart);
     const usual = slots.length > 2 ? RULES.zone : RULES.duel, zone = chart ? { ...usual, ...chart.zone } : usual, ships = chart ? trafficOf(chart, zone) : [];
-    const arena = { time: 0, chart, ships, goal: goal ?? (ships.length ? RULES.points.goal : RULES.goal), points: ships.length > 0, zone, spawns: chart ? CHARTS.spawns(zone) : spawnsIn(zone), endAt: null, over: false, random, torpedoes: [], shells: [], charges: [], blasts: [],
+    const arena = { time: 0, chart, ships, goal: goal ?? (ships.length ? RULES.points.goal : RULES.goal), points: ships.length > 0, zone, spawns: chart ? CHARTS.spawns(zone) : spawnsIn(zone), endAt: null, over: false, random, torpedoes: [], shells: [], charges: [], blasts: [], rammed: new Set(),
       players: slots.map((slot) => ({ slot, id: boatId(slot), type: CRAFT.has(crafts[slot]) ? crafts[slot] : 'standard', score: 0, order: 0, events: [] })) };
     for (const p of arena.players) { outfit(p.slot, p.type); place(arena, p); }
     return arena;
@@ -233,15 +233,45 @@
   function harm(arena, hit, by, points) {
     hit.boat.hull = Math.max(0, hit.boat.hull - points);
     if (hit.boat.hull > 0) { if (hit.npc) hit.scared = arena.time + 60; tell(by, 'arcDamage', hit.id); tell(hit, 'arcHurt', by.id); return; }
-    hit.sunkAt = arena.time; hit.sunkBy = by.id; hit.look = null; hit.boat.speed = 0; hit.waypoint = null;
+    sink(arena, hit, by);
     if (!by.npc) by.score += !arena.points ? 1 : hit.npc ? RULES.points.ship : RULES.points.player;
     if (by.score >= arena.goal) arena.endAt = arena.time + RULES.finale;
-    tell(by, 'evHit', hit.id); tell(hit, 'arcSunk', by.id);
+    tell(by, 'evHit', hit.id);
+  }
+  // Das Boot ist verloren. ram: bei einem Zusammenstoß mit other, sonst hat other es versenkt
+  function sink(arena, hit, other, ram = false) {
+    hit.sunkAt = arena.time; hit.sunkBy = other.id; hit.ram = ram; hit.look = null; hit.boat.speed = 0; hit.waypoint = null;
+    tell(hit, ram ? 'arcRammed' : 'arcSunk', other.id);
     for (const o of arena.players) {
       delete o.recorded[hit.id];
       delete o.contacts[hit.id];
-      if (o !== by && o !== hit) tell(o, 'arcOther', hit.id);
+      if (o !== other && o !== hit) tell(o, 'arcOther', hit.id);
     }
+  }
+  // Zusammenstöße schaden beiden Spielern und bringen niemandem Punkte. Frachter und Begleitboote stecken den Stoß weg.
+  function stepRamming(arena) {
+    const all = bodies(arena).filter(alive), hull = (o) => ({ ...o.boat, length: lengthOf(o) });
+    for (const key of arena.rammed.keys()) { const [a, b] = key.split('/').map((id) => all.find((o) => o.id === id)); if (!a || !b || SIM.dist(a.boat, b.boat) > (lengthOf(a) + lengthOf(b)) / 2 + 40) arena.rammed.delete(key); }
+    arena.players.forEach((p, i) => {
+      for (const o of [...arena.players.slice(i + 1), ...arena.ships]) {
+        if (!alive(p) || !alive(o)) continue;
+        const a = hull(p), b = hull(o), hit = SIM.touch(a, b);
+        if (!hit) continue;
+        // Zwei Spieler weichen je zur Hälfte aus, ein Schiff der Karte hält seinen Weg
+        const gap = o.npc ? hit.gap : hit.gap / 2;
+        SIM.shove(p.boat, { ...hit, gap }); if (!o.npc) SIM.shove(o.boat, { x: -hit.x, y: -hit.y, gap });
+        const key = `${p.id}/${o.id}`, points = SIM.clamp(Math.round(SIM.impact(a, b) / 3), 1, RULES.damage.ram);
+        if (arena.rammed.has(key)) continue; // Derselbe Stoß zählt nur einmal
+        arena.rammed.add(key);
+        for (const [me, other] of [[p, o], [o, p]]) {
+          if (me.npc) { me.scared = arena.time + 60; continue; }
+          me.boat.speed = 0; me.boat.throttle = 1; me.waypoint = null; tell(me, 'evRam', other.id);
+          if (arena.endAt !== null || arena.time < p.safeUntil || arena.time < o.safeUntil) continue;
+          me.boat.hull = Math.max(0, me.boat.hull - points);
+          if (!me.boat.hull) sink(arena, me, other, true);
+        }
+      }
+    });
   }
   const open = (arena, p, owner) => arena.endAt === null && p.slot !== owner && alive(p) && arena.time >= p.safeUntil;
   const target = (p) => ({ x: p.boat.x, y: p.boat.y, heading: p.boat.heading, length: lengthOf(p) });
@@ -343,7 +373,8 @@
       hunt(arena, s);
       const to = s.hunt || at, away = SIM.dist(b, to), v = Math.min(RULES.escort.speed, away / 10);
       b.speed = 0;
-      if (away < 15) continue;
+      const prey = s.hunt && player(arena, s.hunt.slot);
+      if (away < 15 || (prey && SIM.isSurfaced(prey) && SIM.dist(prey.boat, b) < SIM.RAM.standoff)) continue; // beschießen statt rammen
       b.heading = SIM.norm(b.heading + SIM.clamp(SIM.angleDiff(SIM.bearing(b, to), b.heading), -9 * dt, 9 * dt));
       const nx = b.x + Math.sin(b.heading * RAD) * v * dt, ny = b.y - Math.cos(b.heading * RAD) * v * dt;
       if (SIM.depthAt(nx, ny) > 4) Object.assign(b, { x: nx, y: ny, speed: v }); else b.heading = SIM.norm(b.heading + 14 * dt);
@@ -381,6 +412,7 @@
       arena.time += dt;
       for (const p of arena.players) { stepPlayer(arena, p, dt); if (alive(p)) stepPlane(arena, p, dt); else p.plane = null; }
       stepTraffic(arena, dt);
+      stepRamming(arena);
       stepTorpedoes(arena, dt); stepShells(arena, dt); stepCharges(arena);
       stepSenses(arena, dt);
       if (arena.endAt !== null && arena.time >= arena.endAt) arena.over = true;
@@ -423,7 +455,7 @@
       blasts: near(arena.blasts, 3000).map((q) => ({ x: r1(q.x), y: r1(q.y), t: r1(q.t), kind: q.kind })),
       recorded: Object.fromEntries(Object.entries(p.recorded).map(([k, v]) => [k, r3(v)])), aim: p.aim,
       suspicion: r3(p.notice), ammo: p.ammo, reload: r1(p.reload / RULES.pace), bombs: p.bombs, bombReload: r1(p.bombReload / RULES.pace), sunk: p.score,
-      arcade: { clock: Math.floor(arena.time / RULES.pace), goal: arena.goal, points: arena.points, won: arena.endAt !== null, down: alive(p) ? 0 : Math.ceil((RULES.down - (arena.time - p.sunkAt)) / RULES.pace), by: p.sunkBy, sonar: Math.ceil(p.sonar / RULES.pace), ping: p.ping && arena.time - p.ping.t < 12 ? p.ping : null, rank: 1 + arena.players.filter((o) => o.score > p.score).length, of: arena.players.length },
+      arcade: { clock: Math.floor(arena.time / RULES.pace), goal: arena.goal, points: arena.points, won: arena.endAt !== null, down: alive(p) ? 0 : Math.ceil((RULES.down - (arena.time - p.sunkAt)) / RULES.pace), by: p.sunkBy, ram: !!p.ram, sonar: Math.ceil(p.sonar / RULES.pace), ping: p.ping && arena.time - p.ping.t < 12 ? p.ping : null, rank: 1 + arena.players.filter((o) => o.score > p.score).length, of: arena.players.length },
     };
   }
   // Meldungen seit dem letzten Abruf
