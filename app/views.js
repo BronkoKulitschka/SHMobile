@@ -1,6 +1,6 @@
 // Die Ansichten: Übersicht (control), Karte, Periskop. Jede zeichnet auf eine niedrig aufgelöste Fläche.
 (function (root) {
-  const { C, BAYER, layer, rect, gradient, line, disc, text, cloud, streak, shade, mix, hash } = ART;
+  const { C, BAYER, layer, rect, gradient, line, disc, text, cloud, streak, puff, halo, tinted, shade, mix, hash } = ART;
   const RAD = Math.PI / 180;
   const cache = {};
   function cached(key, w, h, draw, variant = '') {
@@ -33,11 +33,21 @@
     return now;
   }
   function moon(g, x, y, r) {
-    disc(g, x, y, r + 3, '#3d4d78'); disc(g, x, y, r, '#f3ecd2'); disc(g, x + r * 0.3, y + r * 0.1, r * 0.75, '#fffbea');
+    halo(g, x, y, r + 1, r * 3.2, '#5a6c9c', 0.6); disc(g, x, y, r, '#f3ecd2'); disc(g, x + r * 0.3, y + r * 0.1, r * 0.75, '#fffbea');
     for (const [dx, dy, q] of [[-0.45, -0.2, 0.2], [0.1, 0.45, 0.24], [-0.1, -0.55, 0.13], [0.5, -0.1, 0.14]]) disc(g, x + dx * r, y + dy * r, q * r, '#d3cbb0');
   }
   function stars(g, W, H, day, t, shift = 0) {
-    if (day.stars < 0.1) return;
+    if (day.stars < 0.1 || day.rain > 0.5) return; // Regenwolken verdecken sie
+    if (day.stars > 0.6) { // Milchstraße
+      const w = Math.round(W * 1.3), c = cached('galaxy', w, Math.max(1, Math.round(H)), (k, _, h) => {
+        for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+          const at = h * 0.48 + h * 0.3 * Math.sin(x / w * Math.PI * 2) + 9 * Math.sin(x / w * Math.PI * 10), off = Math.abs(y - at) / (h * 0.17), rift = Math.abs(y - at + 5 * Math.sin(x / w * Math.PI * 14)) < 3 + 2 * Math.sin(x / 9) ? 0.45 : 1, v = (1 - off) * 0.5 * rift * (0.75 + 0.25 * Math.sin(x / 13 + y / 7));
+          if (v > 0.05 && BAYER[(y & 3) * 4 + (x & 3)] / 16 < v) rect(k, x, y, 1, 1, off < 0.4 ? '#3d4c7e' : '#2c3a68');
+          if (off < 1 && hash(x * 7.3 + y * 131.7) > 0.985) rect(k, x, y, 1, 1, '#7c88b0');
+        }
+      }), at = ((Math.round(shift) % w) + w) % w;
+      g.drawImage(c, at, 0); g.drawImage(c, at - w, 0);
+    }
     for (let i = 0; i < 110 * day.stars; i++) {
       const x = ((hash(i) * W * 1.3 + shift) % (W * 1.3) + W * 1.3) % (W * 1.3), y = hash(i + 300) * hash(i + 77) * H, twinkle = Math.sin(t * 1.5 + i * 2.4);
       rect(g, x, y, 1, 1, twinkle > 0.3 ? '#fff0bf' : '#8f98b4');
@@ -89,7 +99,7 @@
     g.drawImage(cached('control', W, H, (k) => {
       gradient(k, 0, water, day.sky); stars(k, W, water * 0.9, day, 0);
       if (day.moon) moon(k, W * 0.24, water * (0.75 - day.moon * 0.4), 11);
-      if (day.sun > -0.9) { disc(k, sunX, sunY, 21, mix(day.sky[4], C.sun, 0.4)); disc(k, sunX, sunY, 19, C.sun); }
+      if (day.sun > -0.9) { halo(k, sunX, sunY, 19, 74, mix(day.sky[4], C.sun, 0.55)); disc(k, sunX, sunY, 21, mix(day.sky[4], C.sun, 0.5)); disc(k, sunX, sunY, 19, C.sun); disc(k, sunX - 1, sunY - 2, 14, '#fffbea'); }
       for (const [x, y, w, seed] of [[0.2, 0.5, 90, 1], [0.62, 0.36, 120, 2], [0.42, 0.7, 54, 3], [0.92, 0.62, 70, 4]]) cloud(k, W * x, water * y, w, seed, day.clouds);
       hills(k, W, water, 22, mix('#9c7088', day.sky[1], 0.45 + day.stars * 0.4), 4); hills(k, W, water, 14, mix('#7a5a78', day.sky[0], 0.4 + day.stars * 0.4), 1);
       gradient(k, water, H - water, [C.sea1, C.sea2, C.sea3, C.sea4, C.sea4].map(deep));
@@ -99,6 +109,15 @@
     for (let i = 0; i < 4 && day.stars < 0.5; i++) { // Möwen
       const x = W + 30 - ((t * (12 + i * 2) + i * 97) % (W + 60)), y = water * (0.42 + i * 0.08) + Math.sin(t * 0.8 + i) * 6, up = Math.floor(t * 4 + i * 1.3) % 3;
       rect(g, x - 5, y - up, 3, 1, C.bone); rect(g, x - 2, y + (up ? 0 : 1), 4, 1, C.bone); rect(g, x + 2, y - up, 3, 1, C.bone); rect(g, x - 2, y + 1, 1, 1, C.lamp);
+    }
+    // Ferne Unterwasserberge, je weiter weg, desto langsamer und blasser
+    for (const [part, high, slow, tone, seed] of [[0.7, 46, 0.12, '#173f47', 3], [0.86, 38, 0.25, '#123139', 8]]) {
+      const c = deep(tone), crest = deep(shade(tone, 0.12)), base = water + (H - water) * part, off = Math.floor(drift * slow);
+      for (let x = 0; x < W; x++) {
+        const u = x + off, y = Math.round(base - high * (0.35 + 0.35 * Math.sin(u / 61 + seed) + 0.22 * Math.sin(u / 23 + seed * 2) + 0.08 * Math.abs(Math.sin(u / 7))));
+        if (y >= H) continue;
+        const fade = Math.min(48, H - y); g.drawImage(ridgeStrip(c), u & 3, 0, 1, fade, x, y, 1, fade); if ((u + y) % 3) rect(g, x, y, 1, 1, crest);
+      }
     }
     const bed = SIM.clamp(SIM.depthAt(b.x, b.y), 4, 90);
     const deepest = H - water - 44, toY = (d) => water + (Math.min(d, 60) / 60) * deepest;
@@ -146,7 +165,7 @@
     if (day.sun > -0.3) glitter(g, sunX, water + 5, water + 40, t, C.sun, 26); else if (day.moon) glitter(g, W * 0.24, water + 5, water + 40, t, '#dfe6f0', 18);
     // Wasserbomben und Explosionen in der Nähe
     for (const q of s.charges || []) { const d = SIM.dist(q, b), age = s.time - q.t; if (d > 700) continue; const x = W / 2 + SIM.clamp(Math.sin(SIM.angleDiff(SIM.bearing(b, q), b.heading) * RAD + Math.PI / 2) * d * 0.5, -W / 2, W / 2), y = water + Math.min(1, age / 8) * deepest; rect(g, x - 3, y - 4, 6, 8, '#6f8180'); rect(g, x - 3, y - 4, 2, 8, '#a9b8b2'); rect(g, x - 3, y - 2, 6, 1, C.ink); rect(g, x - 3, y + 2, 6, 1, C.ink); for (let i = 1; i < 5; i++) rect(g, x + Math.sin(t * 5 + i) * 2, y - 4 - i * 5, 1, 1, C.foam); }
-    for (const q of s.blasts || []) { const d = SIM.dist(q, b), age = (s.time - q.t) / 8; if (d > 900 || age < 0 || age > 1) continue; const x = W / 2 + SIM.clamp(Math.sin(SIM.angleDiff(SIM.bearing(b, q), b.heading) * RAD + Math.PI / 2) * d * 0.5, -W / 2, W / 2), y = q.kind === 'shell' ? water : water + deepest * 0.75; g.globalAlpha = 1 - age; if (age < 0.3) { disc(g, x, y, 8 + age * 60, '#8fc0b2'); disc(g, x, y, 4 + age * 40, C.bone); } for (let i = 0; i < 40; i++) { const a = hash(i) * 6.3, v = Math.sqrt(age) * (18 + 26 * hash(i + 3)); disc(g, x + Math.cos(a) * v, y + Math.sin(a) * v - age * 40, 1 + hash(i + 8) * 2.5, i % 3 ? '#8fc0b2' : C.bone); } g.globalAlpha = 1; }
+    for (const q of s.blasts || []) { const d = SIM.dist(q, b), age = (s.time - q.t) / 8; if (d > 900 || age < 0 || age > 1) continue; const x = W / 2 + SIM.clamp(Math.sin(SIM.angleDiff(SIM.bearing(b, q), b.heading) * RAD + Math.PI / 2) * d * 0.5, -W / 2, W / 2), y = q.kind === 'shell' ? water : water + deepest * 0.75; for (let i = 0; i < 26; i++) { const a = hash(i) * 6.3, v = Math.sqrt(age) * (8 + 34 * hash(i + 3)); puff(g, x + Math.cos(a) * v, y + Math.sin(a) * v * 0.85 - age * 44, 5 + 8 * hash(i + 8) * (1 - age * 0.4), Math.max(0, age * 1.15 - 0.15), ['#f3f6e4', '#8fc0b2', '#4f8a86'], i); } if (age < 0.12) disc(g, x, y, 6 + age * 120, '#fff8e2'); }
     const top = b.depth < 4, bob = Math.sin(t * 1.3) * (top ? 3 : 1.2);
     const x0 = Math.round((W - plan.w) / 2), y0 = Math.round(toY(b.depth) - plan.water + bob);
     Object.assign(berth, { x: x0, y: y0, calm: Math.round(toY(b.depth) - plan.water) });
@@ -177,6 +196,15 @@
     }
     rain(g, W, water, t, day.rain);
     if (day.rain) for (let i = 0; i < 30 * day.rain; i++) { const n = Math.floor(t * 6 + i * 0.37), x = hash(n * 13 + i) * W; rect(g, x - 1, water - 1, 3, 1, C.bone); }
+  }
+  const ridges = new Map();
+  function ridgeStrip(color) {
+    if (!ridges.has(color)) {
+      if (ridges.size > 40) ridges.clear();
+      const c = layer(4, 48), k = c.getContext('2d'); for (let y = 0; y < 48; y++) for (let x = 0; x < 4; x++) if (BAYER[(y & 3) * 4 + x] / 16 < 1 - (y / 48) ** 1.6) rect(k, x, y, 1, 1, color);
+      ridges.set(color, c);
+    }
+    return ridges.get(color);
   }
   // Betretbare Räume: gelber Rahmen und eine Linie zum Schild. signs: Flächen der Schilder in derselben Reihenfolge
   function doors(g, list, signs) {
@@ -232,11 +260,14 @@
     const land = (x) => { const u = (x - towerX) / isle; return Math.abs(u) < 1 ? 40 * Math.pow(1 - u * u, 0.6) + 4 * Math.sin(x / 10) + 1.5 * Math.sin(x / 3.1) : 0; };
     const lampY = water - 132;
     g.drawImage(cached('menu', W, H, (k) => {
-      gradient(k, 0, water, ['#1d2b45', '#33406a', '#5d5f86', '#a07692', '#e59d86']);
+      gradient(k, 0, water, ['#1d2b45', '#33406a', '#5d5f86', '#a07692', '#e59d86', '#f8c48c']);
+      halo(k, W * 0.3, water + 6, 1, Math.min(170, W * 0.42), '#fbd79c', 0.6);
       for (let i = 0; i < 130; i++) rect(k, hash(i) * W, hash(i + 200) * water * 0.6, 1, 1, i % 3 ? '#8f98b4' : C.sun);
       for (const [x, y, w, seed] of [[0.18, 0.72, 100, 5], [0.55, 0.62, 70, 6], [0.38, 0.84, 130, 7]]) cloud(k, W * x, water * y, w, seed);
       hills(k, W, water, 18, '#7f6688', 2); hills(k, W, water, 11, '#5f5075', 5);
       gradient(k, water, H - water, [C.sea1, C.sea2, C.sea3, C.sea4, C.sea4]);
+      for (let i = 0; i < 9; i++) cloud(k, W * (i + 0.5) / 9 + hash(i + 3) * 20, water - 15 - hash(i) * 6, 34 + hash(i + 8) * 40, 30 + i % 7, ['#eebb9c', '#d99a94', '#b98291', '#97748e']);
+      hills(k, W, water, 11, '#5f5075', 5);
     }, water), 0, 0);
     WATER.sea(g, 'menu', W, H - water, water, t * 0.7, ['#8a7f8c', C.sea1, C.sea2, C.sea3, C.sea4], 0, 1, 0);
     for (let i = 0; i < 9; i++) if (Math.sin(t * 1.7 + i * 2.4) > 0.2) { // Funkeln
@@ -296,9 +327,9 @@
     }, water), 0, 0);
     for (let i = 0; i < 7; i++) { // Rauch aus den Schornsteinen
       const k = (t * 0.12 + i / 7) % 1, x = towerX + (i % 2 ? -36 : -68), y = water - land(x) - 24;
-      g.globalAlpha = 0.45 * (1 - k); disc(g, x - k * 16 + Math.sin(k * 7) * 2, y - k * 34, 1 + k * 4, '#8d86a0');
+      puff(g, x - k * 16 + Math.sin(k * 7) * 2, y - k * 34, 1.5 + k * 4, k, ['#b9a9b8', '#8d86a0', '#6d6684'], i);
     }
-    g.globalAlpha = 1;
+    g.globalAlpha = 1; halo(g, towerX, lampY, 5, 24, C.lamp, 0.55);
     glitter(g, towerX, water + 3, water + 50, t, C.lamp, 18);
     SCENES.bow(g, W > 620 ? Math.min((W - 330) / 2, towerX - isle - 310) : (W - 320) / 2, sea, t);
     if (t) for (let i = 0; i < 3; i++) { // Möwen
@@ -570,8 +601,18 @@
   }
 
   // Land von See aus: bewaldeter Kamm, Hang im Abendlicht, Vorhügel und Strand. haze: 0 nah, 1 mittel, 2 fern
-  const LAND = [['#4c5a3c', '#8b9548', '#b79f6c', '#8a7f70'], ['#6b6a70', '#8d8280', '#9a867e', '#7d7678'], ['#a57a86', '#b98291', '#b98291', '#a88592']].map(([color, edge, shore, rock], haze) =>
-    ({ color, edge, shore, rock, front: shade(color, haze ? 0.1 : 0.14), frontEdge: haze ? edge : '#75803f', low: shade(color, haze ? 0.06 : -0.22) }));
+  // Mit der Entfernung geht die Farbe in die des Himmels über, nachts bleibt nur ein Umriss im Mondlicht.
+  let landAt = -1, LAND = null;
+  function landTones(day) {
+    if (landAt === day.step) return;
+    landAt = day.step;
+    const air = mix(mix(day.sky[2], day.sky[4], 0.4), day.sea[1], 0.18), dark = day.stars * 0.72, warm = Math.max(0, 1 - Math.abs(day.sun) * 2.2) * 0.16;
+    const tone = (c, far) => mix(mix(mix(c, day.sky[3], warm), '#141f3d', dark), air, far);
+    LAND = [0, 0.42, 0.72].map((far, haze) => {
+      const [color, edge, shore, rock] = ['#4c5a3c', '#8b9548', '#b79f6c', '#8a7f70'].map((c) => tone(c, far)), low = tone('#33402f', far);
+      return { color, edge, shore, rock, low, front: tone('#5a6a42', far), frontEdge: haze ? edge : tone('#75803f', far), foam: mix(C.foam, '#4a6282', day.stars * 0.6) };
+    });
+  }
   const hazeAt = (away) => (away > 4500 ? 2 : away > 2200 ? 1 : 0);
   // Eine Bildspalte Land. p: h und h2 = Höhe von Kamm und Vorhügel, tree und bush = Bäume darauf, face = Felswand, crack = Zufall für deren Farbe,
   // roll = Lage des Schattens am Vorhügel, chips = helle Stellen im Fels (Versatz in Bildpunkten oder null), foam = Brandung, wet = Farbe des Spiegelbilds oder null
@@ -579,7 +620,7 @@
     const { h, h2 } = p, L = LAND[haze], y = horizon - h + 1;
     // Spiegelbild, nach unten gerastert auslaufend, davor Brandung
     if (p.wet) { const mirror = Math.min(low3, Math.round(h * 0.45)); for (let j = 0; j < mirror; j++) if (BAYER[(j & 3) * 4 + (x & 3)] / 16 > 0.12 + j / mirror * 0.9) rect(g, x, horizon + 2 + j, 1, 1, p.wet); }
-    if (haze < 2 && p.foam) rect(g, x, horizon + 1, 1, haze ? 1 : 2, C.foam);
+    if (haze < 2 && p.foam) rect(g, x, horizon + 1, 1, haze ? 1 : 2, L.foam);
     // Nadelbäume auf dem Kamm
     if (p.tree >= 1 && haze < 2) rect(g, x, y - p.tree, 1, p.tree + 1, L.low);
     rect(g, x, y, 1, h + 1, L.color); rect(g, x, y, 1, Math.max(1, h * 0.05), L.edge);
@@ -669,12 +710,30 @@
     return shore;
   }
 
+  // Farbstich für alles auf dem Wasser. far: 0 nah bis 1 am Rand der Sichtweite. In der Arcade-Runde bleibt es heller, dort tragen Boote keine Lichter
+  const veil = (day, far, bright) => [['#141f3d', day.stars * (bright ? 0.3 : 0.5)], [day.sky[4], 0.26 * far]];
+  // Schiff mit gewelltem Spiegelbild. Beides kommt aus demselben Puffer.
+  let deck = null;
+  function afloat(g, d, low, x, base, k, aspect, t, steps) {
+    const length = low ? 7 : d.length, half = Math.ceil(length * k * 0.5 + 56 * k + 4), up = Math.ceil(66 * k + 4), W = half * 2, w = Math.min(W, 1400);
+    if (!deck || deck.width < w || deck.height < up) deck = layer(Math.max(w, deck?.width || 0), Math.max(up, deck?.height || 0));
+    const q = deck.getContext('2d'); q.clearRect(0, 0, deck.width, deck.height);
+    tinted(steps, () => ART.ship(q, low ? 'mast' : d.kind, length, w / 2, up, k, aspect, t + d.length));
+    const left = Math.round(x) - w / 2;
+    if (!low && k > 0.3) for (let j = 0, deep = Math.min(up, 30 * k); j < deep * 0.6; j++) { // wird nach unten dünner und breiter gewellt
+      if (j / (deep * 0.6) > BAYER[(j & 3) * 4 + 1] / 16 + 0.35) continue;
+      g.globalAlpha = 0.5 * (1 - j / (deep * 0.7)); g.drawImage(deck, 0, up - 1 - Math.floor(j * 1.6), w, 1, left + Math.round(Math.sin(t * 2 + j * 0.8) * (0.6 + j * 0.08)), Math.round(base) + 1 + j, w, 1);
+    }
+    g.globalAlpha = 1;
+    return () => g.drawImage(deck, 0, 0, w, up, left, Math.round(base) - up, w, up);
+  }
+
   // Sinkendes Schiff: Das Heck sackt weg, der Bug hebt sich. Dafür wird das Bild spaltenweise versetzt.
   let tilt = null;
-  function sinkingShip(g, W, H, d, x, base, k, aspect, t, age) {
+  function sinkingShip(g, W, H, d, x, base, k, aspect, t, age, steps) {
     if (!tilt || tilt.width !== W || tilt.height !== H) tilt = layer(W, H);
     const q = tilt.getContext('2d'), dir = Math.sin(aspect * RAD), half = Math.max(Math.abs(dir), 0.15) * d.length * k / 2, slope = Math.min(1, age * 2) * 0.34 * dir;
-    q.clearRect(0, 0, W, H); ART.ship(q, d.kind, d.length, x, base, k, aspect, t + d.length);
+    q.clearRect(0, 0, W, H); tinted(steps, () => ART.ship(q, d.kind, d.length, x, base, k, aspect, t + d.length));
     const drop = age * 34 * k, from = Math.max(0, Math.floor(x - half - 40 * k)), to = Math.min(W, Math.ceil(x + half + 40 * k));
     const wide = Math.min(8, Math.max(1, Math.floor(1 / Math.max(0.01, Math.abs(slope))))), top = Math.max(0, Math.floor(base - 75 * k)), high = Math.min(H, Math.ceil(base) + 2) - top;
     for (let i = from; i < to; i += wide) g.drawImage(tilt, i, top, wide, high, i, top + Math.round(drop - (i - x) * slope), wide, high);
@@ -682,17 +741,44 @@
   // Blick über das eigene Vorschiff, sobald man Richtung Bug schaut
   function foredeck(g, W, H, toX, inFront, b, t) {
     if (!inFront(b.heading)) return;
-    const p = ART.planOf(b.type), x = toX(b.heading), high = Math.min(100, Math.round(H * 0.2)), top = H - high + Math.round(Math.sin(t * 0.9) * 3), wide = p.surface ? 96 : 66, c = p.surface ? '#a08a5b' : C.hull, dark = shade(c, -0.25);
-    for (let y = 0; y < high + 4; y++) {
-      const v = y / high, w = Math.round(wide * Math.pow(v, 0.62));
-      rect(g, x - w, top + y, w * 2, 1, c); rect(g, x - w, top + y, 2, 1, p.surface ? C.bone : C.hullLight); rect(g, x + w - 2, top + y, 2, 1, dark);
-      for (let i = -5; i <= 5; i++) if (Math.abs(i) * 14 * v < w - 3) rect(g, x + i * 14 * v, top + y, 1, 1, dark);
+    const p = ART.planOf(b.type), ship = p.surface, x = Math.round(toX(b.heading)), high = Math.min(110, Math.round(H * 0.22)), top = H - high + Math.round(Math.sin(t * 0.9) * 3), wide = ship ? 100 : 72, half = (v) => Math.round(wide * Math.pow(Math.max(0, v), 0.62));
+    const c = ship ? '#a08a5b' : '#7d958b', light = shade(c, 0.25), dark = shade(c, -0.22), deep = shade(c, -0.45), flank = ship ? '#5d6f72' : C.hullDark, speed = SIM.clamp(Math.abs(b.speed) / 8, 0, 1);
+    // Bugwelle: Schaum läuft beiderseits nach hinten auseinander
+    for (let i = 0; i < 46; i++) {
+      const side = i % 2 ? 1 : -1, q = (t * (0.35 + speed * 0.5) + hash(i)) % 1, out = 6 + q * (10 + 30 * speed) * hash(i + 7);
+      rect(g, x + side * (half(q) + out), top + 4 + q * high, 3 + 9 * q, 1, i % 3 ? C.foam : C.bone);
     }
-    const spray = Math.abs(b.speed) / 8;
-    for (let i = 0; i < 26; i++) { const side = i % 2 ? 1 : -1, q = (t * 1.3 + i / 26) % 1; g.globalAlpha = 1 - q; rect(g, x + side * (3 + q * wide * 0.8), top + q * high * 0.55 - Math.sin(q * 3.1) * 12 * spray, 2, 2, i % 3 ? C.foam : C.bone); } g.globalAlpha = 1;
-    rect(g, x - 1, top - 12, 2, 14, C.boneDark); rect(g, x, top - 12, 8, 5, b.color || C.red);
-    if (b.type !== 'small' && b.type !== 'speedboat') { const y = top + high * 0.5; rect(g, x - 2, y - 26, 4, 24, C.ink); rect(g, x - 1, y - 26, 1, 24, C.hullDark); rect(g, x - 13, y - 6, 26, 14, C.hullDark); rect(g, x - 13, y - 6, 26, 2, C.hullLight); rect(g, x + 9, y - 4, 4, 12, shade(C.hullDark, -0.3)); rect(g, x - 9, y + 8, 18, 3, C.ink); }
-    if (b.type === 'speedboat') for (const side of [-1, 1]) { rect(g, x + side * 40 - 6, top + high * 0.45, 12, high * 0.6, '#4d6863'); rect(g, x + side * 40 - 6, top + high * 0.45, 3, high * 0.6, C.hullLight); disc(g, x + side * 40, top + high * 0.45, 5, C.ink); disc(g, x + side * 40, top + high * 0.45, 3, C.red); }
+    if (speed > 0.15) for (let i = 0; i < 16; i++) { const side = i % 2 ? 1 : -1, q = (t * 1.1 + i / 16) % 1; puff(g, x + side * (4 + half(q * 0.6)), top + 6 + q * high * 0.55 - Math.sin(q * 3.1) * 16 * speed, 3 + 7 * q * speed, 0.15 + q * 0.85, ART.SPRAY, i); }
+    for (let y = 0; y < high + 6; y++) {
+      const v = y / high, w = half(v), wall = Math.round(9 * v), at = top + y, near = 1 / Math.max(0.05, v);
+      rect(g, x - w - wall, at, wall + 1, 1, shade(flank, 0.12)); rect(g, x + w, at, wall + 1, 1, shade(flank, -0.25)); // Bordwand
+      rect(g, x - w, at, w * 2, 1, c);
+      const slat = Math.floor(9 * Math.log(v + 0.12) * 4) !== Math.floor(9 * Math.log(v + 0.12 + 1 / high) * 4), walk = Math.round(w * (ship ? 0.9 : 0.42)); // Querfugen rücken zum Bug hin zusammen
+      if (slat && w > 5) rect(g, x - walk, at, walk * 2, 1, dark);
+      if (!ship) { rect(g, x - walk, at, 1, 1, deep); rect(g, x + walk, at, 1, 1, deep); if (Math.floor(near * 4) % 2 && w > 14) for (const q of [-0.72, 0.68]) rect(g, x + q * w, at, Math.max(2, w * 0.07), 1, deep); } // Laufsteg und Flutschlitze
+      else for (let i = -6; i <= 6; i++) if (Math.abs(i) * 14 * v < w - 3) rect(g, x + i * 14 * v, at, 1, 1, dark);
+      for (let i = Math.round(w * 0.3); i < w; i++) if (BAYER[(at & 3) * 4 + ((x + i) & 3)] / 16 < (i / w - 0.4) * 0.8) rect(g, x + i, at, 1, 1, dark); // Schatten rechts
+      rect(g, x - w, at, 2, 1, light); rect(g, x + w - 2, at, 2, 1, deep);
+    }
+    // Relingstützen mit Draht, nach hinten höher
+    let last = null;
+    for (const v of [0.06, 0.16, 0.3, 0.48, 0.7, 0.95]) {
+      const w = half(v) - 1, y = top + v * high, tall = 5 + 15 * v;
+      for (const side of [-1, 1]) { rect(g, x + side * w, y - tall, v > 0.4 ? 2 : 1, tall, C.boneDark); if (last) line(g, x + side * last[0], last[1], x + side * w, y - tall, side < 0 ? C.bone : C.boneDark); }
+      last = [w, y - tall];
+    }
+    // Bugflagge, Poller und Luke
+    rect(g, x - 1, top - 15, 1, 18, C.bone); rect(g, x, top - 15, 1, 18, C.boneDark); for (let i = 0; i < 10; i++) rect(g, x + 1 + i, top - 15 + Math.sin(i * 0.7 - t * 5) * (i * 0.12), 1, 6, i % 6 < 4 ? b.color || C.red : shade(b.color || C.red, 0.2));
+    for (const side of [-1, 1]) { const y = top + high * 0.24, q = x + side * half(0.24) * 0.66; rect(g, q - 2, y - 4, 4, 5, C.ink); rect(g, q - 2, y - 4, 4, 1, C.hullLight); }
+    disc(g, x, top + high * 0.3, 5, deep); disc(g, x, top + high * 0.3 - 1, 5, C.hullDark); disc(g, x, top + high * 0.3 - 1, 3, C.hull); rect(g, x - 2, top + high * 0.3 - 2, 3, 1, C.hullLight);
+    if (b.type !== 'small' && b.type !== 'speedboat') { // Deckgeschütz von hinten
+      const y = Math.round(top + high * 0.62);
+      disc(g, x, y + 7, 17, deep); disc(g, x, y + 5, 16, C.hullDark); disc(g, x, y + 4, 13, C.hull);
+      for (let i = 0; i < 34; i++) { const w = 1 + Math.round(i / 12); rect(g, x - w, y - 34 + i, w * 2 + 1, 1, C.ink); rect(g, x - w + 1, y - 34 + i, 1, 1, C.hullLight); } rect(g, x - 3, y - 36, 7, 4, C.ink); rect(g, x - 2, y - 35, 2, 1, C.hullLight);
+      rect(g, x - 13, y - 8, 27, 15, C.ink); rect(g, x - 12, y - 7, 25, 13, C.hullDark); rect(g, x - 12, y - 7, 25, 2, C.hullLight); rect(g, x + 8, y - 5, 5, 11, shade(C.hullDark, -0.3)); rect(g, x - 4, y - 5, 9, 9, C.ink); rect(g, x - 3, y - 4, 7, 7, '#8a6226'); rect(g, x - 3, y - 4, 7, 1, C.lamp);
+      for (const side of [-1, 1]) { disc(g, x + side * 17, y + 1, 4, C.ink); disc(g, x + side * 17, y + 1, 3, C.red); rect(g, x + side * 17, y + 1, 1, 1, C.lamp); }
+    }
+    if (b.type === 'speedboat') for (const side of [-1, 1]) { const q = x + side * 40, y = top + high * 0.45; rect(g, q - 7, y, 14, high * 0.6, '#3d5550'); rect(g, q - 6, y, 11, high * 0.6, '#4d6863'); rect(g, q - 6, y, 3, high * 0.6, C.hullLight); for (const o of [0.2, 0.42]) rect(g, q - 7, y + high * o, 14, 2, C.ink); disc(g, q, y, 6, C.ink); disc(g, q, y, 5, C.redDark); disc(g, q - 1, y - 1, 3, C.red); rect(g, q - 2, y - 3, 2, 1, C.redLight); }
   }
 
   // --- Periskop und Brücke ---------------------------------------------------
@@ -705,6 +791,7 @@
   function look(g, W, H, s, t, label) {
     landChanged();
     const b = s.boat, surfaced = SIM.isSurfaced(s);
+    landTones(sky(s.time));
     if (!SIM.canLook(s)) {
       gradientDeep(g, W, H);
       for (let i = 0; i < 90; i++) rect(g, (i * 47 + t * 6) % W, (i * 31 + t * (4 + (i % 3) * 2)) % H, 1 + (i % 7 === 0), 1, i % 5 ? '#3f7674' : '#7fae9f');
@@ -721,8 +808,13 @@
     if (day.sun > -0.9 && inFront(70)) {
       const x = toX(70), r = 16 * scope.zoom, y = horizon - 5 - day.sun * H * 0.34;
       g.save(); g.beginPath(); g.rect(0, 0, W, horizon); g.clip();
-      disc(g, x, y, r * 1.12, mix(day.sky[4], C.sun, 0.4)); disc(g, x, y, r, C.sun);
+      halo(g, x, y, r, r * 3.4, mix(day.sky[4], C.sun, 0.55)); disc(g, x, y, r * 1.1, mix(day.sky[4], C.sun, 0.5)); disc(g, x, y, r, C.sun); disc(g, x - r * 0.06, y - r * 0.1, r * 0.74, '#fffbea');
       g.restore();
+    }
+    const far = day.clouds.map((c, i) => mix(c, day.sky[4], 0.45 + i * 0.06)); // Wolkenbank am Horizont, im Dunst blasser
+    for (let i = 0; i < 30; i++) {
+      const brg = i * 12 + hash(i + 40) * 9 + s.time * 0.002; if (!inFront(brg)) continue;
+      const wide = (26 + hash(i + 50) * 46) * Math.sqrt(scope.zoom); cloud(g, toX(brg), horizon - wide * 0.17 - H * 0.03 * hash(i + 60), wide, 30 + i % 7, far);
     }
     for (let i = 0; i < 18; i++) {
       const brg = i * 20 + Math.sin(i * 9) * 8 + s.time * 0.004;
@@ -789,21 +881,15 @@
         if (age > SIM.SINK_SECONDS) continue;
         const aspect = SIM.angleDiff(x.heading, brg), sx = toX(brg);
         if (hit && !clear(hit, th.d, sx, d.length * k * 0.6)) continue;
+        const steps = veil(day, SIM.clamp(th.d / 4500, 0, 1), !!s.arcade), show = age ? null : afloat(g, d, x.low, sx, base, k, aspect, t, steps);
         g.save(); g.beginPath();
         if (hit) open(g, hit, th.d, Math.round(base)); else g.rect(0, 0, W, Math.round(base));
         g.clip();
-        if (age) sinkingShip(g, W, H, d, sx, base, k, aspect, t, age / SIM.SINK_SECONDS);
-        else ART.ship(g, x.low ? 'mast' : d.kind, x.low ? 7 : d.length, sx, base, k, aspect, t + d.length);
+        if (age) sinkingShip(g, W, H, d, sx, base, k, aspect, t, age / SIM.SINK_SECONDS, steps); else show();
         g.restore();
         if (!age && !x.low && x.hurt > 0.15) ART.smoke(g, sx - Math.sin(aspect * RAD) * d.length * 0.15 * k, base - 9 * k, k, t * 2 + d.length, Math.min(1, x.hurt + 0.3));
         if (!age && !x.low && !s.arcade && day.dim > 0.08) lights.push([sx + Math.sin(aspect * RAD) * d.length * 0.08 * k, base - 24 * k, k, C.lamp], [sx - Math.sin(aspect * RAD) * d.length * 0.46 * k, base - 11 * k, k, '#ff7a5c'], [sx + Math.sin(aspect * RAD) * d.length * 0.44 * k, base - 12 * k, k, '#8fe0a4']);
-        if (!age && !x.low && k > 0.3) { // Spiegelbild
-          const wide = Math.max(Math.abs(Math.sin(SIM.angleDiff(x.heading, brg) * RAD)), 0.15) * d.length * k, tone = (ART.SHIPS[d.kind] || {}).side || C.ink;
-          g.globalAlpha = 0.45;
-          for (let j = 0; j < 9 * k; j += 2) { const w = wide * (0.96 - j / (14 * k)) * (0.75 + 0.25 * hash(j)); rect(g, toX(brg) - w / 2 + Math.sin(t * 2 + j) * 2, Math.round(base) + 1 + j, w, 1, tone); }
-          g.globalAlpha = 1;
-        }
-        if (age) ART.sinking(g, toX(brg), base, k, age);
+        if (age) tinted(steps, () => ART.sinking(g, toX(brg), base, k, age));
       }
     }
 
@@ -866,26 +952,20 @@
     courseMark(g, H, horizon, toX, inFront, s, t);
     if (glass) g.drawImage(cached('glasses', W, H, binoculars), 0, 0);
     else if (surfaced) {
-      foredeck(g, W, H, toX, inFront, b, t);
-      // Reling, Rettungsring und Deck
-      const y = H - 40 + Math.round(Math.sin(t * 0.9) * 4);
-      for (let x = 16; x < W; x += 52) { rect(g, x, y - 2, 4, 40, C.boneDark); rect(g, x, y - 2, 1, 40, C.bone); rect(g, x + 3, y - 2, 1, 40, '#8f8569'); rect(g, x - 1, y - 3, 6, 3, C.bone); }
-      rect(g, 0, y, W, 4, C.bone); rect(g, 0, y, W, 1, '#fff8e2'); rect(g, 0, y + 3, W, 1, C.boneDark); rect(g, 0, y + 17, W, 2, C.boneDark); rect(g, 0, y + 17, W, 1, C.bone);
-      const bx = Math.round(W * 0.86), by = y + 13;
-      disc(g, bx, by, 12, C.ink); disc(g, bx, by, 11, C.bone); for (const [dx, dy] of [[-9, -2], [6, -2], [-2, -10], [-2, 6]]) rect(g, bx + dx, by + dy, 5, 5, C.red); disc(g, bx, by, 6, C.ink); disc(g, bx, by, 5, C.sea2);
-      rect(g, 0, y + 28, W, 24, C.hullDark); rect(g, 0, y + 28, W, 1, C.hullLight); rect(g, 0, y + 29, W, 2, C.hull); for (let x = 5; x < W; x += 13) rect(g, x, y + 33, 1, 1, C.hullLight);
+      tinted(veil(day, 0, !!s.arcade), () => {
+        foredeck(g, W, H, toX, inFront, b, t);
+        // Reling, Rettungsring und Deck
+        const y = H - 40 + Math.round(Math.sin(t * 0.9) * 4);
+        for (let x = 16; x < W; x += 52) { rect(g, x, y - 2, 4, 40, C.boneDark); rect(g, x, y - 2, 1, 40, C.bone); rect(g, x + 3, y - 2, 1, 40, '#8f8569'); rect(g, x - 1, y - 3, 6, 3, C.bone); }
+        rect(g, 0, y, W, 4, C.bone); rect(g, 0, y, W, 1, '#fff8e2'); rect(g, 0, y + 3, W, 1, C.boneDark); rect(g, 0, y + 17, W, 2, C.boneDark); rect(g, 0, y + 17, W, 1, C.bone);
+        const bx = Math.round(W * 0.86), by = y + 13;
+        disc(g, bx, by, 12, C.ink); disc(g, bx, by, 11, C.bone); for (const [dx, dy] of [[-9, -2], [6, -2], [-2, -10], [-2, 6]]) rect(g, bx + dx, by + dy, 5, 5, C.red); disc(g, bx, by, 6, C.ink); disc(g, bx, by, 5, C.sea2);
+        rect(g, 0, y + 28, W, 24, C.hullDark); rect(g, 0, y + 28, W, 1, C.hullLight); rect(g, 0, y + 29, W, 2, C.hull); for (let x = 5; x < W; x += 13) rect(g, x, y + 33, 1, 1, C.hullLight);
+      });
     } else {
       g.drawImage(cached('mask', W, H, (k) => {
-        const r = Math.min(W, H) / 2 - 6, ry = Math.min(H / 2 - 6, r * 1.25), rx = Math.min(W / 2 - 6, r * 1.25), img = k.createImageData(W, H);
-        const tones = [C.ink, '#0b181b', C.redDark, C.red, '#1c3a3f'].map(ART.rgb);
-        for (let y = 0, o = 0; y < H; y++) for (let x = 0; x < W; x++, o += 4) {
-          const v = Math.hypot((x + 0.5 - W / 2) / rx, (y + 0.5 - H / 2) / ry), out = (v - 1) * rx, b = BAYER[(y & 3) * 4 + (x & 3)] / 16;
-          // Zum Rand hin gerasterter Schatten, dann Metallring
-          if (out < 0 && b >= (v - 0.955) / 0.06) continue;
-          const c = out < 0 ? tones[1] : out < 1.5 ? tones[1] : out < 4 ? (y < H / 2 ? tones[3] : tones[2]) : out < 5.5 ? tones[1] : b < 0.12 ? tones[4] : tones[0];
-          img.data[o] = c[0]; img.data[o + 1] = c[1]; img.data[o + 2] = c[2]; img.data[o + 3] = 255;
-        }
-        k.putImageData(img, 0, 0);
+        const r = Math.min(W, H) / 2 - 6, ry = Math.min(H / 2 - 6, r * 1.25), rx = Math.min(W / 2 - 6, r * 1.25);
+        housing(k, W, H, (x, y) => { const v = Math.hypot((x - W / 2) / rx, (y - H / 2) / ry); return [(v - 1) * rx, v >= 1 ? 9 : (v - 0.955) / 0.06, Math.atan2(y - H / 2, x - W / 2)]; }, [C.red, C.redDark, C.redLight]);
       }), 0, 0);
     }
     const mx = Math.round(W / 2), my = Math.round(H / 2), aim = s.aim, ok = aim && aim.close;
@@ -908,16 +988,32 @@
     if (inFront(b.heading)) { const x = toX(b.heading); for (let i = 0; i < 10; i++) rect(g, x - i, H - 30 + i, i * 2 + 1, 1, i < 2 ? '#e88a6c' : C.redLight); }
     OPTICS.drum(g, W, H, s);
   }
-  // Fernglas: zwei überlappende Kreise mit weichem, gerastertem Rand
-  function binoculars(k, W, H) {
-    const r = Math.min(W * 0.37, H / 2 - 5), off = Math.min(r * 0.62, W / 2 - 3 - r), img = k.createImageData(W, H), tones = [C.ink, '#0b181b', '#1c3a3f'].map(ART.rgb);
+  // Gehäuse um das Bild von Sehrohr und Fernglas: gerasterter Schatten am Rand, lackierter Ring mit Schrauben, Riffelung, dahinter genarbtes Metall.
+  // shape(x, y): [Abstand vom Bildrand in Bildpunkten, Schattenanteil im Bild ab 0, Winkel]
+  function housing(k, W, H, shape, [ring, low, high]) {
+    const img = k.createImageData(W, H), black = ART.rgb('#0b181b'), tones = [ring, low, high, '#1c3a3f', C.ink, '#0f2024', '#17302f', '#c08a3e', '#2c4a4c'].map(ART.rgb);
     for (let y = 0, o = 0; y < H; y++) for (let x = 0; x < W; x++, o += 4) {
-      const out = Math.hypot(Math.abs(x + 0.5 - W / 2) - off, y + 0.5 - H / 2) - r, b = BAYER[(y & 3) * 4 + (x & 3)] / 16;
-      if (out < 0 && b >= (out + 9) / 10) continue;
-      const c = out < 1.5 ? tones[1] : out < 3 ? tones[2] : out < 5 ? tones[1] : tones[0];
+      const [out, soft, a] = shape(x + 0.5, y + 0.5), b = BAYER[(y & 3) * 4 + (x & 3)] / 16, lit = -Math.sin(a) * 0.8 - Math.cos(a) * 0.35;
+      if (out < 0 && b >= soft) continue;
+      let c = black;
+      if (out >= 1.5 && out < 4.5) c = lit > 0.55 + b * 0.3 ? tones[2] : lit > -0.2 + b * 0.4 ? tones[0] : tones[1];
+      else if (out >= 5.5 && out < 13) { // Kragen mit Riffelung und Schrauben
+        const n = a / Math.PI * 36, screw = Math.abs((a / Math.PI * 6) % 1);
+        c = Math.min(screw, 1 - screw) < 0.022 && out > 7 && out < 11 ? tones[7] : (Math.floor(n * 2) & 1) ? tones[3] : tones[5];
+        if (lit > 0.6 + b * 0.5 && c === tones[3]) c = tones[8];
+      } else if (out >= 14) c = b < 0.1 + 0.1 * lit ? tones[3] : ((x * 3 + y * 5) % 11 === 0) ? tones[5] : out > 60 + b * 80 ? tones[5] : tones[4];
       img.data[o] = c[0]; img.data[o + 1] = c[1]; img.data[o + 2] = c[2]; img.data[o + 3] = 255;
     }
     k.putImageData(img, 0, 0);
+  }
+  // Fernglas: zwei überlappende Kreise, unten das Gelenk mit der Rändelschraube
+  function binoculars(k, W, H) {
+    const r = Math.min(W * 0.37, H / 2 - 5), off = Math.min(r * 0.62, W / 2 - 3 - r), mid = Math.round(W / 2), y0 = Math.round(H / 2 + Math.sqrt(Math.max(0, r * r - off * off)) + 16);
+    housing(k, W, H, (x, y) => { const dx = Math.abs(x - W / 2) - off, out = Math.hypot(dx, y - H / 2) - r; return [out, (out + 9) / 10, Math.atan2(y - H / 2, x < W / 2 ? -dx : dx)]; }, ['#2c4a4c', '#1c3a3f', '#5e7a74']);
+    if (y0 + 40 > H) return;
+    for (let y = 0; y < Math.min(64, H - y0 - 34); y++) { const w = 13 - Math.round(3 * Math.sin(y / 64 * Math.PI)); rect(k, mid - w - 1, y0 + y, w * 2 + 2, 1, '#0b181b'); rect(k, mid - w, y0 + y, w * 2, 1, '#1c3a3f'); rect(k, mid - w, y0 + y, 3, 1, '#2c4a4c'); rect(k, mid + w - 4, y0 + y, 4, 1, '#0f2024'); }
+    for (let y = 0; y < 22 && y0 + 18 + y < H - 34; y++) for (let i = -17; i < 17; i++) rect(k, mid + i, y0 + 18 + y, 1, 1, y === 0 || y === 21 ? '#0b181b' : i % 3 === 0 ? '#0f2024' : i < -8 ? '#5e7a74' : i < 6 ? '#2c4a4c' : '#1c3a3f');
+    disc(k, mid, y0 + 6, 4, '#0b181b'); disc(k, mid, y0 + 6, 3, '#c08a3e'); rect(k, mid - 2, y0 + 6, 5, 1, '#6f4a1e');
   }
   // Roter Wimpel am Horizont: Dorthin soll das Boot fahren
   function courseMark(g, H, horizon, toX, inFront, s, t) {

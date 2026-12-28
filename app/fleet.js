@@ -1,7 +1,7 @@
 // Spielbare Fahrzeuge: Schnittbilder für die Zentrale und Modelle von außen. Alles wird im Code gezeichnet.
 // Neue Typen brauchen einen Eintrag in PLANS (Schnittbild) und in MODELS (von außen).
 (function (root) {
-  const { C, BAYER, SHIPS, submarine, part, layer, rect, shade, line, disc, text, hash, ship } = ART;
+  const { C, BAYER, SHIPS, submarine, part, layer, rect, shade, line, disc, text, hash, ship, puff } = ART;
   const STEEL = '#a9a08a', WOOD = '#8a5a3c', SKIN = '#e8b48c', BOATS = '#e8dcc0';
 
   // --- Räume ----------------------------------------------------------------
@@ -176,6 +176,9 @@
     for (let x = -Math.round(p.stern * 0.67); x <= p.nose * 0.65; x += 7) rect(g, CX + x, water - high + 4, 3, 1, dark); // Flutschlitze
     for (let x = -Math.round(p.stern * 0.75); x <= p.nose * 0.75; x += 6) rect(g, CX + x, keel - 6, 1, 1, C.redLight); // Nieten
     for (const y of [4, 10]) rect(g, CX + p.nose - 13, water + y, 8, 2, dark); // Torpedorohre
+    for (let x = -Math.round(p.stern * 0.86), i = 0; x < p.nose * 0.84; x += 19, i++) for (let y = water - high + 7; y < keel - 3; y++) { const [left, right] = row(y); if (CX + x > left + 2 && CX + x < right - 3) { rect(g, CX + x, y, 1, 1, y < red ? dark : shade(C.redDark, -0.2)); if (y % 4 === 0 && y < red) rect(g, CX + x + 1, y, 1, 1, light); } }
+    for (let i = 0; i < 16; i++) { const x = Math.round((hash(i + 3) - 0.5) * w * 0.86), y = water - high + 5 + Math.round(hash(i + 20) * 3), long = 3 + hash(i + 31) * 7, [left, right] = row(y); if (CX + x > left + 3 && CX + x < right - 3) for (let j = 0; j < long; j++) if (hash(i * 9 + j) > 0.3) rect(g, CX + x, y + j, 1, 1, '#8a5f4a'); }
+    for (let i = 0; i < 4; i++) { rect(g, CX + p.nose - 30, water + 2 + i * 4, 3 - (i % 2), 1, C.bone); rect(g, CX - p.stern + 26, water + 2 + i * 4, 3 - (i % 2), 1, C.bone); } // Tiefgangsmarken
   }
   function deckGun(g, x, deck, dir) {
     rect(g, x - 3, deck - 3, 7, 3, C.hullDark); rect(g, x - 4, deck - 8, 9, 6, C.hull); rect(g, x - 4, deck - 8, 9, 1, C.hullLight); rect(g, x + (dir > 0 ? 3 : -4), deck - 8, 2, 6, shade(C.hull, -0.25));
@@ -243,8 +246,7 @@
   // Schnorchel hinten am Turm: reicht bis knapp über die Wasserlinie bei y = surface, oben bläst der Diesel ab
   function snorkel(g, ox, oy, type, surface, time) {
     const p = planOf(type), x = Math.round(ox) + p.cx + p.tower[0] + 4, foot = Math.round(oy) + p.cy - p.r + 9 - p.tower[2], top = Math.min(surface - 9, foot - 6);
-    for (let i = 0; i < 8; i++) { const k = (time * 0.35 + i / 8) % 1; g.globalAlpha = 0.5 * (1 - k); disc(g, x - 3 - k * 26, top + 1 - k * 12 + Math.sin(i + k * 5) * 1.5, 1.5 + k * 3.5, '#5a566a'); }
-    g.globalAlpha = 1;
+    for (let i = 11; i >= 0; i--) { const age = time * 4.2, k = (i + age % 1) / 12, n = Math.floor(age) - i; puff(g, x - 3 - k * 34, top - k * 15 + Math.sin(n + k * 5) * 1.5, 2 + k * 5, k, ART.SMOKE, n); }
     rect(g, x, top, 5, foot - top + 4, C.hullDark); rect(g, x, top, 1, foot - top + 4, C.hullLight);
     for (let y = top + 12; y < foot; y += 9) rect(g, x, y, 5, 1, C.boneDark);
     rect(g, x - 2, top - 3, 9, 5, C.hull); rect(g, x - 2, top - 3, 9, 1, C.hullLight); rect(g, x + 5, top - 1, 2, 2, C.ink); rect(g, x - 4, top, 3, 2, C.redDark);
@@ -261,8 +263,7 @@
     }
     if (p.surface && type !== 'speedboat') { // Schornsteinrauch
       const [fx, fy] = type === 'corvette' ? [-19, 36] : [-68, 25];
-      for (let i = 0; i < 9; i++) { const k = (time * (spinning ? 0.3 : 0.15) + i / 9) % 1; g.globalAlpha = 0.45 * (1 - k); disc(g, cx + fx - k * 40, cy + p.deck - fy - k * 26 + Math.sin(i + k * 5) * 2, 2 + k * 5, '#5a566a'); }
-      g.globalAlpha = 1;
+      for (let i = 13; i >= 0; i--) { const age = time * (spinning ? 4.2 : 2.1), k = (i + age % 1) / 14, n = Math.floor(age) - i; puff(g, cx + fx - k * 52, cy + p.deck - fy - 2 - k * 30 + Math.sin(n + k * 5) * 2, 3 + k * 7, k, ART.SMOKE, n); }
     }
     g.drawImage(drawn(type, color), ox, oy);
     p.rooms.forEach(([kind, x, w, dy = 0], n) => {

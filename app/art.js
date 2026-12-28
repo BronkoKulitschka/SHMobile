@@ -9,7 +9,17 @@
   };
   const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
   const layer = (w, h) => { const c = document.createElement('canvas'); c.width = Math.max(1, w); c.height = Math.max(1, h); return c; };
-  function rect(g, x, y, w, h, color) { g.fillStyle = color; g.fillRect(Math.round(x), Math.round(y), Math.max(1, Math.round(w)), Math.max(1, Math.round(h))); }
+  // Einfärbung für Dunst und Nacht: Innerhalb von tinted() mischt jede Zeichenfunktion ihre Farbe damit. Lampenlicht bleibt hell.
+  // steps: [[Farbe, Anteil 0 bis 1], …]
+  let tint = null;
+  const GLOWS = new Set(['#ffd27a', '#fff0bf', '#ff7a5c', '#ff9a5c', '#fff8e2']);
+  const hue = (c) => (tint && c.length === 7 && !GLOWS.has(c) ? tint.reduce((a, [to, k]) => mix(a, to, k), c) : c);
+  function tinted(steps, draw) {
+    const before = tint, list = steps.map(([to, k]) => [to, Math.round(k * 20) / 20]).filter((q) => q[1] > 0);
+    tint = list.length ? list : null;
+    try { draw(); } finally { tint = before; }
+  }
+  function rect(g, x, y, w, h, color) { g.fillStyle = tint ? hue(color) : color; g.fillRect(Math.round(x), Math.round(y), Math.max(1, Math.round(w)), Math.max(1, Math.round(h))); }
 
   const rgb = (c) => { const n = parseInt(c.slice(1), 16); return [n >> 16, (n >> 8) & 255, n & 255]; };
   // Fester Zufallswert von 0 bis 1, damit Details bei jedem Bild am selben Platz bleiben
@@ -48,11 +58,11 @@
   function line(g, x0, y0, x1, y1, color, dash = 0, size = 1) {
     x0 = Math.round(x0); y0 = Math.round(y0); x1 = Math.round(x1); y1 = Math.round(y1);
     const n = Math.min(4000, Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0), 1)), o = size >> 1;
-    g.fillStyle = color;
+    g.fillStyle = tint ? hue(color) : color;
     for (let i = 0; i <= n; i++) if (!dash || i % (dash * 2) < dash) g.fillRect(Math.round(x0 + ((x1 - x0) * i) / n) - o, Math.round(y0 + ((y1 - y0) * i) / n) - o, size, size);
   }
   function disc(g, x, y, r, color) {
-    x = Math.round(x); y = Math.round(y); g.fillStyle = color;
+    x = Math.round(x); y = Math.round(y); g.fillStyle = tint ? hue(color) : color;
     if (r < 1) return g.fillRect(x, y, 1, 1);
     for (let j = -Math.floor(r); j <= r; j++) { const h = Math.round(Math.sqrt(r * r - j * j)); g.fillRect(x - h, y + j, h * 2 + 1, 1); }
   }
@@ -92,6 +102,41 @@
   // Schleierwolke: lange, dünne Streifen
   function streak(g, x, y, w, seed, color) {
     for (let i = 0; i < 5; i++) { const long = w * (0.35 + 0.65 * hash(seed + i)), at = x + (hash(seed * 3 + i) - 0.5) * w * 0.5; rect(g, at - long / 2, y + i * 2, long, 1, color); if (hash(seed + i * 2) > 0.4) rect(g, at - long * 0.3, y + i * 2 + 1, long * 0.5, 1, color); }
+  }
+
+  // Ein Ballen Rauch oder Gischt: Licht von links oben, ausgefranster Rand, löst sich mit age (0 bis 1) gerastert auf.
+  // tones: [hell, mittel, dunkel]
+  const SMOKE = ['#8a8296', '#5f5a6c', '#413e4e'], SOOT = ['#6a6472', '#45414e', '#2c2a35'], FIRE = ['#ffe9a8', '#ff9a5c', '#a5482f'], SPRAY = ['#fbf6e4', '#cfe3d2', '#8fb8ac'];
+  const puffs = new Map();
+  function puff(g, x, y, r, age, tones = SMOKE, seed = 0) {
+    if (age >= 1 || r <= 0) return;
+    r = r < 12 ? Math.round(r * 2) / 2 : Math.round(r / 3) * 3;
+    if (r < 1.5) { if (hash(seed * 7 + 3) > age) rect(g, x, y, Math.max(1, r), Math.max(1, r), tones[1]); return; }
+    const fade = Math.max(0, Math.floor(age * 8)), kind = Math.abs(Math.floor(seed)) % 3, list = tint ? tones.map(hue) : tones, id = `${r}/${fade}/${kind}/${list}`;
+    if (!puffs.has(id)) {
+      if (puffs.size > 700) puffs.clear();
+      const size = Math.ceil(r * 2.4) + 2, c = layer(size, size), k = c.getContext('2d'), m = size / 2;
+      for (let j = 0; j < size; j++) for (let i = 0; i < size; i++) {
+        const dx = (i + 0.5 - m) / r, dy = (j + 0.5 - m) / r, a = Math.atan2(dy, dx), q = Math.hypot(dx, dy) / (0.9 + 0.12 * Math.sin(a * 3 + kind * 2) + 0.08 * Math.sin(a * 7 + kind * 4)), b = BAYER[(j & 3) * 4 + (i & 3)] / 16;
+        if (q >= 1 || b < fade / 8 * (0.55 + 0.6 * q)) continue;
+        const v = -dx * 0.5 - dy * 0.75 + 0.3 * Math.sin(dx * 5 + kind) * Math.sin(dy * 5 + 1) + (b - 0.5) * 0.4;
+        k.fillStyle = list[v > 0.32 ? 0 : v > -0.3 ? 1 : 2]; k.fillRect(i, j, 1, 1);
+      }
+      puffs.set(id, c);
+    }
+    const c = puffs.get(id); g.drawImage(c, Math.round(x - c.width / 2), Math.round(y - c.height / 2));
+  }
+  // Lichthof um Sonne, Mond oder Lampe: nach außen dünner gerastert. r: Scheibe, wide: Reichweite
+  const halos = new Map();
+  function halo(g, x, y, r, wide, color, strength = 0.7) {
+    r = Math.round(r); wide = Math.round(wide); const id = `${r}/${wide}/${color}/${strength}`;
+    if (!halos.has(id)) {
+      if (halos.size > 24) halos.clear();
+      const c = layer(wide * 2, wide * 2), k = c.getContext('2d'); k.fillStyle = color;
+      for (let j = 0; j < wide * 2; j++) for (let i = 0; i < wide * 2; i++) { const d = (Math.hypot(i + 0.5 - wide, j + 0.5 - wide) - r) / (wide - r); if (d < 1 && BAYER[(j & 3) * 4 + (i & 3)] / 16 < strength * (1 - Math.max(0, d)) ** 1.8 - 0.03) k.fillRect(i, j, 1, 1); }
+      halos.set(id, c);
+    }
+    g.drawImage(halos.get(id), Math.round(x) - wide, Math.round(y) - wide);
   }
 
   // Aufbauten in Schiffslängen-Anteilen: [Mitte x (-0.5 Heck … 0.5 Bug), Breite, Unterkante m, Höhe m, Farbe, Art]
@@ -189,13 +234,10 @@
     const m = SHIPS[kind], sin = Math.sin(aspect * Math.PI / 180), dir = sin >= 0 ? 1 : -1;
     const beam = length * 0.15, w = Math.max(3, Math.round(Math.max(Math.abs(sin) * length, beam) * scale));
     const deck = Math.max(1, Math.round(m.deck * scale)), side = Math.abs(sin) * length > beam;
-    for (const f of m.funnel) for (let i = 0; i < 14; i++) {
-      const t = ((time * 0.09 + i / 14) % 1), r = (0.9 + t * 4.2) * scale;
-      if (r < 0.6 && i % 3) continue;
-      const sx = x + dir * f * w - dir * t * 44 * scale, sy = y - (30 + t * 20 + Math.sin(i * 4 + time * 0.4) * 2 * t) * scale;
-      g.globalAlpha = 0.5 * (1 - t);
-      disc(g, sx, sy, r, '#4c4a5e');
-      if (r > 2) disc(g, sx - r * 0.25, sy - r * 0.35, r * 0.5, '#7d7488');
+    for (const f of m.funnel) for (let i = 17; i >= 0; i--) { // Schornsteinrauch, ältester Ballen zuerst
+      const age = time * 1.44, t = (i + age % 1) / 18, n = Math.floor(age) - i, r = (1.7 + t * 4.6) * scale;
+      if (r < 0.7 && i % 2) continue;
+      puff(g, x + dir * f * w - dir * t * 52 * scale, y - (29 + Math.sqrt(t) * 20 + Math.sin(n * 4 + time * 0.4) * 2 * t) * scale, r, t, SMOKE, n);
     }
     if (side && scale > 0.35) { g.globalAlpha = 0.55; for (const [a, ha, b, hb] of m.rig) line(g, x + dir * a * w, y - ha * scale, x + dir * b * w, y - hb * scale, '#3a3f45'); }
     g.globalAlpha = 1;
@@ -245,50 +287,55 @@
     }
   }
 
-  // Wassersäule nach einer Wasserbombe oder einem Fehlschuss. age: 0 bis 1
+  // Wassersäule nach einer Wasserbombe oder einem Fehlschuss: steigender Strahl, der oben aufplatzt und als Schleier zurückfällt. age: 0 bis 1
   function splash(g, x, y, scale, age, high = 30) {
-    const h = Math.sin(Math.min(1, age * 1.15) * Math.PI) * high * scale;
-    if (h > 0) {
-      // Schmaler Strahl in der Mitte, ausgefranster Fuß, dunklere Schlieren
-      const half = high * 0.36 * scale, step = half > 24 ? 2 : 1;
-      for (let i = -Math.ceil(half); i <= half; i += step) {
-        const u = Math.abs(i) / Math.max(1, half), n = Math.round(i / step), rag = hash(n + 400), top = h * (0.74 * Math.exp(-u * u * 9) + 0.26 * (1 - u)) * (0.78 + 0.3 * rag);
-        if (top < 1) continue;
-        rect(g, x + i, y - top, step, top, u > 0.6 ? '#8fb8ac' : rag > 0.7 ? C.bone : rag > 0.3 ? C.foam : '#a9cbbd');
-        if (top > 8) { rect(g, x + i, y - top, step, Math.min(3, top * 0.1), C.bone); for (let q = 0; q < 2; q++) rect(g, x + i, y - top * (0.15 + 0.6 * hash(n * 3 + q)), step, top * 0.12, '#7ea99e'); rect(g, x + i, y - 2, step, 2, C.bone); }
-      }
+    const h = Math.sin(Math.min(1, age * 1.15) * Math.PI) * high * scale, late = Math.max(0, (age - 0.45) / 0.5);
+    g.save(); g.beginPath(); g.rect(x - high * scale * 2, y - high * scale * 2, high * scale * 4, high * scale * 2 + 1); g.clip();
+    if (h > 1) for (let i = 0; i < 26; i++) {
+      const u = 1 - (i + 0.5) / 26, side = hash(i + 400) * 2 - 1, wide = high * scale * (0.05 + 0.2 * (1 - u) ** 2 + 0.13 * age * u);
+      puff(g, x + side * wide, y - h * u, high * scale * (0.055 + 0.09 * (1 - u) + 0.05 * age), late * (0.4 + 0.6 * u), SPRAY, i);
     }
-    for (let i = 0; i < 16; i++) { const a = hash(i) * 6.3, d = age * high * (0.5 + hash(i + 9)); rect(g, x + Math.cos(a) * d * scale, y - Math.sin(age * 3.1) * high * hash(i + 4) * 1.2 * scale, Math.min(3, scale), Math.min(3, scale), i % 3 ? C.bone : C.foam); }
-    for (let i = 0; i < 14; i++) { const wide = (0.3 + age) * high; rect(g, x + (hash(i + 60) - 0.5) * 2 * wide * scale, y + hash(i + 70) * 4 * scale, (3 + hash(i) * 5) * scale, Math.min(2, Math.max(1, 0.5 * scale)), i % 3 ? C.foam : C.bone); }
+    g.restore();
+    const dot = Math.max(1, Math.min(3, scale));
+    for (let i = 0; i < 26; i++) { const a = (hash(i) - 0.5) * 2.2, d = Math.sqrt(age) * high * (0.5 + 0.8 * hash(i + 9)), up = d * Math.cos(a) * 1.25 - age * age * high * 1.1; if (up > 0) rect(g, x + Math.sin(a) * d * scale * 0.9, y - up * scale, dot, dot + (i % 2), i % 3 ? C.bone : C.foam); }
+    foamRing(g, x, y, (0.25 + age * 0.9) * high * scale, scale, age);
+  }
+  // Schaumring auf dem Wasser, flach gesehen
+  function foamRing(g, x, y, r, scale, age) {
+    for (let i = 0; i < 26; i++) {
+      const a = hash(i + 60) * 6.3, d = r * (0.55 + 0.45 * hash(i + 70)); if (hash(i + 33) < age * 0.8) continue;
+      rect(g, x + Math.cos(a) * d, y + (1 + Math.sin(a)) * r * 0.07, (3 + hash(i) * 6) * scale, Math.max(1, Math.min(2, 0.5 * scale)), i % 3 ? C.foam : C.bone);
+    }
   }
   // Einschlag einer Granate: Blitz, Funken und Rauch. age: 0 bis 1
   function burst(g, x, y, scale, age) {
-    if (age < 0.25) { disc(g, x, y, (3 + age * 22) * scale, '#ff9a5c'); disc(g, x, y, (2 + age * 14) * scale, C.lamp); disc(g, x, y, (1 + age * 6) * scale, '#fff8e2'); }
-    for (let i = 0; i < 14; i++) { const a = hash(i) * 6.3, d = Math.sqrt(age) * (8 + 14 * hash(i + 5)); if (age < 0.7) rect(g, x + Math.cos(a) * d * scale, y - Math.abs(Math.sin(a)) * d * scale + age * age * 16 * scale, scale, scale, i % 2 ? C.lamp : '#ff9a5c'); }
     smoke(g, x, y, scale, age * 9, 1 - age);
+    if (age < 0.35) for (let i = 0; i < 9; i++) { const a = i * 0.7, d = age * 26 * hash(i + 2); puff(g, x + Math.cos(a) * d * scale, y - Math.abs(Math.sin(a)) * d * scale, (3 + 9 * age + 3 * hash(i)) * scale, Math.max(0, age * 3 - 0.3), FIRE, i); }
+    if (age < 0.12) disc(g, x, y, (2 + age * 20) * scale, '#fff8e2');
+    for (let i = 0; i < 14; i++) { const a = hash(i) * 6.3, d = Math.sqrt(age) * (8 + 14 * hash(i + 5)); if (age < 0.7) rect(g, x + Math.cos(a) * d * scale, y - Math.abs(Math.sin(a)) * d * scale + age * age * 16 * scale, scale, scale, i % 2 ? C.lamp : '#ff9a5c'); }
   }
+  // Brand: unten Flammen, darüber eine Rußfahne. strength: 0 bis 1
   function smoke(g, x, y, scale, time, strength) {
-    for (let i = 0; i < 9; i++) { const k = (time * 0.12 + i / 9) % 1, r = (1.5 + k * 5) * scale; g.globalAlpha = 0.65 * (1 - k) * strength; disc(g, x - k * 16 * scale + Math.sin(i * 3) * 2 * scale, y - k * 32 * scale, r, '#38343f'); disc(g, x - k * 16 * scale - r * 0.2, y - k * 32 * scale - r * 0.3, r * 0.5, k < 0.2 ? '#e5793c' : '#625c6c'); }
-    g.globalAlpha = 1;
+    for (let i = 13; i >= 0; i--) { const age = time * 1.4, k = (i + age % 1) / 14, n = Math.floor(age) - i; puff(g, x - k * 20 * scale + Math.sin(n * 3) * 2 * scale, y - k * 38 * scale, (1.6 + k * 6.5) * scale, Math.max(k * k, 1 - strength), SOOT, n); }
+    for (let i = 0; i < 6 && strength > 0.25; i++) { const k = (time * 0.45 + i / 6) % 1; puff(g, x + Math.sin(i * 5) * 2 * scale - k * 2 * scale, y - k * 7 * scale, (2.4 - k * 1.6) * scale, k, FIRE, i); }
   }
 
   // Treffer: erst Wassersäule, dann Schaum, Rauch und zwei Rettungsboote
   function sinking(g, x, y, scale, age) {
+    for (let i = 21; i >= 0; i--) { // Rußfahne
+      const k = (i + (age * 1.65) % 1) / 22, n = Math.floor(age * 1.65) - i; if (n < 0) continue;
+      puff(g, x + Math.sin(n * 2.4) * (3 + 7 * k) * scale - k * 30 * scale, y - (4 + k * 72) * scale, (3 + k * 9) * scale, k * k, SOOT, n);
+    }
+    for (let i = 0; i < 8; i++) { const k = (age * 0.5 + i / 8) % 1; puff(g, x + (i - 3.5) * 3 * scale, y - (1 + k * 9) * scale, (3.4 - k * 2) * scale, k, FIRE, i); } // Feuer
+    if (age < 1.2) for (let i = 0; i < 12; i++) { const a = hash(i) * 3.14, d = Math.sqrt(age) * 22 * (0.4 + 0.6 * hash(i + 5)); puff(g, x + Math.cos(a) * d * scale, y - (4 + Math.sin(a) * d) * scale, (5 + 4 * hash(i + 8)) * scale, age / 1.2, FIRE, i); }
     if (age < 4) {
-      const h = Math.sin((age / 4) * Math.PI) * 45 * scale;
-      for (let i = -7; i <= 7; i++) {
-        const top = h * (1 - Math.abs(i) * 0.1) * (0.8 + 0.25 * hash(i + 20));
-        rect(g, x + i * 1.5 * scale, y - top, 1.5 * scale, top, i % 2 ? C.foam : i % 3 ? '#a9cbbd' : C.bone);
+      splash(g, x, y, scale, age / 4, 48);
+      for (let i = 0; i < 16; i++) { // Trümmer
+        const v = 18 + 26 * hash(i + 50), up = v * age * 0.9 - 6 * age * age * 2; if (up > 0) rect(g, x + (hash(i) - 0.5) * age * 34 * scale, y - up * scale, (1 + hash(i + 3) * 2) * scale, scale, i % 3 ? '#2a2f30' : WOOD);
       }
-      for (let i = 0; i < 22; i++) rect(g, x + (hash(i) - 0.5) * age * 26 * scale, y - h * (0.4 + 0.8 * hash(i + 50)), scale, scale, C.bone);
     }
-    for (let i = 0; i < 22; i++) rect(g, x + (hash(i + 7) - 0.5) * 120 * scale + Math.sin(age + i) * scale, y + hash(i + 30) * 5 * scale, (2 + hash(i) * 5) * scale, Math.max(1, 0.5 * scale), i % 3 ? C.foam : C.bone);
+    for (let i = 0; i < 26; i++) rect(g, x + (hash(i + 7) - 0.5) * 120 * scale + Math.sin(age + i) * scale, y + hash(i + 30) * 5 * scale, (2 + hash(i) * 5) * scale, Math.max(1, 0.5 * scale), i % 3 ? C.foam : C.bone);
     for (let i = 0; i < 6; i++) rect(g, x + (hash(i + 90) - 0.5) * 90 * scale, y + (1 + Math.sin(age * 1.5 + i) * 0.4) * scale, 3 * scale, scale, i % 2 ? WOOD : '#a08a5b');
-    for (let i = 0; i < 12; i++) {
-      const k = (age * 0.1 + i / 12) % 1, r = (2 + k * 6) * scale, sx = x + (i - 6) * 3 * scale - k * 22 * scale, sy = y - k * 62 * scale - r;
-      g.globalAlpha = 0.6 * (1 - k); disc(g, sx, sy, r, '#3f3d50'); disc(g, sx - r * 0.25, sy - r * 0.3, r * 0.5, k < 0.18 ? '#e59d3c' : '#6d6678');
-    }
-    g.globalAlpha = 1;
     if (age > 5) for (const side of [-1, 1]) {
       const bx = x + side * (45 + age * 1.5) * scale;
       rect(g, bx - 5 * scale, y - 2 * scale, 10 * scale, scale, C.bone); rect(g, bx - 4.4 * scale, y - 1.2 * scale, 8.8 * scale, 1.4 * scale, C.redLight);
@@ -296,5 +343,5 @@
     }
   }
 
-  root.ART = { C, BAYER, SHIPS, submarine, part, layer, rgb, hash, shade, mix, rect, gradient, line, disc, text, cloud, streak, ship, sinking, splash, burst, smoke };
+  root.ART = { C, BAYER, SHIPS, submarine, part, layer, rgb, hash, shade, mix, rect, gradient, line, disc, text, cloud, streak, puff, halo, tinted, SMOKE, SOOT, FIRE, SPRAY, ship, sinking, splash, burst, smoke };
 })(globalThis);
