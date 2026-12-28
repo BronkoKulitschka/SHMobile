@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert');
-for (const f of ['i18n', 'world', 'craft', 'drills', 'sim', 'art', 'fleet', 'water', 'views']) require(`../app/${f}.js`);
+for (const f of ['i18n', 'world', 'craft', 'drills', 'sim', 'art', 'fleet', 'water', 'optics', 'views']) require(`../app/${f}.js`);
 const { VIEWS } = globalThis;
 
 test('Zentrale: Der Hintergrund springt bei Tempoänderungen nicht, auch spät am Tag', () => {

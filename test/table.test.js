@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert');
-for (const f of ['i18n', 'world', 'craft', 'drills', 'sim', 'art', 'fleet', 'water', 'table', 'views']) require(`../app/${f}.js`);
+for (const f of ['i18n', 'world', 'craft', 'drills', 'sim', 'art', 'fleet', 'water', 'table', 'optics', 'views']) require(`../app/${f}.js`);
 const { TABLE, VIEWS, SIM, WORLD, I18N } = globalThis;
 const W = 360, H = 306;
 const px = (p) => VIEWS.project(p, W, H);
@@ -110,4 +110,29 @@ test('Meldezettel nennt Peilungen, die Linien bleiben beim Speichern erhalten', 
 test('Ein Kartenblatt aus älteren Spielständen ohne Sichtungen stört nicht', () => {
   const s = table(); s.table = { lines: [], crosses: [], fixes: {} };
   assert.doesNotThrow(() => TABLE.follow(s)); assert.deepEqual(TABLE.sheetOf(s).sights !== undefined, true);
+});
+
+test('Zirkel gleitet an der Bleistiftlinie entlang, der Stift setzt ein Kreuz mit Uhrzeit an die Spitze', () => {
+  const s = table(), q = TABLE.sheetOf(s); s.time = 100; TABLE.take(s, 'angle', W, H); TABLE.hand.angle.a = 45; TABLE.take(s, 'pencil', W, H); TABLE.take(s, 'span', W, H);
+  const at = (r) => ({ x: s.boat.x + Math.SQRT1_2 * r, y: s.boat.y - Math.SQRT1_2 * r }), p = px(at(1010));
+  TABLE.tap(s, { x: p.x + 3, y: p.y }, W, H);
+  close((TABLE.reading().value + 25) % 50, 25, 0.01, 'Raste'); close(TABLE.reading().value, 1000, 60); close(SIM.bearing(s.boat, TABLE.hand.span[1]), 45, 0.01, 'auf der Linie');
+  assert.equal(TABLE.take(s, 'pencil', W, H), 'spanMarked'); assert.equal(TABLE.hand.tool, 'span');
+  assert.deepEqual(q.crosses, [{ ...TABLE.hand.span[1], t: 100 }]);
+});
+
+test('Zettel: Eine gesehene Peilung nennt keine Entfernung, eine Messung schon', () => {
+  const s = table(); I18N.lang = 'de'; s.time = 500; s.ships = [{ id: 'tanker', x: 5000, y: 5900, heading: 90 }]; s.contacts = { tanker: { seen: true, time: 500 } };
+  assert.deepEqual(TABLE.notes(s), ['Sicht 000°, vor 0 min']);
+  SIM.noteRange(s, 'tanker', 1043); assert.deepEqual(TABLE.notes(s), ['Tanker 000°, 1.040 m, vor 0 min']);
+  assert.deepEqual(TABLE.sheetOf(s).fixes.range, { x: 5000, y: 6900, t: 500 });
+});
+
+test('Entfernungsmesser: Steht das zweite Bild auf der Mastspitze, stimmt die Entfernung', () => {
+  const { OPTICS, ART } = globalThis, s = table(); s.ships = [{ id: 'tanker', x: 5000, y: 5700, heading: 90 }]; s.contacts = { tanker: { seen: true, time: 0 } }; s.boat.depth = 12;
+  VIEWS.scope.bearing = 90; assert.equal(OPTICS.start(s), false, 'kein Schiff im Fadenkreuz');
+  VIEWS.scope.bearing = 2; assert.equal(OPTICS.start(s), true); assert.equal(VIEWS.scope.zoom, 4);
+  const top = Math.max(...ART.SHIPS.tanker.parts.map((q) => q[2] + q[3])) * VIEWS.focal(W) / 1200;
+  OPTICS.lift(W, top - OPTICS.shift(W)); assert.equal(OPTICS.take(s).r, 1200); assert.equal(OPTICS.measuring(), false);
+  OPTICS.start(s); s.contacts.tanker.seen = false; assert.equal(OPTICS.check(s), false); assert.equal(OPTICS.measuring(), false);
 });

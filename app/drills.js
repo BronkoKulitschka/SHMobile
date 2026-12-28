@@ -16,6 +16,11 @@
   const aims = (s, p) => turned(s.boat.targetHeading, Math.atan2(p.x - s.boat.x, s.boat.y - p.y) * 180 / Math.PI) <= 6;
   const BUOYS = [{ x: 2600, y: 3750, step: 1 }, { x: 2950, y: 3500, step: 2 }, { x: 3250, y: 3900, step: 3 }];
   const MARK = { x: 3200, y: 3900, step: 6 };
+  // Tanker gemessen, höchstens ein Viertel daneben
+  const measured = (s) => { const q = s.ranged.tanker, ship = s.ships.find((x) => x.id === 'tanker'); return !!q && !!ship && Math.abs(q.r / Math.hypot(ship.x - s.boat.x, ship.y - s.boat.y) - 1) < 0.25; };
+  const adjusted = (s) => Math.abs(s.setRange - s.ranged.tanker.r) <= 100;
+  // Liegt das Kreuz ungefähr dort, wo Peilung und Entfernung hinzeigen?
+  const plotted = (s, p) => { const q = s.ranged.tanker, a = q.a * Math.PI / 180; return Math.hypot(p.x - q.x - Math.sin(a) * q.r, p.y - q.y + Math.cos(a) * q.r) < 200; };
   const turned = (a, b) => Math.abs(((a - b + 540) % 360 + 360) % 360 - 180);
 
   const DRILLS = {
@@ -41,7 +46,14 @@
       ships: [{ id: 'tanker', angle: 70, radius: 1100 }, { id: 'wachboot', angle: 230, radius: 1100 }], safe: true,
       steps: [{ view: 'radio', done: (s) => s.heard.some((q) => !q.fast) }, { view: 'radio', done: (s) => s.heard.some((q) => q.fast) }] },
     shoot: { view: 'control', torpedoes: true, start: { depth: 12, depthOrder: 1 }, ships: [{ id: 'tanker', angle: 60, radius: 800 }], steps: [
-      (s) => s.recorded.tanker >= 1, (s) => s.fired > 0, (s) => s.sunk > 0,
+      (s) => s.recorded.tanker >= 1, (s) => measured(s), (s) => adjusted(s), (s) => s.fired > 0, (s) => s.sunk > 0,
+    ] },
+    range: { view: 'look', torpedoes: true, zoom: 1, start: { depth: 12, depthOrder: 1 }, ships: [{ id: 'tanker', angle: 40, radius: 1200 }], steps: [
+      { view: 'look', done: (s) => !!s.contacts.tanker?.seen },
+      { view: 'look', mark: '#tools button[data-value=measure]', done: (s) => measured(s) },
+      { view: 'sea', mark: '#tools button[data-value=pencil]', done: (s) => s.table?.lines.some((l) => turned(l.a, s.ranged.tanker.a) <= 5) },
+      { view: 'sea', mark: '#tools button[data-value=span]', done: (s) => s.table?.crosses.some((q) => q.t !== undefined && plotted(s, q)) },
+      { view: 'look', done: (s) => adjusted(s) },
     ] },
     evade: { view: 'sea', zoom: 2, start: { depth: 12, depthOrder: 1, throttle: 3 }, suspicion: 0.65,
       ships: [{ id: 'wachboot', angle: 90, radius: 600 }],
@@ -71,6 +83,8 @@
       { view: 'look', mark: '#depth button:nth-child(2)', done: (s) => s.drill.view === 'look' && s.boat.depth <= 13 },
       { view: 'look', mark: '#tools button[data-value=zoom]', done: (s) => s.drill.zoom > 1 },
       { view: 'look', mark: '#tools button[data-value=target]', done: (s) => s.recorded.tanker >= 1 },
+      { view: 'look', mark: '#tools button[data-value=measure]', done: (s) => measured(s) },
+      { view: 'look', done: (s) => adjusted(s) },
       { view: 'look', mark: '#tools button[data-value=fire]', done: (s) => s.fired > 0 },
       { view: 'look', mark: '#tools button[data-value=fire]', done: (s) => s.sunk > 0 },
       { mark: '#depth button:nth-child(3)', spawn: ['wachboot'], suspicion: 0.7, done: (s) => s.boat.depth >= 40 },

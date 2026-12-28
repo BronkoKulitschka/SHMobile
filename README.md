@@ -28,13 +28,18 @@ Vorbild für den Spielablauf. Name, Grafik, Schiffe, Texte und Regeln sind neu, 
   und die Verteilung der Kraft auf Schraube und Batterie. Hohe Drehzahl heizt, zu viel Hitze beschädigt den Motor. Die Kühlung kostet Fahrt und ist im Wasser zu hören.
   Geladen wird aufgetaucht und langsamer am Schnorchel, solange der Diesel läuft. Die E-Maschine ist bis Periskoptiefe leiser. Lecks (Ventil im Kreis ziehen) und Sicherungen (antippen) repariert man selbst schneller als die Besatzung allein.
   Alle Werte stehen in `MACHINE` in `app/sim.js`. Im schnellen Arcade-Stil gibt es den Raum nicht.
-- **Kartentisch:** Auf dem Zettel stehen nur Peilungen (eigene Horchpeilungen und Sichtungen), Schiffe stehen nicht auf der Karte. Mit Winkelmesser und Lineal misst du
+- **Kartentisch:** Auf dem Zettel stehen nur Peilungen (eigene Horchpeilungen und Sichtungen) und gemessene Entfernungen, Schiffe stehen nicht auf der Karte. Mit Winkelmesser und Lineal misst du
   den Kurs, liest ihn unter der Lupe ab und setzt ihn mit „Kurs übernehmen“ oder am Kompass. Das Lineal rastet bei jedem vollen Grad ein, langsames Drehen ist untersetzt. Der Bleistift zieht Peillinien, der Zirkel misst Entfernungen.
+  An einer Peillinie rastet der Zirkel alle 50 m ein, der Bleistift setzt dann ein Kreuz mit Uhrzeit an seine Spitze. Zwei Kreuze zeigen Kurs und Fahrt eines Schiffs.
   Im schnellen Arcade-Stil trägt die Besatzung alles selbst ein: Dort setzt Tippen einen Wegpunkt.
-- **Periskop oder Brücke:** Wischen dreht den Blick. Erfasst wird ein Schiff im Fadenkreuz bis 1.800 m.
-  Danach zeigt eine gelbe Marke den Vorhalt: Fadenkreuz darauf und „Feuer“.
+- **Periskop oder Brücke:** Wischen dreht den Blick. Schiffe entdeckt man selbst: Vergrößert reicht der Blick weiter, zeigt aber nur einen schmalen Ausschnitt.
+  Auf der Brücke meldet der Ausguck nur, was schon nah ist (`LOOKOUT` in `app/sim.js`). Verfolgt wird ein Schiff im Fadenkreuz bis 1.800 m.
+  „Messen“ zeigt es doppelt: Das zweite Bild hochschieben, bis seine Wasserlinie auf der Mastspitze liegt, dann „Notieren“. Weit weg ist die Messung ungenauer.
+  Die Messung steht danach auf dem Zettel am Kartentisch.
+- **Schießen:** Die Trommel am linken Rand stellt die Entfernung ein. Der Torpedo zündet nur in ihrer Nähe, mit 15 % Spielraum (`FUSE` in `app/sim.js`).
+  Ist das Ziel verfolgt und gemessen, zeigt eine gelbe Marke den Vorhalt: Fadenkreuz darauf und „Feuer“. Im schnellen Arcade-Stil entfallen Messen und Einstellen.
 - **Tutorial:** Führt Schritt für Schritt durch alle Anzeigen und Befehle bis zum ersten Treffer.
-- **Übungsplatz:** Steuern, Tauchen, Maschinenraum, Periskop, Horchen, Schießen und Ausweichen einzeln üben, ohne die laufende Fahrt zu gefährden.
+- **Übungsplatz:** Steuern, Tauchen, Maschinenraum, Periskop, Horchen, Messen mit Zirkel, Schießen und Ausweichen einzeln üben, ohne die laufende Fahrt zu gefährden.
 - **Arcade:** 2 bis 6 Spieler jagen sich, jeder an seinem eigenen Handy im selben WLAN. Der Gastgeber wählt in der Lobby Karte und Spielstil (`STYLES` in `app/arena.js`):
   - **Schnell:** nur Karte und Periskop. Drei Minuten lang zählt jeder Abschuss, das Boot fährt immer volle Kraft, taucht dreimal so schnell und ist nach drei Sekunden wieder da.
   - **Taktisch:** alle Räume der Karriere mit Kartentisch, Horchgerät, Maschinenraum, Befehl über Funk, Schäden und Ködern. Wer zuerst versenkt, gewinnt. Das Sonar zeigt Boote in der Nähe ungefähr und verrät dafür die eigene Richtung.
@@ -84,6 +89,7 @@ Texte und Bilder für den Store liegen in `store/`, die Datenschutzerklärung in
 | `app/water.js` | Bewegte Wasseroberfläche |
 | `app/table.js` | Kartentisch: Tisch, Werkzeuge, Bleistiftlinien, Meldezettel |
 | `app/stations.js` | Räume, die man von der Übersicht aus betritt, und ihre Schilder. Neue Räume hier eintragen |
+| `app/optics.js` | Entfernungsmesser und Einstelltrommel an Periskop und Fernglas |
 | `app/views.js` | Übersicht, Karte, Periskop |
 | `app/radio.js` | Funkraum: Funksprüche, Horchgerät mit Handrad |
 | `app/engine.js` | Maschinenraum: Anzeigen, Diesel und E-Maschine, Bedienung, Lecks und Sicherungen |

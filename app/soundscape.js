@@ -33,7 +33,7 @@
   const NEWS = {
     evHit: 'boom', evHurtShip: 'strike', evEscape: 'away', evSplash: 'splash', evHurt: 'hurt', evRadio: 'radio', evNoise: 'hear', evGoal: 'done', evHome: 'done', evVisit: 'contact',
     evFixed_engine: 'done', evFixed_battery: 'done', evFixed_scope: 'done', evFixed_tubes: 'done',
-    arcSunk: 'wreck', arcOther: 'boom', evMiss: 'miss', evSeen: 'contact', arcSeen: 'contact', evHeard: 'hear',
+    arcSunk: 'wreck', arcOther: 'boom', evMiss: 'miss', evEarly: 'miss', evSpent: 'miss', evSeen: 'contact', arcSeen: 'contact', evHeard: 'hear',
     evAlert: 'warn', evBattery: 'power', arcAir: 'power', evAground: 'scrape', arcAground: 'scrape', evRam: 'strike', evClose: 'warn', arcRammed: 'wreck', evEdge: 'warn', arcEdge: 'warn', evRefill: 'loaded', evWaypoint: 'done', evStep: 'done',
     arcNewBoat: 'done', arcGo: 'horn', arcEcho: 'echo', arcPinged: 'pinged', arcGone: 'away',
     arcHurt: 'hurt', arcDamage: 'strike', arcSplash: 'splash',

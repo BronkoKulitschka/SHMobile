@@ -95,6 +95,7 @@ function play(s, limit = 9000) {
       if (d < 1300 && SIM.canLook(s) && SIM.lineClear(b, ship)) {
         b.scopeUp = !SIM.isSurfaced(s);
         const aim = s.recorded[ship.id] >= 1 ? SIM.aimBearing(s, ship) : null;
+        if (aim !== null) SIM.setRange(s, d * (s.fired % 2 ? 0.96 : 1.04)); // misst nie ganz genau
         if (aim !== null && goal.type === 'sink' && !s.torpedoes.length) SIM.fire(s, aim);
         view = { bearing: aim ?? SIM.bearing(b, ship) };
       }

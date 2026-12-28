@@ -502,7 +502,6 @@
       else if (!fast()) {
         const ship = SIM.targetAt(game, VIEWS.scope.bearing), far = ship && SIM.rangeTo(game, ship.id);
         if (ship) text += `, ${VIEWS.scope.zoom > 1 || far || game.recorded[ship.id] >= 1 ? I18N.pickText(SIM.defs[ship.id].name) : T('ship')}` + (far ? `, ${T('rangeAge', { r: I18N.number(far.r), n: Math.floor((game.time - far.t) / 60) })}` : '') + (game.recorded[ship.id] >= 1 ? `, ${T('done')}` : aim && !aim.close ? `, ${T('tooFar')}` : '');
-        if (OPTICS.hasDrum(game)) text += `\n${T('torpedoSet', { r: I18N.number(game.setRange) })}`;
       } else if (aim) text += `, ${aim.close ? I18N.pickText(SIM.defs[aim.id].name) : T('ship')}, ${I18N.number(Math.round(aim.range / 50) * 50)}\u00a0m` + (game.recorded[aim.id] >= 1 ? `, ${T('done')}` : aim.close ? '' : `, ${T('tooFar')}`);
     }
     set('readout', text);
@@ -519,6 +518,7 @@
       return VIEWS.menu(menuG, menuW, menuH, t, top);
     }
     labelCount = 0;
+    if (station === 'look') OPTICS.room.top = [...$('tools').children].reduce((low, el) => (el.offsetWidth && $('tools').offsetLeft + el.offsetLeft < 68 * scale ? Math.max(low, ($('tools').offsetTop + el.offsetTop + el.offsetHeight) / scale + 6) : low), 0);
     VIEWS[station](g, W, deskHeight(), game, t, label, 56 / scale);
     if (station === 'control') drawDoors();
     for (let i = labelCount; i < labelPool.length; i++) labelPool[i].hidden = true;
