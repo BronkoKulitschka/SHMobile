@@ -712,7 +712,9 @@
   let last = 0;
   function frame(now) {
     const real = Math.min(0.1, (now - last) / 1000 || 0); last = now;
-    advance(real); SOUND.follow(running || game.arcade ? game : null, { station, bearing: VIEWS.scope.bearing, hydro: RADIO.hand.a, morse: receiving, menu: !$('menu').hidden }); refresh(); draw();
+    advance(real); SOUND.follow(running || game.arcade ? game : null, { station, bearing: VIEWS.scope.bearing, hydro: RADIO.hand.a, morse: receiving, menu: !$('menu').hidden });
+    // Das Erkennungsbuch verdeckt das Spiel, das dahinter steht. Ohne Neuzeichnen bleibt das Scrollen flüssig
+    if ($('sheet').hidden || $('sheet').className !== 'book') { refresh(); draw(); }
     requestAnimationFrame(frame);
   }
 
