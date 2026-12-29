@@ -351,3 +351,11 @@ test('Messung und Einstellung: Grenzen, Raste und alte Spielstände', () => {
   const old = JSON.parse(JSON.stringify(SIM.newGame())); for (const k of ['setRange', 'ranged', 'spotting']) delete old[k];
   const next = SIM.upgrade(old); assert.equal(next.setRange, SIM.FUSE.start); assert.deepEqual(next.ranged, {});
 });
+
+test('Verfolgt wird nur ein Schiff, das der Spieler schon entdeckt hat', () => {
+  const s = SIM.newDrill('scope'); s.plan.sight = 0.55; s.ships = s.ships.filter((x) => x.id === 'frachter'); s.boat.scopeUp = true;
+  const look = (zoom, n) => { for (let i = 0; i < n; i++) SIM.step(s, 0.25, { bearing: SIM.bearing(s.boat, s.ships[0]), zoom }); };
+  look(1, 30); // im Nebel ohne Vergrößerung zu weit weg
+  assert.equal(!!s.contacts.frachter?.seen, false); assert.equal(s.aim, null); assert.ok(!s.recorded.frachter);
+  look(4, 30); assert.ok(s.recorded.frachter >= 1);
+});
