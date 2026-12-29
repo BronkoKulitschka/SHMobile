@@ -110,7 +110,8 @@
       de: ['Periskop und Brücke', [
         'Aufgetaucht stehst du auf der Brücke. Auf Periskoptiefe schaust du durch das Periskop. Auf „Tief“ siehst du nichts.',
         'Umschauen| Wisch nach links oder rechts.',
-        '4× und Fernglas| Damit siehst du weiter, aber nur einen schmalen Ausschnitt. Dreh dich langsam einmal rundherum.',
+        '− und +| Stellt die Vergrößerung ein: 2×, 4× und 8× am Periskop, 4×, 7× und 10× am Fernglas. Zwei Finger auseinanderziehen geht auch.',
+        'Suchen| Ab 4× siehst du am weitesten, aber nur einen schmalen Ausschnitt. Dreh dich langsam einmal rundherum. Mehr Vergrößerung zeigt Einzelheiten.',
         'Zum Ziel| Dreht den Blick zu einem Schiff, das du schon gesehen oder zuletzt gehört hast.',
         'Bug| Dreht den Blick nach vorne. Der Bug ist die Spitze des Bootes.',
         'Kurs| Das Boot fährt dorthin, wo du gerade hinschaust. Ein Tippen ins Bild macht das auch.',
@@ -120,7 +121,8 @@
       en: ['Periscope and bridge', [
         'On the surface you stand on the bridge. At periscope depth you look through the periscope. At “Deep” you see nothing.',
         'Look around| Swipe left or right.',
-        '4× and binoculars| You see further, but only a narrow part. Turn slowly all the way round once.',
+        '− and +| Set the magnification: 2×, 4× and 8× at the periscope, 4×, 7× and 10× with binoculars. Spreading two fingers works too.',
+        'Searching| From 4× you see furthest, but only a narrow part. Turn slowly all the way round once. More magnification shows details.',
         'To target| Turns your view to a ship you have already seen or last heard.',
         'Bow| Turns your view to the front. The bow is the tip of the boat.',
         'Course| The boat goes where you are looking. Tapping the picture does the same.',

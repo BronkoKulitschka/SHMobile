@@ -722,12 +722,14 @@
   const veil = (day, far, bright) => [['#141f3d', day.stars * (bright ? 0.3 : 0.5)], [day.sky[4], 0.26 * far]];
   // Schiff mit gewelltem Spiegelbild. Beides kommt aus demselben Puffer.
   let deck = null;
-  function afloat(g, d, low, x, base, k, aspect, t, steps) {
-    const length = low ? 7 : d.length, half = Math.ceil(length * k * 0.5 + 56 * k + 4), up = Math.ceil(66 * k + 4), W = half * 2, w = Math.min(W, 1400);
+  function afloat(g, view, d, low, x, base, k, aspect, t, steps) {
+    const length = low ? 7 : d.length, half = Math.ceil(length * k * 0.5 + 56 * k + 4), up = Math.ceil(66 * k + 4);
+    // Stark vergrößert ragt das Schiff weit aus dem Bild, dann wird nur der sichtbare Teil gezeichnet
+    const big = half * 2 > 1000, left = big ? Math.max(Math.round(x) - half, -40) : Math.round(x) - half, w = big ? Math.min(Math.round(x) + half, view + 40) - left : half * 2;
+    if (w <= 0) return () => {};
     if (!deck || deck.width < w || deck.height < up) deck = layer(Math.max(w, deck?.width || 0), Math.max(up, deck?.height || 0));
     const q = deck.getContext('2d'); q.clearRect(0, 0, deck.width, deck.height);
-    tinted(steps, () => ART.ship(q, low ? 'mast' : d.kind, length, w / 2, up, k, aspect, t + d.length));
-    const left = Math.round(x) - w / 2;
+    tinted(steps, () => ART.ship(q, low ? 'mast' : d.kind, length, big ? Math.round(x) - left : half, up, k, aspect, t + d.length));
     if (!low && k > 0.3) for (let j = 0, deep = Math.min(up, 30 * k); j < deep * 0.6; j++) { // wird nach unten dünner und breiter gewellt
       if (j / (deep * 0.6) > BAYER[(j & 3) * 4 + 1] / 16 + 0.35) continue;
       g.globalAlpha = 0.5 * (1 - j / (deep * 0.7)); g.drawImage(deck, 0, up - 1 - Math.floor(j * 1.6), w, 1, left + Math.round(Math.sin(t * 2 + j * 0.8) * (0.6 + j * 0.08)), Math.round(base) + 1 + j, w, 1);
@@ -903,7 +905,7 @@
     stars(g, W, H / 2, day, t, -scope.bearing * RAD * f);
     if (day.moon && inFront(110)) moon(g, toX(110), horizon - day.moon * H * 0.3, 13 * Math.sqrt(scope.zoom));
     if (day.sun > -0.9 && inFront(70)) {
-      const x = toX(70), r = 16 * scope.zoom, y = horizon - 5 - day.sun * H * 0.34;
+      const x = toX(70), r = 16 * Math.min(4, scope.zoom), y = horizon - 5 - day.sun * H * 0.34;
       g.save(); g.beginPath(); g.rect(0, -over.y, W, horizon + over.y); g.clip();
       halo(g, x, y, r, r * 3.4, mix(day.sky[4], C.sun, 0.55)); disc(g, x, y, r * 1.1, mix(day.sky[4], C.sun, 0.5)); disc(g, x, y, r, C.sun); disc(g, x - r * 0.06, y - r * 0.1, r * 0.74, '#fffbea');
       g.restore();
@@ -979,7 +981,7 @@
         if (age > SIM.SINK_SECONDS) continue;
         const aspect = SIM.angleDiff(x.heading, brg), sx = toX(brg);
         if (hit && !clear(hit, th.d, sx, d.length * k * 0.6)) continue;
-        const steps = veil(day, SIM.clamp(th.d / 4500, 0, 1), !!s.arcade), show = age ? null : afloat(g, d, x.low, sx, base, k, aspect, t, steps);
+        const steps = veil(day, SIM.clamp(th.d / 4500, 0, 1), !!s.arcade), show = age ? null : afloat(g, W, d, x.low, sx, base, k, aspect, t, steps);
         g.save(); g.beginPath();
         if (hit) open(g, hit, th.d, Math.round(base), -over.y); else g.rect(0, -over.y, W, Math.round(base) + over.y);
         g.clip();
@@ -1088,7 +1090,8 @@
       rect(g, mx - 42, my + 68, 84, 10, C.ink); rect(g, mx - 40, my + 70, 80, 6, '#23393a'); if (have) { rect(g, mx - 40, my + 70, 80 * have, 6, C.lamp); rect(g, mx - 40, my + 70, 80 * have, 1, '#fff0bf'); }
     }
     // Peilskala: Dreieck zeigt den eigenen Bug
-    for (let a = 0; a < 360; a++) if (inFront(a)) { const x = onScale(a), h = a % 45 ? (a % 5 ? 4 : 10) : 18; rect(g, x - (a % 5 ? 0 : 1), H - h, a % 5 ? 1 : 2, h, C.bone); if (a % 10 === 0 && a % 45) text(g, String(a / 10).padStart(2, '0'), x, H - 17, C.bone); }
+    const fine = f * RAD > 20; // Stark vergrößert ist Platz für jedes Grad
+    for (let a = 0; a < 360; a++) if (inFront(a)) { const x = onScale(a), h = a % 45 ? (a % 5 ? 4 : 10) : 18; rect(g, x - (a % 5 ? 0 : 1), H - h, a % 5 ? 1 : 2, h, C.bone); if (fine ? a % 45 : a % 10 === 0 && a % 45) text(g, fine ? String(a).padStart(3, '0') : String(a / 10).padStart(2, '0'), x, H - (a % 5 ? 11 : 17), C.bone); }
     if (inFront(b.heading)) { const x = onScale(b.heading); for (let i = 0; i < 10; i++) rect(g, x - i, H - 30 + i, i * 2 + 1, 1, i < 2 ? '#e88a6c' : C.redLight); }
     OPTICS.drum(g, W, H, s);
   }

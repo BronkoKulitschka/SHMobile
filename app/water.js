@@ -15,7 +15,7 @@
   const smooth = (a) => { const v = Math.max(0, Math.min(1, a)); return v * v * (3 - 2 * v); };
 
   function rows(out, W, h, zoom, n, from, to, swell) {
-    const near = zoom > 1, focus = W * (near ? 2.6 : 1.3), eye = near ? 9 : 6, p = n / FRAMES * SIZE, seam = W - (W >> 2), add = new Float32Array(W), bend = new Float32Array(W), over = new Float32Array(W);
+    const focus = W * 1.3 * Math.sqrt(zoom), eye = 6 * zoom ** 0.3, p = n / FRAMES * SIZE, seam = W - (W >> 2), add = new Float32Array(W), bend = new Float32Array(W), over = new Float32Array(W);
     for (let y = from; y < to; y++) {
       // Ganz vorn wird kaum noch vergrößert, sonst wirken die Wellen verwaschen
       const far = eye * focus / (y + 3) - 0.05 * y, step = eye / (y + 3) + 0.012, tall = eye * focus / (y + 3) ** 2 + 0.05, rough = smooth((y - 2) / 55);
@@ -68,7 +68,10 @@
   // swell: Seegang 0 bis 2, je rauer, desto mehr Schaumkronen
   function sea(g, slot, W, h, y, t, colors, key, zoom, shift, swell = 0) {
     const id = W + 'x' + h + '~' + swell; let n = Math.floor(((t / LOOP) % 1 + 1) % 1 * FRAMES);
-    if (zoom > 1) slot += '+';
+    if (zoom > 1) { // Nur eine vergrößerte See im Speicher halten, jede Stufe braucht eigene Bilder
+      const old = slot + '+'; slot = old + zoom;
+      if (!seas[slot]) for (const k of Object.keys(seas)) if (k.startsWith(old)) delete seas[k];
+    }
     let q = seas[slot];
     if (!q || q.id !== id) { const c = layer(W, h), k = c.getContext('2d'); q = seas[slot] = { id, c, k, img: k.createImageData(W, h), frames: [], done: 0, row: 0, part: null, shown: '' }; }
     grow(q, W, h, zoom, swell);

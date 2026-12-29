@@ -303,7 +303,9 @@ test('Schiffe entdeckt man selbst: Ohne hinzusehen bleibt das Schiff verborgen, 
 test('Weit entfernte Schiffe sieht man nur vergrößert, nahe meldet auf der Brücke der Ausguck', () => {
   const far = duel(2500), look = (s, view) => { for (let i = 0; i < 8; i++) SIM.step(s, 0.25, view); return !!s.contacts.frachter?.seen; };
   assert.equal(look(far, { bearing: 0, zoom: 1 }), false); assert.equal(look(far, { bearing: 15, zoom: 4 }), false, 'enger Ausschnitt');
+  assert.equal(look(far, { bearing: 0, zoom: 2 }), false, 'dafür reicht 2× nicht'); assert.equal(look(far, { bearing: 3.5, zoom: 8 }), false, '8× zeigt noch weniger');
   assert.equal(look(far, { bearing: 0, zoom: 4 }), true);
+  assert.equal(look(duel(2000), { bearing: 0, zoom: 1 }), false); assert.equal(look(duel(2000), { bearing: 0, zoom: 2 }), true); assert.equal(look(duel(2500), { bearing: 1, zoom: 8 }), true);
   const near = duel(1500); Object.assign(near.boat, { depth: 0, depthOrder: 0 }); assert.equal(look(near, null), true);
 });
 

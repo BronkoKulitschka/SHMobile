@@ -122,7 +122,7 @@
     tut_shoot: { view: 'control', help: 'shoot', torpedoes: true, serve: true, start: { depth: 12, depthOrder: 1 }, ships: [TANKER], steps: [
       { view: 'look', done: (s) => s.drill.view === 'look' && s.boat.depth <= 13, show: (s) => { ready(s); return { view: 'look' }; } },
       { view: 'look', done: (s) => s.drill.view === 'look' && turned(s.drill.bearing, s.drill.from ??= s.drill.bearing) >= 20, show: (s) => { ready(s); return { view: 'look', bearing: s.drill.bearing + 30 }; } },
-      { view: 'look', mark: TOOL('zoom'), done: (s) => s.drill.view === 'look' && s.drill.zoom > 1, show: (s) => { ready(s); return { view: 'look', zoom: 4 }; } },
+      { view: 'look', mark: TOOL('closer'), done: (s) => s.drill.view === 'look' && s.drill.zoom > 1, show: (s) => { ready(s); return { view: 'look', zoom: 4 }; } },
       // Die Mannschaft hat das Schiff gehört, darum kennt „Zum Ziel“ die Richtung
       { view: 'look', mark: TOOL('target'), enter: (s) => s.heard.push({ a: Math.round(toTanker(s)), t: s.time, x: s.boat.x, y: s.boat.y, fast: false }), done: (s) => !!s.contacts.tanker?.seen, show: (s) => look(s) },
       { view: 'look', done: (s) => s.recorded.tanker >= 1, show: (s) => look(s) },
