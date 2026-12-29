@@ -268,7 +268,7 @@ test('Auf „Tief“ fährt das Boot unter Schiffen durch, auf Periskoptiefe nic
 test('Ein Zusammenstoß kann das Boot kosten, in Übungen schadet er nicht', () => {
   const s = ahead(0); s.boat.hull = 1; run(s, 60, null);
   assert.deepEqual([s.status, s.reason], ['lost', 'ram']);
-  const d = SIM.newDrill(Object.keys(DRILLS).find((id) => DRILLS[id].ships?.length && id !== 'tutorial')), hull = d.boat.hull;
+  const d = SIM.newDrill(Object.keys(DRILLS).find((id) => DRILLS[id].ships?.length && !DRILLS[id].chapter)), hull = d.boat.hull;
   SIM.step(d, 0.25, null); Object.assign(d.boat, { x: d.ships[0].x + 5, y: d.ships[0].y, depth: 0 });
   assert.ok(SIM.step(d, 0.25, null).some((e) => e.key === 'evRam'));
   assert.deepEqual([d.boat.hull, d.status], [hull, 'playing']);

@@ -262,6 +262,30 @@ button { box-shadow: inset 0 -4px 0 #0003, inset 0 2px 0 #fff3, inset 2px 0 0 #f
 @container (max-width: 270px) { #labels .steel { font-size: 13px; } }
 /* Sehr schmale Ansicht, etwa ein kleines Handy quer: Werkzeuge nur als Bild, der Hinweis im Funkraum enger gesetzt */
 @container (max-width: 270px) { .table #tools button { font-size: 0; } .radio #message { font-size: 15px; line-height: .9; } }
+/* Tutorial und Hilfe. Das Fragezeichen steht links neben „Menü“, die Anzeigen daneben machen Platz */
+#help { position: absolute; top: 8px; right: 78px; width: 44px; background: var(--petrol); font-size: 26px; }
+#readout { max-width: calc(100% - 136px); }
+.radio #readout { width: min(300px, calc(100% - 140px)); }
+.engine #bottom { right: 132px; }
+#show { pointer-events: auto; justify-self: end; padding-inline: 14px; background: var(--petrol); font-size: 22px; }
+#show[hidden], #help[hidden], #pointer[hidden] { display: none; }
+.mark { outline: 4px solid var(--sun); outline-offset: 0; box-shadow: 0 0 0 7px var(--ink); z-index: 1; }
+@keyframes mark { 50% { outline-color: #fff6dc; } }
+#labels .mark, .labels .mark { box-shadow: none; }
+#pointer { position: absolute; z-index: 1; width: 28px; height: 28px; pointer-events: none; background: var(--sun); clip-path: polygon(32% 0, 68% 0, 68% 46%, 100% 46%, 50% 100%, 0 46%, 32% 46%); animation: point .8s steps(2) infinite; }
+#pointer.right { rotate: -90deg; } #pointer.left { rotate: 90deg; } #pointer.up { rotate: 180deg; }
+@keyframes point { 50% { scale: .8; } }
+@media (prefers-reduced-motion: reduce) { #pointer { animation: none; } }
+.big #message { font-size: 23px; } .big #sheetText { font-size: 26px; }
+@container (max-height: 380px) { .big[data-station=look] #message { font-size: 20px; } .big.engine #message { font-size: 18px; } }
+.bay.low #bottom { top: auto; bottom: 68px; right: 8px; }
+#sheet.help > div { padding-bottom: 0; }
+.help #sheetText p + p { margin-top: 12px; }
+.help #sheetText b { display: block; color: var(--sun); font-weight: 400; }
+.help #sheetButtons { position: sticky; bottom: 0; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); grid-auto-flow: column; grid-auto-columns: 1fr; margin-inline: -20px; padding: 10px 20px max(16px, env(safe-area-inset-bottom)); background: var(--red-dark); }
+.help .textSize { margin-top: 10px; padding-inline: 14px; background: var(--petrol); }
+.help .missionList button { min-height: 48px; }
+.bay.low #bottom { grid-template-columns: minmax(0, 1fr) auto; align-items: end; }
 /* Tafeln: Messingleiste oben, Nieten in den Ecken, eingelassene Knöpfe */
 #sheet > div { box-shadow: 0 -6px 0 var(--red-dark), 0 -8px 0 var(--ink), inset 0 2px 0 #c08a3e, inset 0 3px 0 #ecc57a, inset 0 5px 0 #5f1f19; background-image: linear-gradient(#e88a6c, #e88a6c), linear-gradient(#5f1f19, #5f1f19), linear-gradient(#e88a6c, #e88a6c), linear-gradient(#5f1f19, #5f1f19), conic-gradient(#7f2b2230 25%, #0000 0 50%, #7f2b2230 0 75%, #0000 0); background-size: 2px 2px, 6px 6px, 2px 2px, 6px 6px, 4px 4px; background-position: left 9px top 13px, left 8px top 12px, right 11px top 13px, right 8px top 12px, 0 0; background-repeat: no-repeat, no-repeat, no-repeat, no-repeat, repeat; }
 #sheet h1 { text-shadow: 0 3px 0 var(--red-dark); }

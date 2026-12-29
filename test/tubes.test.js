@@ -153,7 +153,7 @@ test('Übungen: Laden ist zu schaffen, beim Schießen gehen die Rohre nie aus', 
   }
   assert.equal(s.status, 'won');
   const shoot = SIM.newDrill('shoot'); shoot.ships = []; for (let i = 0; i < 9; i++) { assert.equal(SIM.fire(shoot, 0), true, `Schuss ${i}`); for (let k = 0; k < 14; k++) SIM.step(shoot, 0.25, null); }
-  assert.ok(DRILLS.DRILLS.tutorial.serve);
+  assert.ok(DRILLS.DRILLS.tut_shoot.serve);
 });
 
 test('Arcade, taktisch: Rohre laden, wählen und abfeuern läuft beim Gastgeber, Eingaben werden geprüft', () => {

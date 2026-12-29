@@ -86,20 +86,39 @@ test('Ein normaler Einsatz enthält keine Übung', () => {
   assert.equal(SIM.targetCount(s), WORLD.ships.length);
 });
 
-test('Tutorial lässt sich wie beschrieben durchspielen', () => {
-  const s = SIM.newDrill('tutorial'), b = s.boat, mark = DRILLS.tutorial.buoys[0];
-  const act = [,,, () => { b.throttle = 3; }, () => { b.targetHeading = 90; }, () => { s.drill.view = 'sea'; }, () => { b.targetHeading = SIM.bearing(b, mark); }, null,
-    () => { b.depthOrder = 1; }, () => { b.throttle = 2; }, () => { s.drill.view = 'radio'; }, null, () => { s.drill.view = 'control'; }, null, () => { s.drill.view = 'look'; b.scopeUp = true; }, () => { s.drill.zoom = 4; }, null, null, null, null, null,
-    () => { b.depthOrder = 2; b.scopeUp = false; }, () => { b.targetHeading = 200; }, () => { b.depthOrder = 0; }];
-  let step = -1;
-  for (let i = 0; i < 6000 && s.status === 'playing'; i++) {
-    if (s.drill.step !== step) { step = s.drill.step; act[step]?.(); if (!DRILLS.tutorial.steps[step].done) { SIM.nextStep(s); continue; } }
-    const ship = s.ships.find((x) => x.id === 'tanker');
-    if (step === 11) SIM.noteBearing(s, SIM.bearing(b, ship));
-    const lead = ship && s.recorded.tanker >= 1 ? SIM.leadBearing(s.boat, ship) : null;
-    if (step >= 17 && step <= 20 && ship && lead !== null) { SIM.measure(s, SIM.bearing(b, ship)); }
-    if (step >= 19 && step <= 20 && lead !== null) SIM.fire(s, lead);
-    SIM.step(s, 0.25, step >= 14 && step <= 20 && ship ? { bearing: lead ?? SIM.bearing(b, ship) } : null);
+// Spielt ein Kapitel nur mit „Zeig es mir“ durch. ui steht für die Oberfläche in main.js
+function guided(id, late = () => {}) {
+  const s = SIM.newDrill(id), ui = { view: DRILLS[id].view, zoom: 1, bearing: 0, hydro: 0, tool: null };
+  let step = -1, since = 0;
+  for (let i = 0; i < 9000 && s.status === 'playing'; i++) {
+    const now = DRILLS[id].steps[s.drill.step];
+    if (!now.done) { SIM.nextStep(s); continue; }
+    if (step !== s.drill.step) { step = s.drill.step; since = 0; late(s, ui); }
+    if (since++ % 200 === 4) Object.assign(ui, now.show(s));
+    Object.assign(s.drill, ui);
+    const looking = ui.view === 'look' && SIM.canLook(s); s.boat.scopeUp = looking;
+    SIM.step(s, 0.25, looking ? { bearing: ui.bearing, zoom: ui.zoom } : null);
   }
-  assert.equal(s.status, 'won', `Schritt ${s.drill.step}`);
+  return s;
+}
+const chapters = Object.keys(DRILLS).filter((id) => DRILLS[id].chapter);
+
+test('Tutorial: jedes Kapitel lässt sich mit „Zeig es mir“ durchspielen, auch wenn man vorher Unsinn macht', () => {
+  assert.equal(chapters.length, 8);
+  for (const id of chapters) {
+    for (const x of DRILLS[id].steps) assert.equal(!!x.done, !!x.show, id);
+    let s = guided(id); assert.equal(s.status, 'won', `${id} ${s.drill.step}`);
+    s = guided(id, (g, ui) => { Object.assign(g.boat, { throttle: 4, depthOrder: 2 }); ui.view = 'control'; });
+    assert.equal(s.status, 'won', `${id} mit Unsinn, Schritt ${s.drill.step}`);
+  }
+});
+
+test('Tutorial: kein Schritt mit Aufgabe erledigt sich ohne Zutun', () => {
+  for (const id of chapters) {
+    const s = SIM.newDrill(id); let steps = 0;
+    while (!DRILLS[id].steps[s.drill.step].done && SIM.nextStep(s)) steps++;
+    if (s.status !== 'playing') continue;
+    for (let i = 0; i < 200; i++) { Object.assign(s.drill, { view: DRILLS[id].view, zoom: 1, bearing: 0, hydro: 0, tool: null }); SIM.step(s, 0.25, null); }
+    assert.equal(s.drill.step, steps, id);
+  }
 });

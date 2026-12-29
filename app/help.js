@@ -1,0 +1,361 @@
+// Hilfe im Spiel: Themen in einfacher Sprache, erreichbar über das Fragezeichen, das Menü und die Pause.
+// Neues Thema: Eintrag in TOPICS mit Titel und Absätzen in beiden Sprachen. „Begriff| Text“ hebt den Begriff hervor.
+// station: Räume, in denen das Fragezeichen dieses Thema öffnet. {record} und andere Zahlen kommen aus facts(), damit sie zu den Regeln passen.
+(function (root) {
+  const SIM = root.SIM || require('./sim.js');
+  const facts = () => ({ record: SIM.RANGE.record, fast: SIM.KINDS.fast.range, quiet: SIM.KINDS.quiet.range, listen: SIM.RANGE.listen / 1000, scope: SIM.DEPTHS[1].depth, deep: SIM.DEPTHS[2].depth });
+  const TOPICS = [
+    { id: 'start',
+      de: ['So läuft ein Einsatz', [
+        'Du steuerst ein U-Boot. Du suchst Schiffe, schleichst dich an, schießt Torpedos ab und fährst wieder nach Hause.',
+        '1. Befehl holen| Warte kurz auf den Funkspruch und lies ihn im Funkraum. Er nennt den Auftrag und den Sektor, in dem das Ziel beim Ablegen war.',
+        '2. Hinfahren| Miss am Kartentisch den Kurs und gib im Maschinenraum Fahrt.',
+        '3. Suchen| Tauch auf Periskoptiefe, fahr langsam und horch im Funkraum. Schau durchs Periskop.',
+        '4. Angreifen| Fadenkreuz auf das Schiff, messen, auf die gelbe Marke zielen, feuern.',
+        '5. Verstecken| Geh auf „Tief“ und fahr leise weg, bis niemand mehr sucht.',
+        '6. Heimfahren| Erst im Hafen ist der Einsatz geschafft. Vorher bekommst du dort neue Torpedos, neue Köder und eine Reparatur.',
+        'Nicht jeder Auftrag verlangt einen Schuss. Manchmal sollst du nur beobachten oder Leute abholen. Der Auftrag steht auch unter „Menü“.']],
+      en: ['How a mission works', [
+        'You command a submarine. You look for ships, sneak up on them, fire torpedoes and go back home.',
+        '1. Get your orders| Wait a moment for the radio message and read it in the radio room. It tells you what to do and the sector where the target was when you cast off.',
+        '2. Go there| Measure the course at the chart table and set the speed in the engine room.',
+        '3. Search| Dive to periscope depth, go slowly and listen in the radio room. Look through the periscope.',
+        '4. Attack| Crosshair on the ship, measure, aim at the yellow mark, fire.',
+        '5. Hide| Go “Deep” and move away quietly until nobody is looking for you.',
+        '6. Go home| The mission is only complete in the harbour. Before that, you get new torpedoes, new decoys and repairs there.',
+        'Not every mission needs a shot. Sometimes you only have to watch or pick people up. You can also read your orders under “Menu”.']] },
+    { id: 'screen', station: ['control'],
+      de: ['Anzeigen und Übersicht', [
+        'Batterie| Der Strom für die Fahrt tief unter Wasser.',
+        'Entdeckung| Je voller der Balken, desto genauer weiß der Gegner, wo du bist. Ist er rot, wirst du gesucht.',
+        '1×, 5×, 20×| So schnell vergeht die Zeit. Bei wichtigen Meldungen und wenn du ein Schiff siehst, geht es zurück auf 1×.',
+        'Kompass| Die dunkle Nadel zeigt, wohin das Boot fährt. Die rote Marke zeigt, wohin es fahren soll. Zieh sie, um zu lenken.',
+        'Rumpf| Wie heil dein Boot ist. Bei 0 ist der Einsatz vorbei.',
+        'Wasser unter dem Kiel| So viel Platz ist unter deinem Boot. Nahe am Ufer wird es flach.',
+        'Schilder| Tippe auf ein Schild, um den Raum zu betreten. Eine rote Lampe heißt: Dort gibt es etwas zu tun.',
+        'Menü| Hält das Spiel an. Deine Fahrt wird von selbst gespeichert.']],
+      en: ['Displays and overview', [
+        'Battery| The power for moving deep under water.',
+        'Detection| The fuller the bar, the better the enemy knows where you are. When it is red, they are looking for you.',
+        '1×, 5×, 20×| How fast time runs. It goes back to 1× for important messages and when you see a ship.',
+        'Compass| The dark needle shows where the boat is heading. The red mark shows where it should go. Drag it to steer.',
+        'Hull| How intact your boat is. At 0 the mission is over.',
+        'Water under the keel| How much room there is below your boat. It gets shallow near the shore.',
+        'Signs| Tap a sign to enter the room. A red lamp means there is something to do.',
+        'Menu| Pauses the game. Your patrol is saved by itself.']] },
+    { id: 'engine', station: ['engine'],
+      de: ['Maschinenraum', [
+        'Hier stellst du ein, wie schnell das Boot fährt. Alles andere macht die Mannschaft allein. Den Rest dieser Seite brauchst du erst, wenn du mehr herausholen willst.',
+        'Telegraf (links)| − ist rückwärts, 0 ist Stopp, 1 ist langsam und leise, 2 ist mittel, 3 ist schnell und laut.',
+        'Drehzahl| Weiter rechts fährt das Boot schneller, der Motor wird aber heißer.',
+        'Kühlung| Mehr Kühlung hält den Motor kalt, kostet aber etwas Fahrt und macht Lärm.',
+        'Hebel D und E| D ist der Dieselmotor. Er braucht Luft und lädt die Batterie. E ist der Elektromotor. Er ist leise, leert aber die Batterie.',
+        'Hebel rechts unten| Links geht mehr Kraft in die Fahrt, rechts mehr in die Batterie.',
+        'Leck| Zieh das Ventil mit dem gelben Ring mit dem Finger im Kreis.',
+        'Sicherung| Tippe sie an, bis sie grün leuchtet.',
+        'Normal| Stellt alles wieder so ein, wie es die Mannschaft macht.']],
+      en: ['Engine room', [
+        'Here you set how fast the boat goes. The crew does everything else alone. You only need the rest of this page if you want to get more out of the boat.',
+        'Telegraph (left)| − is backwards, 0 is stop, 1 is slow and quiet, 2 is medium, 3 is fast and loud.',
+        'Revs| Further right the boat goes faster, but the engine gets hotter.',
+        'Cooling| More cooling keeps the engine cold, but costs a little speed and makes noise.',
+        'Lever D and E| D is the diesel engine. It needs air and charges the battery. E is the electric motor. It is quiet but drains the battery.',
+        'Lower right lever| Left puts more power into speed, right puts more into the battery.',
+        'Leak| Drag the valve with the yellow ring in circles with your finger.',
+        'Fuse| Tap it until it glows green.',
+        'Normal| Sets everything back to how the crew runs it.']] },
+    { id: 'sea', station: ['sea'],
+      de: ['Kartentisch', [
+        'Die Karte zeigt das Meer von oben. Oben ist Norden. Das kleine Boot bist du. Andere Schiffe stehen nicht auf der Karte.',
+        'Kurs setzen| Tippe auf „Winkel“, dann auf dein Ziel. Tippe auf „Kurs übernehmen“. Fahrt gibst du im Maschinenraum.',
+        'Land| Das Boot fährt geradeaus, auch auf eine Insel zu. Fahr in mehreren Stücken um sie herum.',
+        'Sektor| Ein Feld der Karte, zum Beispiel C4. Buchstabe von links nach rechts, Zahl von oben nach unten. Ein Feld ist 2 km breit.',
+        'Zettel| Hier stehen deine Peilungen und Messungen, also Richtungen und Entfernungen zu Schiffen.',
+        'Fern, Nah, Boot| Zeigt mehr Meer, zeigt es größer oder bringt dich zurück zu deinem Boot. Wischen verschiebt die Karte.',
+        'Stift| Zieht eine Linie am Lineal entlang oder macht ein Kreuz.',
+        'Zirkel| Misst, wie weit zwei Punkte auseinander liegen. Der Stift macht dann ein Kreuz an der zweiten Spitze.',
+        'Schiff einzeichnen| Zieh Linien für zwei Peilungen von verschiedenen Orten. Wo sie sich kreuzen, ist ungefähr das Schiff.',
+        'Gummi| Tippe auf eine Linie oder ein Kreuz, um es zu löschen.']],
+      en: ['Chart table', [
+        'The chart shows the sea from above. Up is north. The small boat is you. Other ships are not shown on the chart.',
+        'Set a course| Tap “Angle”, then your target. Tap “Set this course”. You set the speed in the engine room.',
+        'Land| The boat goes straight ahead, even towards an island. Go around it in several legs.',
+        'Sector| A square of the chart, such as C4. Letters run from left to right, numbers from top to bottom. A square is 2 km wide.',
+        'Note| It lists your bearings and measurements: directions and distances to ships.',
+        'Out, In, Boat| Shows more sea, shows it larger or takes you back to your boat. Swipe to move the chart.',
+        'Pencil| Draws a line along the ruler or makes a cross.',
+        'Divider| Measures how far apart two points are. The pencil then makes a cross at the second tip.',
+        'Plot a ship| Draw lines for two bearings from different places. The ship is roughly where they cross.',
+        'Eraser| Tap a line or a cross to delete it.']] },
+    { id: 'radio', station: ['radio'],
+      de: ['Funkraum und Horchgerät', [
+        'Funk| Hier kommt dein Befehl an. Tippe auf das Funkgerät, um in den Sprüchen zu blättern. Auf „Tief“ hast du keinen Empfang.',
+        'Horchgerät| Mit dem großen Rad hörst du Schiffe unter Wasser. Zieh es langsam im Kreis.',
+        'So hörst du etwas| Du musst getaucht sein und langsam fahren: Telegraf auf 0 oder 1.',
+        'Richtung finden| Wird es lauter, bist du fast richtig. Wenn das grüne Auge zugeht, stimmt es genau. Mit −1° und +1° stellst du fein ein.',
+        'Notieren| Schreibt die Richtung auf den Zettel am Kartentisch. Diese Richtung heißt Peilung.',
+        'Langsame Schraube| Ein Frachtschiff oder Tanker.',
+        'Schnelle Schraube| Ein Begleitboot. Es jagt U-Boote.',
+        'Nichts zu hören?| Das Gerät hört {listen} km weit und nicht durch Land. Fahr ein Stück weiter und horch noch einmal.']],
+      en: ['Radio room and hydrophone', [
+        'Radio| Your orders arrive here. Tap the radio to leaf through the messages. There is no reception at “Deep”.',
+        'Hydrophone| The big wheel lets you hear ships under water. Drag it slowly in a circle.',
+        'When it works| You must be submerged and slow: telegraph on 0 or 1.',
+        'Find the direction| When it gets louder, you are nearly there. When the green eye closes, it is exactly right. Use −1° and +1° for fine steps.',
+        'Note| Writes the direction on the note at the chart table. This direction is called a bearing.',
+        'Slow propeller| A cargo ship or a tanker.',
+        'Fast propeller| An escort. It hunts submarines.',
+        'Nothing to hear?| The device hears {listen} km far and not through land. Move on a little and listen again.']] },
+    { id: 'look', station: ['look'],
+      de: ['Periskop und Brücke', [
+        'Aufgetaucht stehst du auf der Brücke. Auf Periskoptiefe schaust du durch das Periskop. Auf „Tief“ siehst du nichts.',
+        'Umschauen| Wisch nach links oder rechts.',
+        '4× und Fernglas| Damit siehst du weiter, aber nur einen schmalen Ausschnitt. Dreh dich langsam einmal rundherum.',
+        'Zum Ziel| Dreht den Blick zu einem Schiff, das du schon gesehen oder zuletzt gehört hast.',
+        'Bug| Dreht den Blick nach vorne. Der Bug ist die Spitze des Bootes.',
+        'Kurs| Das Boot fährt dorthin, wo du gerade hinschaust. Ein Tippen ins Bild macht das auch.',
+        'Schießen| Wie das geht, steht unter „Zielen und schießen“.',
+        'Vorsicht| Das Periskop kann entdeckt werden. Lass es nicht länger oben als nötig, wenn ein Begleitboot nah ist.']],
+      en: ['Periscope and bridge', [
+        'On the surface you stand on the bridge. At periscope depth you look through the periscope. At “Deep” you see nothing.',
+        'Look around| Swipe left or right.',
+        '4× and binoculars| You see further, but only a narrow part. Turn slowly all the way round once.',
+        'To target| Turns your view to a ship you have already seen or last heard.',
+        'Bow| Turns your view to the front. The bow is the tip of the boat.',
+        'Course| The boat goes where you are looking. Tapping the picture does the same.',
+        'Shooting| See “Aiming and shooting” for that.',
+        'Careful| The periscope can be spotted. Don’t keep it up longer than you need when an escort is close.']] },
+    { id: 'shoot',
+      de: ['Zielen und schießen', [
+        '1. Nah heran| Verfolgen kannst du ein Schiff ab {record} m Entfernung. Näher ist leichter.',
+        '2. Verfolgen| Halte das Fadenkreuz auf das Schiff, bis der Balken voll ist.',
+        '3. Messen| Tippe auf „Messen“, während das Fadenkreuz auf dem Schiff steht. Noch einmal messen macht es genauer.',
+        '4. Zielen| Das Schiff fährt weiter, während der Torpedo läuft. Darum gibt es die gelbe Marke. Dreh das Fadenkreuz auf sie.',
+        '5. Feuern| Tippe auf „Feuer“. Die Zahlen darüber sind die Rohre. Grünes Licht heißt bereit.',
+        'Trommel links| Sie zeigt die eingestellte Entfernung. Nur ungefähr dort zündet der Torpedo. „Messen“ stellt sie ein. Du kannst sie auch selbst drehen.',
+        'Zu früh oder vorbei?| Dann passte die Entfernung nicht mehr. Miss neu und schieß bald danach.',
+        'Große Schiffe| Manche brauchen mehr als einen Treffer. Ein beschädigtes Schiff fährt langsamer.']],
+      en: ['Aiming and shooting', [
+        '1. Get close| You can track a ship from {record} m or less. Closer is easier.',
+        '2. Track| Keep the crosshair on the ship until the bar is full.',
+        '3. Measure| Tap “Measure” while the crosshair is on the ship. Measuring again makes it more precise.',
+        '4. Aim| The ship keeps moving while the torpedo runs. That is why there is a yellow mark. Turn the crosshair onto it.',
+        '5. Fire| Tap “Fire”. The numbers above it are the tubes. A green light means ready.',
+        'Drum on the left| It shows the range that is set. The torpedo only goes off roughly there. “Measure” sets it. You can also turn it yourself.',
+        'Too early or missed?| Then the range was no longer right. Measure again and fire soon afterwards.',
+        'Big ships| Some need more than one hit. A damaged ship moves more slowly.']] },
+    { id: 'torpedo', station: ['torpedo'],
+      de: ['Torpedoraum', [
+        'Leere Rohre lädst nur du. So geht es:',
+        '1. Klappe| Tippe auf ein leeres Rohr. Die Klappe geht auf.',
+        '2. Torpedo| Zieh einen Torpedo aus dem Gestell in das Rohr. Oder tippe auf „Schnell“ oder „Leise“.',
+        '3. Handrad| Dreh es mit dem Finger im Kreis, bis die Klappe zu ist.',
+        '4. Fluten| Zieh den Hebel nach unten und warte auf die grüne Lampe.',
+        'Schnell (rot)| Läuft bis {fast} m. Nach einem Treffer weiß der Gegner, woher er kam.',
+        'Leise (blau)| Läuft bis {quiet} m und langsamer. Danach sucht der Gegner nur ungefähr.',
+        'Leeren| Legt den Torpedo zurück, wenn du die Sorte wechseln willst.',
+        'Lärm| Laden ist unter Wasser zu hören. Warte, wenn ein Begleitboot nah ist.',
+        'Nachschub| Ist das Gestell leer, fahr zum Hafen.']],
+      en: ['Torpedo room', [
+        'Only you load empty tubes. This is how:',
+        '1. Door| Tap an empty tube. The door opens.',
+        '2. Torpedo| Drag a torpedo from the rack into the tube. Or tap “Fast” or “Quiet”.',
+        '3. Hand wheel| Turn it in circles with your finger until the door is shut.',
+        '4. Flood| Pull the lever down and wait for the green lamp.',
+        'Fast (red)| Runs up to {fast} m. After a hit the enemy knows where it came from.',
+        'Quiet (blue)| Runs up to {quiet} m and more slowly. Afterwards the enemy only searches roughly.',
+        'Take out| Puts the torpedo back if you want the other kind.',
+        'Noise| Loading can be heard under water. Wait if an escort is close.',
+        'Supplies| If the rack is empty, go to the harbour.']] },
+    { id: 'depth',
+      de: ['Tauchen und Batterie', [
+        'Oben| Du fährst am schnellsten und lädst die Batterie am schnellsten. Aber man sieht dich weit.',
+        'Periskop ({scope} m)| Du kannst hinausschauen und schießen und bist kaum zu sehen. Durch den Schnorchel bekommt der Diesel Luft. Die Batterie lädt langsam.',
+        'Tief ({deep} m)| Das beste Versteck. Du siehst nichts und die Batterie wird leerer. Schiffe fahren über dich hinweg.',
+        'Batterie sparen| Fahr langsam. Doppelt so schnell kostet viel mehr als doppelt so viel Strom.',
+        'Batterie leer?| Das Boot kriecht nur noch. Tippe auf „Periskop“ oder „Oben“, dann lädt sie wieder.',
+        'Zu flach| Nahe am Ufer kann das Boot nicht tief tauchen. Fahr ins offene Meer.']],
+      en: ['Diving and battery', [
+        'Surface| You move fastest and charge the battery fastest. But you can be seen from far away.',
+        'Scope ({scope} m)| You can look outside and shoot, and are hard to see. The snorkel gives the diesel air. The battery charges slowly.',
+        'Deep ({deep} m)| The best hiding place. You see nothing and the battery drains. Ships pass above you.',
+        'Save the battery| Go slowly. Twice the speed costs far more than twice the power.',
+        'Battery empty?| The boat only crawls. Tap “Scope” or “Surface” and it charges again.',
+        'Too shallow| Near the shore the boat can’t dive deep. Head for the open sea.']] },
+    { id: 'escape',
+      de: ['Entdeckt! Was jetzt?', [
+        'Bleib ruhig. Entkommen geht fast immer:',
+        '1. Abtauchen| Tippe sofort auf „Tief“.',
+        '2. Leise sein| Stell den Telegrafen auf 1. Lade jetzt keine Torpedos.',
+        '3. Weg da| Dreh ab und fahr weg von der Stelle, an der man dich bemerkt hat.',
+        '4. Warten| Bleib unten, bis der Balken „Entdeckung“ leer ist.',
+        'Wasserbomben| Begleitboote werfen sie über der Stelle ab, an der sie dich vermuten. Genau über dir hören sie dich nicht. Dann hilft kurz volle Fahrt.',
+        'Köder| Der Knopf in der Übersicht. Er lockt die Verfolger kurz an eine falsche Stelle. Er geht nur unter Wasser.',
+        'Aufgetaucht| Bleib nicht oben. Dort schießen Begleitboote mit Kanonen.']],
+      en: ['Detected! What now?', [
+        'Stay calm. You can nearly always get away:',
+        '1. Dive| Tap “Deep” right away.',
+        '2. Be quiet| Put the telegraph on 1. Don’t load torpedoes now.',
+        '3. Get away| Turn and leave the place where they noticed you.',
+        '4. Wait| Stay down until the “Detection” bar is empty.',
+        'Depth charges| Escorts drop them where they think you are. Right above you they can’t hear you. A short burst of full speed helps then.',
+        'Decoy| The button in the overview. It lures the hunters to a wrong place for a while. It only works under water.',
+        'On the surface| Don’t stay up there. Escorts fire their guns at you.']] },
+    { id: 'damage',
+      de: ['Schäden und Reparatur', [
+        'Treffer und Zusammenstöße machen Schaden. Die Mannschaft repariert von selbst, eine Sache nach der anderen.',
+        'Reihenfolge| In der Übersicht steht rechts, was kaputt ist. Tippe an, was zuerst heil werden soll.',
+        'Selbst helfen| Im Maschinenraum und im Torpedoraum kannst du mitarbeiten. Das geht schneller.',
+        'Motor| Kaputt fährt das Boot langsamer.',
+        'Batterie| Kaputt wird sie schneller leer.',
+        'Sehrohr| Kaputt dauert das Verfolgen länger und das Messen ist ungenauer. Sehrohr ist ein anderes Wort für Periskop.',
+        'Rohre| Kaputt füllen sie sich langsamer mit Wasser.',
+        'Rumpf| Ihn repariert nur der Hafen.',
+        'Zusammenstoß| Halte Abstand zu Schiffen. Nur auf „Tief“ kommst du unter ihnen durch.']],
+      en: ['Damage and repairs', [
+        'Hits and collisions cause damage. The crew repairs by itself, one thing after another.',
+        'Order| The right side of the overview lists what is broken. Tap what should be fixed first.',
+        'Lend a hand| You can help in the engine room and the torpedo room. That is faster.',
+        'Engine| When broken, the boat moves more slowly.',
+        'Battery| When broken, it drains faster.',
+        'Periscope| When broken, tracking takes longer and measuring is less precise.',
+        'Tubes| When broken, they fill with water more slowly.',
+        'Hull| Only the harbour can repair it.',
+        'Collision| Keep away from ships. Only at “Deep” can you pass beneath them.']] },
+    { id: 'career',
+      de: ['Karriere und freie Fahrt', [
+        'Karriere| Acht Einsätze, einer nach dem anderen. Schaffst du einen, öffnet sich der nächste. Fang hier an.',
+        'Sterne| Es gibt drei je Einsatz: für den Auftrag, für das Zusatzziel und für einen Rumpf, der zu mindestens 70 % heil ist.',
+        'Ansehen| Punkte für deine Einsätze. Damit steigst du im Rang auf und bezahlst in der Werft.',
+        'Werft| Hier baust du dein Boot aus, zum Beispiel mit mehr Torpedos oder leiserem Motor.',
+        'Wiederholen| Du kannst jeden Einsatz noch einmal spielen. Es zählt dein bestes Ergebnis.',
+        'Freie Fahrt| Jedes Mal andere Schiffe, anderes Wetter und eine andere Strecke. „Ruhig“ ist am leichtesten.',
+        'Boote| Das Standardboot ist gut für den Anfang. Das Küstenboot ist leise und wendig. Der U-Kreuzer ist schnell und hat mehr Torpedos.']],
+      en: ['Career and free patrol', [
+        'Career| Eight missions, one after another. Complete one to open the next. Start here.',
+        'Stars| There are three per mission: for the orders, for the bonus and for a hull that is at least 70% intact.',
+        'Renown| Points for your missions. They raise your rank and pay for upgrades in the shipyard.',
+        'Shipyard| Upgrade your boat here, for example with more torpedoes or a quieter motor.',
+        'Repeat| You can play every mission again. Your best result counts.',
+        'Free patrol| Different ships, weather and route every time. “Calm” is the easiest.',
+        'Boats| The standard boat is a good start. The coastal boat is quiet and agile. The cruiser sub is fast and carries more torpedoes.']] },
+    { id: 'arcade',
+      de: ['Arcade: mit anderen spielen', [
+        'Zwei bis sechs Leute spielen gegeneinander, jeder am eigenen Handy. Alle müssen im selben WLAN sein.',
+        'Eröffnen| Einer tippt auf „Spiel eröffnen“ und nennt den anderen den Raumcode.',
+        'Mitspielen| Die anderen tippen auf „Mitspielen“ und geben den Code ein. Mit einem QR-Code geht es auch.',
+        'Schnell| Nur Karte und Periskop. Tippe auf die Karte, dorthin fährt das Boot. Messen musst du nicht.',
+        'Taktisch| Mit allen Räumen wie in der Karriere.',
+        'Sonar| Zeigt andere in der Nähe ungefähr auf der Karte. Es verrät ihnen aber deine Richtung.',
+        'Schiffe| Schnellboot, Korvette und Fischkutter tauchen nicht. Sie haben Wasserbomben gegen U-Boote.',
+        'Pause| Die anderen spielen weiter, auch wenn du diese Hilfe liest.']],
+      en: ['Arcade: play with others', [
+        'Two to six people play against each other, each on their own phone. All must be on the same Wi-Fi.',
+        'Host| One person taps “Host a game” and tells the others the room code.',
+        'Join| The others tap “Join” and enter the code. A QR code works, too.',
+        'Fast| Only chart and periscope. Tap the chart and the boat goes there. You don’t need to measure.',
+        'Tactical| With all the rooms from the career.',
+        'Sonar| Shows others nearby roughly on the chart. But it gives your direction away.',
+        'Ships| Speedboat, corvette and trawler don’t dive. They carry depth charges against submarines.',
+        'Pause| The others keep playing, even while you read this help.']] },
+    { id: 'editor',
+      de: ['Karteneditor', [
+        'Hier baust du dein eigenes Meer und spielst darin.',
+        'Neue Karte| Fang mit einer Zufallskarte, einer echten Küste oder einem leeren Meer an.',
+        'Land| Tippe aufs Wasser für eine neue Insel. Zieh sie an ihren Platz.',
+        'Schiffe| Wähle unten ein Schiff und tippe aufs Wasser. Mit „Weg setzen“ bekommt es eine Strecke.',
+        'Hafen| Hier startest du und hierher kehrst du zurück.',
+        'Regeln| Wie viele Schiffe du versenken musst, die Tageszeit und Nebel.',
+        'Spielen| Allein mit „Solo spielen“ oder mit anderen über „Arcade“.']],
+      en: ['Map editor', [
+        'Build your own sea here and play in it.',
+        'New map| Start with a random map, a real coast or an empty sea.',
+        'Land| Tap the water for a new island. Drag it into place.',
+        'Ships| Pick a ship below and tap the water. “Set route” gives it a path.',
+        'Harbour| You start here and return here.',
+        'Rules| How many ships you have to sink, the time of day and fog.',
+        'Play| Alone with “Play solo” or with others through “Arcade”.']] },
+    { id: 'stuck',
+      de: ['Wenn etwas nicht klappt', [
+        'Das Boot fährt nicht| Stell im Maschinenraum den Telegrafen auf 2. Nach einem Zusammenstoß oder im flachen Wasser steht er auf 0.',
+        'Das Boot steckt fest| Dreh am Kompass vom Land weg und gib dann wieder Fahrt. Hilft das nicht, fahr kurz rückwärts (−).',
+        'Ich finde kein Schiff| Fahr in den Sektor aus dem Funkspruch. Schiffe fahren weiter, such darum auch die Felder daneben ab. Horch immer wieder.',
+        'Ich höre nichts| Tauch auf „Periskop“ und stell den Telegrafen auf 0 oder 1.',
+        '„Messen“ geht nicht| Das Fadenkreuz muss auf einem Schiff stehen, das du schon entdeckt hast. Halte es kurz still, am besten mit 4×.',
+        '„Feuer“ ist dunkel| Kein Rohr ist bereit oder du bist zu tief. Lade im Torpedoraum und geh auf „Periskop“.',
+        'Mein Torpedo trifft nicht| Geh näher heran, miss direkt vor dem Schuss und ziel auf die gelbe Marke.',
+        'Es dauert so lange| Tippe oben auf 5× oder 20×.',
+        'Der Auftrag ist erfüllt, aber es geht nicht weiter| Fahr zurück in den Hafen.']],
+      en: ['When something doesn’t work', [
+        'The boat does not move| Put the telegraph in the engine room on 2. After a collision or in shallow water it is on 0.',
+        'The boat is stuck| Turn away from the land with the compass, then set the speed again. If that doesn’t help, go backwards (−) for a moment.',
+        'I can’t find a ship| Go to the sector from the radio message. Ships keep moving, so search the squares next to it, too. Keep listening.',
+        'I hear nothing| Dive to “Scope” and put the telegraph on 0 or 1.',
+        '“Measure” doesn’t work| The crosshair must be on a ship you have already spotted. Hold it still for a moment, ideally at 4×.',
+        '“Fire” is dark| No tube is ready or you are too deep. Load in the torpedo room and go to “Scope”.',
+        'My torpedo misses| Get closer, measure right before the shot and aim at the yellow mark.',
+        'It takes so long| Tap 5× or 20× at the top.',
+        'The orders are carried out but nothing happens| Go back to the harbour.']] },
+    { id: 'words',
+      de: ['Wörter einfach erklärt', [
+        'Begleitboot, Wachboot| Bewaffnetes Schiff, das andere beschützt und U-Boote jagt.',
+        'Boje| Schwimmendes Zeichen im Wasser.',
+        'Bug und Heck| Bug ist vorne am Schiff, Heck ist hinten.',
+        'Fluten| Wasser hineinlassen.',
+        'Geleitzug| Gruppe von Schiffen, die zusammen fahren.',
+        'Grad (°)| Damit gibt man Richtungen an. 0 ist Norden, 90 Osten, 180 Süden, 270 Westen.',
+        'Kiel| Die Unterseite des Schiffs.',
+        'Kurs| Die Richtung, in die ein Schiff fährt.',
+        'Peilung| Die Richtung, in der du etwas siehst oder hörst.',
+        'Periskop, Sehrohr| Langes Rohr, mit dem man aus dem getauchten Boot hinausschaut.',
+        'Rohr| Daraus wird der Torpedo abgeschossen.',
+        'Schnorchel| Rohr, durch das der Dieselmotor unter Wasser Luft bekommt.',
+        'Telegraf| Hebel im Maschinenraum für die Geschwindigkeit.',
+        'Torpedo| Waffe, die unter Wasser zum Ziel läuft.']],
+      en: ['Words made simple', [
+        'Bearing| The direction in which you see or hear something.',
+        'Bow and stern| The bow is the front of a ship, the stern is the back.',
+        'Buoy| A floating marker in the water.',
+        'Convoy| A group of ships sailing together.',
+        'Course| The direction in which a ship is going.',
+        'Degrees (°)| Used for directions. 0 is north, 90 east, 180 south, 270 west.',
+        'Escort, patrol boat| An armed ship that protects others and hunts submarines.',
+        'Flood| To let water in.',
+        'Keel| The underside of a ship.',
+        'Periscope, scope| A long tube for looking out of a submerged boat.',
+        'Snorkel| A tube that gives the diesel engine air under water.',
+        'Telegraph| The lever for the speed in the engine room.',
+        'Torpedo| A weapon that runs to its target under water.',
+        'Tube| The torpedo is fired from it.']] },
+  ];
+  const find = (id) => TOPICS.find((q) => q.id === id);
+  const forStation = (station) => TOPICS.find((q) => q.station?.includes(station)).id;
+  // Titel und Absätze in der gewählten Sprache, Zahlen eingesetzt. Ein Absatz ist [Begriff oder null, Text]
+  function read(id, lang, number = String) {
+    const [title, lines] = find(id)[lang], f = facts();
+    return { title, lines: lines.map((l) => l.replace(/\{(\w+)\}/g, (_, k) => number(f[k]))).map((l) => { const i = l.indexOf('| '); return i < 0 ? [null, l] : [l.slice(0, i), l.slice(i + 2)]; }) };
+  }
+
+  // ui: sheet aus main.js, big und setBig für die Schriftgröße
+  function create({ sheet, big, setBig }) {
+    const { T } = root.I18N;
+    const text = (id) => read(id, root.I18N.lang, (n) => root.I18N.number(n));
+    const button = (label, act) => { const b = Object.assign(document.createElement('button'), { type: 'button', textContent: label }); b.addEventListener('click', act); return b; };
+    // leave: [Beschriftung, Funktion] zum Verlassen der Hilfe
+    function list(leave) {
+      const host = Object.assign(document.createElement('div'), { className: 'missionList' });
+      host.append(...TOPICS.map((q) => button(text(q.id).title, () => topic(q.id, leave))));
+      const size = button(T(big() ? 'textBig' : 'textNormal'), () => { setBig(!big()); size.textContent = T(big() ? 'textBig' : 'textNormal'); });
+      size.className = 'textSize';
+      sheet(T('help'), [T('helpText'), size, host], [leave], 0, 'help');
+    }
+    function topic(id, leave) {
+      const { title, lines } = text(id);
+      const rows = lines.map(([term, body]) => { const p = document.createElement('p'); if (term) p.append(Object.assign(document.createElement('b'), { textContent: term }), ' '); p.append(body); return p; });
+      sheet(title, rows, [leave, [T('helpAll'), () => list(leave)]], 1, 'help');
+    }
+    return { list, topic };
+  }
+  root.HELP = { TOPICS, find, forStation, read, facts, create };
+  if (typeof module !== 'undefined') module.exports = root.HELP;
+})(globalThis);

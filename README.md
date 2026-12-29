@@ -41,7 +41,9 @@ Vorbild für den Spielablauf. Name, Grafik, Schiffe, Texte und Regeln sind neu, 
   Weit weg und mit beschädigtem Sehrohr ist die Messung ungenauer. Jede weitere halbiert den Fehler (`RANGING` in `app/sim.js`).
 - **Schießen:** Die Trommel am linken Rand zeigt die eingestellte Entfernung und lässt sich von Hand verstellen. Der Torpedo zündet nur in ihrer Nähe, mit 15 % Spielraum (`FUSE` in `app/sim.js`).
   Ist das Ziel verfolgt und gemessen, zeigt eine gelbe Marke den Vorhalt: Fadenkreuz darauf und „Feuer“. Im schnellen Arcade-Stil entfallen Messen und Einstellen.
-- **Tutorial:** Führt Schritt für Schritt durch alle Anzeigen und Befehle bis zum ersten Treffer.
+- **Tutorial:** Acht kurze Kapitel in einfacher Sprache, ohne Vorwissen, vom ersten Blick aufs Boot bis zum ersten Einsatz. Bei Erklärungen steht das Spiel still,
+  ein gelber Pfeil zeigt das Wichtige, und nach zwölf Sekunden ohne Erfolg macht „Zeig es mir“ den Schritt vor.
+- **Hilfe:** Das Fragezeichen erklärt in jedem Raum, was man dort tun kann. Alle Themen samt Wörterverzeichnis und einer größeren Schrift stehen im Hauptmenü und in der Pause.
 - **Übungsplatz:** Steuern, Tauchen, Maschinenraum, Torpedoraum, Periskop, Horchen, Messen mit Zirkel, Schießen und Ausweichen einzeln üben, ohne die laufende Fahrt zu gefährden.
 - **Arcade:** 2 bis 6 Spieler jagen sich, jeder an seinem eigenen Handy im selben WLAN. Der Gastgeber wählt in der Lobby Karte und Spielstil (`STYLES` in `app/arena.js`):
   - **Schnell:** nur Karte und Periskop. Drei Minuten lang zählt jeder Abschuss, das Boot fährt immer volle Kraft, taucht dreimal so schnell und ist nach drei Sekunden wieder da.
@@ -79,7 +81,8 @@ Texte und Bilder für den Store liegen in `store/`, die Datenschutzerklärung in
 | `app/coasts.js` | Küstenlinien dazu, erzeugt von `tools/make-coasts.js` |
 | `app/coast.js` | Rechnet Küstenlinien in Abstände zum Ufer um |
 | `app/craft.js` | Alle steuerbaren Boote und Schiffe mit ihren Spielwerten |
-| `app/drills.js` | Übungen für den Übungsplatz |
+| `app/drills.js` | Übungen für den Übungsplatz und Kapitel des Tutorials |
+| `app/help.js` | Hilfe im Spiel: alle Themen in beiden Sprachen |
 | `app/sim.js` | Spielregeln ohne Darstellung |
 | `app/charts.js` | Eigene Karten: Aufbau, Prüfung, Zufallskarten |
 | `app/editor.js` | Karteneditor und Liste der eigenen Karten |

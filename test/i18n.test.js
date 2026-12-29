@@ -22,7 +22,7 @@ test('Beide Sprachen haben dieselben Schlüssel und Platzhalter', () => {
 
 test('Jeder im Code benutzte Schlüssel ist vorhanden', () => {
   const read = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
-  const code = ['app/charts.js', 'app/main.js', 'app/views.js', 'app/stations.js', 'app/table.js', 'app/optics.js', 'app/radio.js', 'app/engine.js', 'app/tubes.js', 'app/sim.js', 'app/arcade.js', 'app/arena.js', 'app/picker.js', 'app/board.js', 'app/editor.js', 'app/soundscape.js'].map(read).join('\n');
+  const code = ['app/charts.js', 'app/main.js', 'app/views.js', 'app/stations.js', 'app/table.js', 'app/optics.js', 'app/radio.js', 'app/engine.js', 'app/tubes.js', 'app/sim.js', 'app/arcade.js', 'app/arena.js', 'app/picker.js', 'app/board.js', 'app/editor.js', 'app/help.js', 'app/soundscape.js'].map(read).join('\n');
   const keys = [...code.matchAll(/\bT\('(\w+)'(?! \+)/g), ...code.matchAll(/'(ev[A-Z]\w+|bay[A-Z]\w+|ios\w+|arc[A-Z]\w+|ch[A-Z]\w+)'(?! \+)/g), ...read('index.html').matchAll(/data-(?:text|aria)="(\w+)"/g)].map((m) => m[1]);
   assert.ok(keys.length > 40);
   for (const k of keys) assert.ok(k in I18N.TEXTS.de, k);
@@ -32,6 +32,7 @@ test('Jede Übung hat einen Namen und Text für jeden Schritt', () => {
   for (const [id, d] of Object.entries(DRILLS)) {
     assert.ok(I18N.TEXTS.de['drill_' + id], id);
     for (let i = 0; i < Math.max(1, d.steps.length); i++) assert.ok(I18N.TEXTS.de[`drill_${id}_${i}`], `${id} ${i}`);
+    if (d.chapter) assert.ok(I18N.TEXTS.de[`drill_${id}_done`], id);
   }
 });
 
