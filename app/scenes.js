@@ -15,7 +15,7 @@
     }
   }
   // Dieselbe Wasseroberfläche wie im Spiel, sonst einfache Wellenstriche. colors: fünf Farben vom Horizont bis nah
-  function water5(g, W, y, H, t, colors) { WATER.sea(g, 'scene' + W + colors[0], W, H - y, y, t, colors, colors[1], 1, 0); }
+  function water5(g, W, y, H, t, colors, sun) { WATER.sea(g, 'scene' + W + colors[0], W, H - y, y, t, colors, colors[1], 1, 0, 0, sun && WATER.facing(W, ...sun)); }
   // Uferzeile mit Häusern, Speichern und Kran
   function town(k, W, water) {
     for (let x = 0; x < W; x++) { const h = 16 + 10 * Math.sin(x / 41 + 1) + 5 * Math.sin(x / 13); rect(k, x, water - 12 - h, 1, h + 12, '#6a5a72'); rect(k, x, water - 12 - h, 1, 1, '#8a7488'); if (hash(x) > 0.7) rect(k, x, water - 14 - h, 1, 3, '#5a4c66'); }
@@ -44,7 +44,7 @@
     harbour(g, W, H, t, info) {
       const water = Math.round(H * 0.66);
       g.drawImage(still('harbour', W, H, (k) => { gradient(k, 0, water, C.sky); disc(k, W * 0.2, water - 26, 13, C.sun); cloud(k, W * 0.45, 14, 90, 3); cloud(k, W * 0.85, 22, 64, 5); town(k, W, water); crane(k, Math.round(W * 0.62), water - 5); gradient(k, water, H - water, DUSK); }), 0, 0);
-      water5(g, W, water, H, t, ['#b98291', ...DUSK]);
+      water5(g, W, water, H, t, ['#b98291', ...DUSK], [0.2, 8, C.sun, 0.7]);
       for (let i = 0; i < W / 9; i++) { const x = hash(i) * W; rect(g, x, water + 2 + hash(i + 3) * 12, 1 + Math.sin(t * 2 + i) * 2, 1, i % 2 ? C.lamp : '#b98291'); }
       const x = W * 0.4 + Math.sin(t * 0.15) * W * 0.05; ART.icon(g, info.type || 'standard', info.color || C.redLight, x, H - 8 + Math.round(Math.sin(t)), W * 0.42, t);
     },
@@ -78,8 +78,8 @@
     },
     convoy(g, W, H, t) {
       const water = Math.round(H * 0.6);
-      g.drawImage(still('convoy', W, H, (k) => { gradient(k, 0, water, C.sky); ART.halo(k, W * 0.72, water - 6, 17, 60, '#fbe3ae', 0.6); disc(k, W * 0.72, water - 6, 18, '#fbdca4'); disc(k, W * 0.72, water - 6, 16, C.sun); for (const [x, y, w, s] of [[0.2, 20, 100, 1], [0.55, 12, 70, 6], [0.9, 26, 80, 2]]) cloud(k, W * x, y, w, s); gradient(k, water, H - water, ['#c98f82', ...DUSK]); }), 0, 0);
-      water5(g, W, water, H, t, ['#c98f82', ...DUSK]);
+      g.drawImage(still('convoy', W, H, (k) => { gradient(k, 0, water, C.sky); ART.halo(k, W * 0.72, water - 6, 17, 60, '#fbe3ae', 0.6); disc(k, W * 0.72, water - 6, 18, '#fbdca4'); disc(k, W * 0.72, water - 6, 16, C.sun); for (const [x, y, w, s] of [[0.2, 20, 100, 1], [0.55, 12, 70, 6], [0.9, 26, 80, 2]]) cloud(k, W * x, y, w, s); gradient(k, water, H - water, ['#c98f82', ...DUSK], [0.72, 4, C.sun, 0.8]); }), 0, 0);
+      water5(g, W, water, H, t, ['#c98f82', ...DUSK], [0.72, 4, C.sun, 0.8]);
       [['cargo', 110, 0.14, 0.62], ['ore', 150, 0.4, 0.55], ['liner', 120, 0.68, 0.66], ['tanker', 130, 0.92, 0.58]].forEach(([kind, length, u, k], i) => ART.ship(g, ART.SHIPS[kind] ? kind : 'cargo', length, W * u + Math.sin(t * 0.1) * 4, water + 3 + i % 2 * 2, k * W / 320, 90, t + i * 3));
       ART.ship(g, 'escort', 70, W * 0.3, water + 15, W / 320, 90, t);
       const x = Math.round(W * 0.8), y = H - 12; rect(g, x, y - 24, 4, 26, C.hullDark); rect(g, x, y - 24, 1, 26, C.hullLight); rect(g, x - 7, y - 28, 11, 6, C.hullLight); rect(g, x - 7, y - 23, 11, 1, C.hullDark); rect(g, x - 9, y - 27, 2, 4, '#8fd0c4'); for (let i = -6; i < 7; i++) rect(g, x + i * 3, y + 2 + Math.abs(i) * 0.6, 3, 1, i % 2 ? C.foam : C.bone);
@@ -88,7 +88,7 @@
     duel(g, W, H, t) {
       const water = Math.round(H * 0.56), k = W / 320;
       g.drawImage(still('duel', W, H, (q) => { gradient(q, 0, water, ['#1d2b45', '#33406a', '#5d5f86', '#a07692', '#e59d86']); for (let i = 0; i < 50; i++) rect(q, hash(i) * W, hash(i + 50) * water * 0.6, 1, 1, i % 3 ? '#8f98b4' : C.sun); ART.halo(q, W * 0.5, water, 13, 70, '#fbd79c', 0.6); disc(q, W * 0.5, water, 13, C.sun); for (const [x, y, w, s] of [[0.16, 24, 86, 2], [0.8, 18, 100, 5]]) cloud(q, W * x, y, w, s); }), 0, 0);
-      water5(g, W, water, H, t, ['#c98f82', C.sea1, C.sea2, C.sea3, C.sea4]);
+      water5(g, W, water, H, t, ['#c98f82', C.sea1, C.sea2, C.sea3, C.sea4], [0.5, 2, C.sun, 0.8]);
       ART.icon(g, 'standard', C.redLight, W * 0.22, water + 22, W * 0.36, t); ART.tinted([['#a07692', 0.15]], () => ART.ship(g, 'escort', 70, W * 0.8, water + 8, k * 1.5, 270, t));
       ART.splash(g, W * 0.62, water + 13, k * 1.4, 0.36, 26);
       for (let i = 0; i < 40; i++) { const u = i / 40; rect(g, W * (0.42 + 0.15 * u), water + 24 - 9 * u + Math.sin(i * 4), 2 + 3 * (1 - u), 1, i % 3 ? C.foam : C.bone); }

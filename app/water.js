@@ -1,4 +1,5 @@
-// Die Wasseroberfläche von der Brücke, im Periskop und im Menü.
+// Die Wasseroberfläche von der Brücke, im Periskop und im Menü. Mit Grafikkarte zeichnet normals.js sie mit Normal Maps,
+// alles Weitere hier ist der Ersatz für Geräte ohne WebGL 2.
 // Mehrere Wellenzüge laufen perspektivisch auf den Betrachter zu. Flächen, die zu ihm zeigen, lassen ins dunkle
 // Wasser blicken, abgewandte spiegeln den Himmel. Die Bewegung ist eine Schleife: Jedes Einzelbild wird einmal als
 // Helligkeitsstufen berechnet, danach kostet ein Bild nur noch das Einfärben passend zur Tageszeit.
@@ -65,8 +66,10 @@
   }
   const seas = {};
   // colors: fünf Farben vom Horizont bis in die Nähe, key: ändert sich mit den Farben, shift: Drehung des Blicks in Bildpunkten,
-  // swell: Seegang 0 bis 2, je rauer, desto mehr Schaumkronen
-  function sea(g, slot, W, h, y, t, colors, key, zoom, shift, swell = 0) {
+  // swell: Seegang 0 bis 2, je rauer, desto mehr Schaumkronen,
+  // eye: Kamera, Ort und Lichter für die Normal Maps. Gibt zurück, ob der Glanz von Sonne und Mond schon im Bild ist.
+  function sea(g, slot, W, h, y, t, colors, key, zoom, shift, swell = 0, eye = { f: W * 1.3, bearing: 0 }) {
+    if (root.NORMALS?.draw(g, W, h, y, t, colors, swell, eye)) return true;
     const id = W + 'x' + h + '~' + swell; let n = Math.floor(((t / LOOP) % 1 + 1) % 1 * FRAMES);
     if (zoom > 1) { // Nur eine vergrößerte See im Speicher halten, jede Stufe braucht eigene Bilder
       const old = slot + '+'; slot = old + zoom;
@@ -83,6 +86,9 @@
     }
     const x = Math.round(((shift % W) + W) % W);
     g.drawImage(q.c, x, y); if (x) g.drawImage(q.c, x - W, y);
+    return false;
   }
-  root.WATER = { sea };
+  // Für Bilder ohne Kompass: Licht über der Bildstelle at (0 bis 1 der Breite), up: Höhe in Grad
+  const facing = (W, at, up, color, power) => ({ f: W * 1.3, bearing: 0, lights: [{ bearing: Math.atan((at - 0.5) / 1.3) / TAU * 360, up, color, power }] });
+  root.WATER = { sea, facing };
 })(globalThis);

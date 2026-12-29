@@ -97,7 +97,8 @@ Texte und Bilder für den Store liegen in `store/`, die Datenschutzerklärung in
 | `app/art.js` | Palette und im Code gezeichnete Pixelgrafik |
 | `app/fleet.js` | Schnittbilder und Modelle aller spielbaren Boote und Schiffe |
 | `app/scenes.js` | Szenenbilder, Porträts, Abzeichen und Symbole |
-| `app/water.js` | Bewegte Wasseroberfläche |
+| `app/normals.js` | Wasser mit Normal Maps auf der Grafikkarte (WebGL 2) |
+| `app/water.js` | Bewegte Wasseroberfläche, Ersatz ohne WebGL 2 |
 | `app/detent.js` | Rasten für alle Regler und Messwerkzeuge |
 | `app/table.js` | Kartentisch: Tisch, Werkzeuge, Bleistiftlinien, Meldezettel |
 | `app/shipbook.js` | Erkennungsbuch: Skizzen, Schiffsliste, Namen der Kontakte |
