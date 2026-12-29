@@ -128,3 +128,28 @@ test('Zettel: Eine gesehene Peilung nennt keine Entfernung, eine Messung schon',
   assert.deepEqual(TABLE.sheetOf(s).fixes.range, { x: 5000, y: 6900, t: 500 });
 });
 
+
+test('Zirkel: Die Lupe zeigt die geführte Spitze und liegt nie unter dem Finger', () => {
+  const s = table(), top = 56; Object.assign(VIEWS.map, { x: 5000, y: 5000, zoom: 0 }); s.boat.x = s.boat.y = 5000;
+  TABLE.take(s, 'span', W, H); assert.equal(TABLE.aim(), null); assert.equal(TABLE.zoomAt(W, H, top), null);
+  for (const i of [0, 1]) {
+    TABLE.hand.span = [{ x: 5000, y: 5000 }, { x: 6500, y: 5000 }];
+    assert.ok(TABLE.down(s, px(TABLE.hand.span[i]), W, H)); assert.equal(TABLE.aim().i, i);
+    for (let x = 20; x < W; x += 20) for (let y = 20; y < H; y += 20) {
+      TABLE.move(s, { x, y }, W, H); const q = TABLE.zoomAt(W, H, top);
+      assert.ok(Math.hypot(q.x - x, q.y - y) > 44, `Finger ${x}/${y}`); assert.ok(q.x >= 44 && q.x <= W - 44 && q.y >= 44 && q.y <= H - 44, `Rand ${x}/${y}`);
+    }
+    TABLE.up(); assert.equal(TABLE.aim(), null);
+  }
+});
+
+test('Zirkel: Am Schenkel gezogen folgt die Spitze ohne Sprung, an jeder Bleistiftlinie rastet sie ein', () => {
+  const s = table(), q = TABLE.sheetOf(s); TABLE.take(s, 'span', W, H);
+  const [a, b] = TABLE.hand.span.map(px), top = TABLE.hinge(a, b), grip = { x: b.x * 0.55 + top.x * 0.45, y: b.y * 0.55 + top.y * 0.45 }, i = 1;
+  assert.ok(TABLE.down(s, grip, W, H)); assert.equal(TABLE.aim().i, i); TABLE.move(s, grip, W, H);
+  close(px(TABLE.hand.span[1]).x, b.x, 0.01); close(px(TABLE.hand.span[1]).y, b.y, 0.01); assert.equal(TABLE.aim().on, null);
+  // Eine Linie, die nicht durch die andere Spitze geht
+  const line = VIEWS.unproject(b.x, b.y + 30, W, H); q.lines.push({ x: line.x - 1000, y: line.y, a: 90 });
+  TABLE.move(s, { x: grip.x, y: grip.y + 26 }, W, H); close(TABLE.hand.span[1].y, line.y, 0.01); assert.equal(TABLE.aim().on, 'line');
+  TABLE.move(s, { x: grip.x, y: grip.y + 10 }, W, H); assert.equal(TABLE.aim().on, null); TABLE.up();
+});

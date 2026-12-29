@@ -84,7 +84,20 @@
     }
     return best;
   }
-  const spanTip = (s, p, k, i) => { const q = snap(s, p, k); return q.x === p.x && q.y === p.y ? slide(s, p, k, hand.span[1 - i]) || q : q; };
+  // Nächster Punkt auf einer Bleistiftlinie in Reichweite, sonst null
+  function onLine(s, p, k) {
+    let best = null, far = SNAP * 0.6 / k;
+    for (const l of sheetOf(s).lines) {
+      const ux = Math.sin(l.a * RAD), uy = -Math.cos(l.a * RAD), along = Math.max(0, (p.x - l.x) * ux + (p.y - l.y) * uy), q = { x: l.x + ux * along, y: l.y + uy * along }, d = SIM.dist(p, q);
+      if (d < far) { far = d; best = q; }
+    }
+    return best;
+  }
+  // Wohin Spitze i kommt, wenn der Finger sie nach p führt. on: Name der Stelle, an der sie einrastet, sonst null
+  function spanTip(s, p, k, i) {
+    const q = snap(s, p, k), free = q.x === p.x && q.y === p.y, step = free && slide(s, p, k, hand.span[1 - i]), line = free && !step && onLine(s, p, k), to = step || line || q;
+    return { x: to.x, y: to.y, on: line ? 'line' : step || !free ? `${Math.round(to.x)}/${Math.round(to.y)}` : null };
+  }
 
   // Nimmt ein Werkzeug von der Ablage oder legt es zurück. Liefert den Schlüssel eines Hinweises oder null.
   function take(s, name, W, H) {
@@ -134,8 +147,11 @@
       else if (off(p, c, end) < 24 || d < DISC + 8) grab = { part: 'arm', finger: toward(c, p), free: hand.angle.a, time };
     }
     if (hand.tool === 'span') {
-      const [a, b] = hand.span.map((q) => VIEWS.project(q, W, H)), top = hinge(a, b), far = [a, b, top].map((q) => Math.hypot(q.x - p.x, q.y - p.y)), i = far.indexOf(Math.min(...far));
-      if (far[i] < TOUCH + 6) grab = i < 2 ? { part: 'tip', i, open: Math.max(OPEN, Math.hypot(b.x - a.x, b.y - a.y)), dx: [a, b][i].x - p.x, dy: [a, b][i].y - p.y } : { part: 'both', dx: a.x - p.x, dy: a.y - p.y, bx: b.x - a.x, by: b.y - a.y };
+      const [a, b] = hand.span.map((q) => VIEWS.project(q, W, H)), top = hinge(a, b), far = [a, b, top].map((q) => Math.hypot(q.x - p.x, q.y - p.y));
+      let i = far.indexOf(Math.min(...far));
+      // Auch am Schenkel lässt sich eine Spitze führen, dann liegt der Finger nicht auf ihr
+      if (far[2] > 24) { const legs = [a, b].map((q, n) => Math.min(far[n], off(p, q, top) + 18)); i = legs[0] <= legs[1] ? 0 : 1; far[i] = legs[i]; }
+      if (far[i] < TOUCH + 6) grab = i < 2 ? { part: 'tip', i, finger: p, open: Math.max(OPEN, Math.hypot(b.x - a.x, b.y - a.y)), dx: [a, b][i].x - p.x, dy: [a, b][i].y - p.y } : { part: 'both', dx: a.x - p.x, dy: a.y - p.y, bx: b.x - a.x, by: b.y - a.y };
     }
     return !!grab;
   }
@@ -155,7 +171,7 @@
     const k = VIEWS.mapScale(W, H), to = VIEWS.unproject(p.x + (grab.dx || 0), p.y + (grab.dy || 0), W, H);
     if (grab.part === 'arm') turnArm(p, W, H, time);
     if (grab.part === 'disc') { const q = snap(s, to, k); hand.angle.at = { x: q.x, y: q.y }; hand.angle.onBoat = q.boat; }
-    if (grab.part === 'tip') { const hint = setTip(grab.i, spanTip(s, to, k, grab.i), k, grab.open), first = hint && !grab.told; grab.told ||= !!hint; if (first) return hint; }
+    if (grab.part === 'tip') { const tip = spanTip(s, to, k, grab.i), hint = setTip(grab.i, tip, k, grab.open), first = hint && !grab.told; grab.told ||= !!hint; grab.finger = p; grab.on = hint ? null : tip.on; if (first) return hint; }
     if (grab.part === 'both') hand.span = [to, { x: to.x + grab.bx / k, y: to.y + grab.by / k }];
     return null;
   }
@@ -334,11 +350,44 @@
   // Lupe über der Skala: Hier wird abgelesen. Winkel in Grad, Zirkel in Metern.
   const reading = () => (hand.tool === 'angle' ? { value: hand.angle.a, tick: 1, mark: 5, round: 360 } : hand.tool === 'span' ? { value: SIM.dist(...hand.span), tick: 100, mark: 500, round: 0 } : null);
   const lensAt = (W, top) => ({ x: W - LENS - 8, y: top + LENS + 4 });
+  // Beim Führen einer Zirkelspitze verdeckt der Finger die Stelle. Eine zweite Lupe daneben zeigt sie dreifach vergrößert.
+  const ZOOM = 44, TIMES = 3, AWAY = 94, SIDES = [0, -45, 45, -90, 90, -135, 135, 180];
+  // Welche Spitze gerade geführt wird und wo sie eingerastet ist, sonst null
+  const aim = () => (grab?.part === 'tip' ? { i: grab.i, on: grab.on || null } : null);
+  // Platz der zweiten Lupe: möglichst über der Spitze, nie unter dem Finger, den Knöpfen oben, der ersten Lupe oder am Rand. Sie wechselt die Seite nur, wenn sie muss.
+  function zoomAt(W, H, top) {
+    if (!aim()) return null;
+    const tip = VIEWS.project(hand.span[grab.i], W, H), first = lensAt(W, top), room = (a) => {
+      const x = tip.x + Math.sin(a * RAD) * AWAY, y = tip.y - Math.cos(a * RAD) * AWAY;
+      const gaps = [x - ZOOM, W - ZOOM - x, y - ZOOM - (x + ZOOM > W - 136 ? top : 0), H - ZOOM - y, Math.hypot(x - first.x, y - first.y) - LENS - ZOOM, Math.hypot(x - grab.finger.x, y - grab.finger.y) - ZOOM - 24];
+      return { x, y, a, gap: Math.min(...gaps) };
+    };
+    const now = grab.side === undefined ? null : room(grab.side);
+    if (now && now.gap >= 0) return now;
+    const all = SIDES.map(room), spot = all.find((q) => q.gap >= 4) || all.reduce((m, q) => (q.gap > m.gap ? q : m));
+    grab.side = spot.a;
+    return spot;
+  }
+  // Muss vor der ersten Lupe gezeichnet werden, denn die Spitze kann darunter liegen
+  function zoom(g, W, H, top) {
+    const spot = zoomAt(W, H, top); if (!spot) return;
+    const { disc, rect } = ART, x = Math.round(spot.x), y = Math.round(spot.y), tip = VIEWS.project(hand.span[grab.i], W, H), tx = Math.round(tip.x), ty = Math.round(tip.y), half = Math.ceil(ZOOM / TIMES), size = half * 2 + 1;
+    const view = kept('zoom', size, size, () => {}), v = view.getContext('2d');
+    v.fillStyle = '#331a14'; v.fillRect(0, 0, size, size); v.drawImage(g.canvas, tx - half, ty - half, size, size, 0, 0, size, size);
+    shadow(g, x, y, ZOOM); disc(g, x, y, ZOOM, '#6f4a1e'); disc(g, x, y, ZOOM - 1, '#c9964a'); disc(g, x, y, ZOOM - 3, '#6f4a1e');
+    g.save(); g.beginPath(); g.arc(x + 0.5, y + 0.5, ZOOM - 4, 0, 7); g.clip(); g.imageSmoothingEnabled = false;
+    g.drawImage(view, x - half * TIMES - 1, y - half * TIMES - 1, size * TIMES, size * TIMES); g.restore();
+    // Fadenkreuz, grün sobald die Spitze eingerastet ist
+    const color = grab.on ? '#1f7a3d' : C().red;
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) rect(g, x + (dx > 0 ? 8 : dx < 0 ? -20 : 0), y + (dy > 0 ? 8 : dy < 0 ? -20 : 0), dx ? 13 : 1, dy ? 13 : 1, color);
+    if (grab.on) VIEWS.ring(g, x, y, 7, color, 8);
+  }
   // Runde Flächen, unter denen keine Ortsnamen stehen sollen
   function covers(s, W, H, top) {
     follow(s);
     const list = reading() ? [{ ...lensAt(W, top), r: LENS + 12 }] : [];
     if (hand.tool === 'angle') list.push({ ...VIEWS.project(hand.angle.at, W, H), r: DISC + 6 });
+    const spot = zoomAt(W, H, top); if (spot) list.push({ ...spot, r: ZOOM + 12 });
     return list;
   }
   function lens(g, W, top) {
@@ -376,6 +425,6 @@
     const board = layer(384, 54); board.getContext('2d').drawImage(wood(), 0, 0); document.documentElement.style.setProperty('--wood', `url(${board.toDataURL()})`);
   }
 
-  root.TABLE = { hand, sheetOf, follow, notes, meet, hinge, edge, snap, take, down, move, up, tap, reading, covers, desk, weights, light, marks, tools, lens, icons };
+  root.TABLE = { hand, sheetOf, follow, notes, meet, hinge, edge, snap, take, down, move, up, tap, reading, covers, aim, zoom, zoomAt, desk, weights, light, marks, tools, lens, icons };
   if (typeof module !== 'undefined') module.exports = root.TABLE;
 })(globalThis);

@@ -33,6 +33,7 @@ Vorbild für den Spielablauf. Name, Grafik, Schiffe, Texte und Regeln sind neu, 
   Das kleine Boot hat 2 Rohre, das mittlere 3, das große 4. Welches Rohr feuert, wählt man am Periskop, auf der Brücke oder im Fernglas. Undichte Rohre lassen sich hier von Hand flicken.
 - **Kartentisch:** Auf dem Zettel stehen nur Peilungen (eigene Horchpeilungen und Sichtungen) und gemessene Entfernungen, Schiffe stehen nicht auf der Karte. Mit Winkelmesser und Lineal misst du
   den Kurs, liest ihn unter der Lupe ab und setzt ihn mit „Kurs übernehmen“ oder am Kompass. Das Lineal rastet bei jedem vollen Grad ein, langsames Drehen ist untersetzt. Der Bleistift zieht Peillinien, der Zirkel misst Entfernungen.
+  Beim Ziehen einer Zirkelspitze zeigt eine zweite Lupe neben dem Finger die Stelle vergrößert, grün heißt eingerastet.
   An einer Peillinie rastet der Zirkel alle 50 m ein, der Bleistift setzt dann ein Kreuz mit Uhrzeit an seine Spitze. Zwei Kreuze zeigen Kurs und Fahrt eines Schiffs.
   Im schnellen Arcade-Stil trägt die Besatzung alles selbst ein: Dort setzt Tippen einen Wegpunkt.
 - **Periskop oder Brücke:** Wischen dreht den Blick. Schiffe entdeckt man selbst: Vergrößert reicht der Blick weiter, zeigt aber nur einen schmalen Ausschnitt.

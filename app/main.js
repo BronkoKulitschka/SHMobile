@@ -218,9 +218,10 @@
     if (desk() && drag.tool && drag.moved > 8) return roomSays(desk().move(game, spot(e), W, deskHeight()));
     if (station === 'sea' && drag.moved > 8) {
       if (drag.tool) {
-        const before = TABLE.hand.angle?.a, hint = TABLE.move(game, spot(e), W, deskHeight(), e.timeStamp);
+        const before = TABLE.hand.angle?.a, held = TABLE.aim()?.on, hint = TABLE.move(game, spot(e), W, deskHeight(), e.timeStamp);
         if (hint) say(T(hint));
-        if (TABLE.hand.angle?.a !== before) click(e.timeStamp);
+        const on = TABLE.aim()?.on;
+        if (TABLE.hand.angle?.a !== before || (on && on !== held)) click(e.timeStamp);
         return;
       }
       const k = VIEWS.mapScale(W, deskHeight()) * scale;
@@ -510,6 +511,7 @@
     $('game').classList.toggle('arcade', !!game.arcade); $('game').classList.toggle('fast', fast());
     set('overview', T(!fast() ? 'toOverview' : station === 'look' ? 'fastMap' : SIM.isSurfaced(game) ? 'bridge' : 'periscope'));
     $('game').classList.toggle('table', atTable()); $('takeCourse').hidden = !measuring() || reading();
+    $('game').classList.toggle('aiming', atTable() && !!TABLE.aim());
     if (atTable()) for (const el of $('tools').children) if (['angle', 'span', 'pencil', 'eraser'].includes(el.dataset.value)) el.setAttribute('aria-pressed', String(TABLE.hand.tool === el.dataset.value));
     $('game').classList.toggle('glass', station === 'look' && VIEWS.scope.zoom > 1 && SIM.isSurfaced(game));
     if (game.arcade) { const n = game.arcade.clock; set('leftTime', `${Math.floor(n / 60)}:${String(n % 60).padStart(2, '0')}`); set('rank', T('arcRank', { n: game.arcade.rank, of: game.arcade.of })); }
