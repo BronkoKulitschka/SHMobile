@@ -107,6 +107,11 @@
     if (!cache.has(id)) { if (cache.size > 12) cache.clear(); const c = ART.layer(w, h); draw(c.getContext('2d'), w, h); cache.set(id, c); }
     return cache.get(id);
   }
+  // Lampenlicht für einen ganzen Raum. room: das feste Hintergrundbild mit seinen Lampen, more: weitere Lichter
+  function lamplight(g, W, H, room, t, more = []) {
+    const lamps = room.lamps || [{ x: W * 0.4, y: H * 0.08 }], reach = Math.max(W, H) * 0.42;
+    root.RELIEF?.room(g, W, H, [...lamps.map((q, i) => ({ x: q.x + Math.sin(t * 0.8 + i) * 5, y: q.y, z: 46, r: reach, color: C.lamp, power: (0.75 + 0.05 * Math.sin(t * 7 + i * 3)) / Math.sqrt(lamps.length) })), ...more]);
+  }
   const WALL = '#4a4f5e', STEEL = '#8d9a94', CASE = '#2f3b3c', BRASS = '#c08a3e';
   const screw = (g, x, y) => { disc(g, x, y, 2, '#1b2426'); rect(g, x - 1, y - 1, 2, 2, STEEL); rect(g, x, y, 1, 1, '#1b2426'); };
   function plate(g, x, y, w, h, color) {
@@ -124,6 +129,7 @@
   // --- Einrichtung für alle Räume, steht nur im festen Hintergrund
   // Gitterlampe an einem Rohr oder der Decke, x, y: Aufhängung
   function cageLamp(g, x, y, r = 34) {
+    (g.canvas.lamps ||= []).push({ x, y: y + 11 }); // hier steht für relief.js, woher das Licht kommt
     ART.halo(g, x, y + 11, 6, r, '#e8b768', 0.42);
     rect(g, x - 1, y, 3, 4, '#1b2426'); rect(g, x - 6, y + 4, 13, 4, '#1b2426'); rect(g, x - 5, y + 4, 11, 1, STEEL);
     disc(g, x, y + 11, 6, '#1b2426'); disc(g, x, y + 11, 5, C.lamp); disc(g, x - 1, y + 10, 3, '#fff8e2'); for (const i of [-3, 0, 3]) rect(g, x + i, y + 7, 1, 9, '#5a4a30'); rect(g, x - 5, y + 11, 11, 1, '#5a4a30');
@@ -247,9 +253,10 @@
     eye(g, ex, ey, er, glow(s, t));
     if (!q.wide && q.r > 60) phones(g, q.area.x + 33, q.area.y + q.area.h - 34);
     label(q.x, q.wide ? H - 13 : q.area.y + 15, I18N.T(status(s)), 'hydro');
+    lamplight(g, W, H, kept('room', W, H), t, key ? [{ x: lx, y: ly, z: 14, r: 26, color: '#ff7a5c', power: 0.8 }] : []);
   }
 
   VIEWS.radio = draw;
-  root.RADIO = { kit: { plate, kept, cageLamp, books, notice, extinguisher, rope, wrenches }, hand, follow, unread, receive, form, wording, leaf, status, glow, layout, down, move, up, tap, turn };
+  root.RADIO = { kit: { lamplight, plate, kept, cageLamp, books, notice, extinguisher, rope, wrenches }, hand, follow, unread, receive, form, wording, leaf, status, glow, layout, down, move, up, tap, turn };
   if (typeof module !== 'undefined') module.exports = root.RADIO;
 })(globalThis);

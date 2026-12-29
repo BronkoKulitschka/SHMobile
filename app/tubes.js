@@ -4,7 +4,7 @@
 (function (root) {
   const RAD = Math.PI / 180;
   const { C, BAYER, rect, disc, line, shade } = ART;
-  const { clamp } = SIM, { plate, kept, cageLamp, extinguisher, rope, wrenches } = RADIO.kit, { valve, steam, hint, pipe } = ENGINE.kit;
+  const { clamp } = SIM, { lamplight, plate, kept, cageLamp, extinguisher, rope, wrenches } = RADIO.kit, { valve, steam, hint, pipe } = ENGINE.kit;
   const WALL = '#57443a', STEEL = '#8d9a94', DARK = '#1b2426', BRASS = '#c08a3e', COPPER = '#a85f38', GREEN = '#4c6354', PLATE = '#4b5653', SEA = '#4a8a90';
   const BAND = { fast: C.red, quiet: SEA }, NAME = { fast: 'bayFast', quiet: 'bayQuiet' };
   const TURN = 330; // so viel Grad schließen die Klappe
@@ -284,6 +284,7 @@
     disc(g, l.x + 1, ly + 2, 10, '#0e1719'); disc(g, l.x, ly, 10, DARK); disc(g, l.x, ly, 9, shade(lc, -0.25)); disc(g, l.x - 1, ly - 1, 7, lc); rect(g, l.x - 4, ly - 5, 4, 2, shade(lc, 0.6));
     if (pull && blink) for (let i = 0; i < 5; i++) rect(g, l.x - 18 - (4 - i), l.y1 - 16 + i, (4 - i) * 2 + 1, 1, C.lamp);
     label(l.x, q.desk.y + q.desk.h - 9, T('bayFlood'), pull ? 'steel lit' : 'steel');
+    lamplight(g, W, H, kept('torpedo' + tubes.length, W, H), t);
   }
 
   VIEWS.torpedo = draw;
