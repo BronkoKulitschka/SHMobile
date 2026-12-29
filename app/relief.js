@@ -2,12 +2,13 @@
 // Eine Normal Map sagt für jeden Bildpunkt, wohin die Oberfläche dort zeigt. Entweder zeichnet das Spiel sie mit (Schiffe, Wolken, Land),
 // oder die Grafikkarte leitet sie aus Hell und Dunkel des fertigen Bildes ab (Räume, Tisch, Schnittbild).
 // Heraus kommt nur das Licht, gerastert in wenigen Stufen. Es legt sich mit „hard-light“ über das Bild: mittleres Grau ändert nichts.
+// Was in Wirklichkeit flach ist (Karten, Anzeigen, Schalttafeln, Papier), wird mit flat angemeldet und bekommt nur weiches Lampenlicht ohne Relief.
 // Ohne WebGL 2 oder ohne Grafikkarte tut hier jede Funktion nichts, dann sieht alles aus wie zuvor.
 //
 // Richtungen im Bild: x nach rechts, y nach oben, z zum Betrachter.
 // Licht: { x, y, z, color, power } mit r = Reichweite als Lampe an einem Bildpunkt (y nach unten, z = Abstand vor der Fläche), ohne r als ferne Richtung.
 (function (root) {
-  const MOST = 8, KEEP = 160, WARM = '#fff0d0';
+  const MOST = 8, MARKS = 48, KEEP = 160, WARM = '#fff0d0';
   const DAYLIGHT = [{ x: -0.55, y: 0.6, z: 0.58, color: WARM, power: 0.8 }]; // Tafeln und Listen: Licht von links oben
   const VERTEX = '#version 300 es\nin vec2 at; void main() { gl_Position = vec4(at, 0., 1.); }';
   const FRAGMENT = `#version 300 es
@@ -20,6 +21,9 @@ uniform float strength, ambient, gain, gloss;
 uniform int count;
 uniform vec4 light[${MOST}];
 uniform vec3 lamp[${MOST}];
+uniform int marks;
+uniform vec4 mark[${MARKS}];   // flache und erhabene Stellen, siehe flat. Die letzte gilt
+uniform float calm;          // Wie viel Lampenlicht helle flache Stellen bekommen, 0 lässt alles Flache unverändert
 out vec4 color;
 float bayer(ivec2 p) { p &= 3; int a = p.x ^ p.y; return float(((a & 1) << 3) | ((p.y & 1) << 2) | (a & 2) | ((p.y & 2) >> 1)) / 16. - .47; }
 float bright(vec4 c) { return dot(c.rgb, vec3(.3, .55, .15)) + c.a * .12; }
@@ -27,12 +31,21 @@ float soft(vec2 p) { return bright(texture(image, p / vec2(textureSize(image, 0)
 float one(ivec2 p) { return bright(texelFetch(image, clamp(p, ivec2(0), ivec2(size) - 1), 0)); }
 // Mittel über 4 × 4 Bildpunkte: Darin hebt sich die Rasterung der Pixelgrafik genau auf
 float block(vec2 p) { return (soft(p + vec2(-1., -1.)) + soft(p + vec2(1., -1.)) + soft(p + vec2(-1., 1.)) + soft(p + vec2(1., 1.))) * .25; }
+bool isFlat(vec2 p) {
+  for (int i = marks - 1; i >= 0; i--) {
+    vec4 m = mark[i]; vec2 d = p - m.xy, s = abs(m.zw);
+    if (m.w == 0. ? dot(d, d) <= s.x * s.x + s.x : d.x >= 0. && d.y >= 0. && d.x < s.x && d.y < s.y) return m.z > 0.;
+  }
+  return false;
+}
 void main() {
   ivec2 cell = ivec2(int(gl_FragCoord.x), int(tall - gl_FragCoord.y));
   vec4 c = texelFetch(image, cell, 0);
   if (c.a < .5) { color = vec4(0.); return; }
-  vec3 n;
-  if (derive) {
+  vec3 n; bool even = isFlat(vec2(cell));
+  if (even && calm <= 0.) { color = vec4(0.); return; }
+  if (even) n = vec3(0., 0., 1.);
+  else if (derive) {
     // Leuchtende Fenster, Lampen und Flammen bleiben hell
     vec3 q = c.rgb * 255.; if (q.r > 250. && q.g > 90. && q.b < 235. && q.r - q.b > 50.) { color = vec4(0.); return; }
     vec2 p = vec2(cell);
@@ -48,6 +61,7 @@ void main() {
     float shine = gloss * pow(max(0., dot(n, normalize(way + vec3(0., 0., 1.)))), 24.) * step(.2, length(n.xy));
     sum += lamp[i] * near * (gain * max(0., dot(n, way)) + shine);
   }
+  if (even) { color = vec4(clamp(mix(vec3(.5), sum, mix(1., calm, smoothstep(.45, .75, bright(c)))), .12, .88), 1.); return; } // ohne Raster und Stufen. Dunkle Tafeln sind so hell wie das Relief daneben, Papier bleibt sauber
   sum = clamp(floor((sum + grain) * 14. + .5) / 14., 0.12, .88);
   color = vec4(sum, 1.);
 }`;
@@ -55,7 +69,7 @@ void main() {
   const browser = typeof document !== 'undefined';
   let gl = null, canvas = null, at = null, off = !browser, scratch = null, given = null, open = null;
   let fixed = new WeakMap();
-  const cache = new Map(), NAMES = ['image', 'size', 'tall', 'derive', 'strength', 'ambient', 'gain', 'gloss', 'count', 'light', 'lamp'];
+  const cache = new Map(), NAMES = ['image', 'size', 'tall', 'derive', 'strength', 'ambient', 'gain', 'gloss', 'count', 'light', 'lamp', 'marks', 'mark', 'calm'];
   function build() {
     const program = gl.createProgram();
     for (const [type, text] of [[gl.VERTEX_SHADER, VERTEX], [gl.FRAGMENT_SHADER, FRAGMENT]]) { const s = gl.createShader(type); gl.shaderSource(s, text); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS) && !gl.isContextLost()) throw new Error(gl.getShaderInfoLog(s)); gl.attachShader(program, s); }
@@ -97,7 +111,7 @@ void main() {
   }
 
   // Rechnet das Licht für die linke obere Ecke (w × h) von image aus. Danach steht es oben links in canvas.
-  function shine(image, w, h, lights, { derive = false, strength = 1, ambient = 0.42, gain = 0.3, gloss = 0, keep = false }) {
+  function shine(image, w, h, lights, { derive = false, strength = 1, ambient = 0.42, gain = 0.3, gloss = 0, keep = false, marks = [], calm = 0.6 }) {
     if (w < 1 || h < 1 || !ready()) return false;
     if (canvas.width < w || canvas.height < h) { canvas.width = Math.max(canvas.width, w); canvas.height = Math.max(canvas.height, h); }
     const known = keep && fixed.get(image);
@@ -112,6 +126,7 @@ void main() {
       // Die Farbe des Lichts nur halb, sonst kippen die Farben der Pixelgrafik
       gl.uniform3fv(at.lamp, list.flatMap((q) => { const c = ART.rgb(q.color), m = (c[0] + c[1] + c[2]) / 3 || 1; return c.map((v) => (0.5 + 0.5 * v / m) * q.power); }));
     }
+    const spots = marks.slice(-MARKS); gl.uniform1i(at.marks, spots.length); gl.uniform1f(at.calm, calm); if (spots.length) gl.uniform4fv(at.mark, spots.flat());
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     return !!at && !gl.isContextLost();
   }
@@ -133,7 +148,7 @@ void main() {
   function bake(g, lights, options = {}) {
     const c = g.canvas; if (!ready()) return;
     g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1;
-    if (shine(options.map || c, c.width, c.height, lights, { derive: !options.map, ...options })) lay(g, canvas, c.width, c.height, 0, 0);
+    if (shine(options.map || c, c.width, c.height, lights, { derive: !options.map, marks: c.marks, ...options })) lay(g, canvas, c.width, c.height, 0, 0);
     g.restore();
   }
   // Legt Licht über ein festes Bild, das schon in g steht. map: seine Normal Map, sonst wird sie aus image abgeleitet
@@ -147,6 +162,11 @@ void main() {
     w = Math.min(g.canvas.width, Math.round(w)); h = Math.min(g.canvas.height, Math.round(h));
     if (shine(g.canvas, w, h, lights, { derive: true, ambient: 0.38, gain: 0.3, gloss: 0.1, ...options })) lay(g, canvas, w, h, 0, 0);
   }
+
+  // Meldet beim Zeichnen eines festen Bildes an, was flach ist: Rechteck, ohne h eine Scheibe mit Radius w. Die Liste steht dann in g.canvas.marks.
+  // raised nimmt eine Stelle darin wieder aus, etwa einen Griff auf einer Tafel. Wie beim Malen gilt das Letzte
+  function flat(g, x, y, w, h = 0) { (g.canvas.marks ||= []).push([x, y, w, h].map(Math.round)); }
+  function raised(g, x, y, w, h = 0) { flat(g, x, y, -w, -h); }
 
   // --- Form: Normal Map, die beim Zeichnen eines Schiffs nebenher entsteht. id: alles, wovon die Form abhängt
   let form = null;
@@ -201,5 +221,5 @@ void main() {
     });
   }
   const turned = (lights, turn) => { const a = turn * Math.PI / 180, s = Math.sin(a), c = Math.cos(a); return lights.map((q) => (q.r ? q : { ...q, x: q.x * c - q.z * s, z: q.x * s + q.z * c })); };
-  root.RELIEF = { DAYLIGHT, ready, tone, lit, get given() { return given; }, bake, stamp, room, mold, begin, end, face, hole, round, part, toward, turned };
+  root.RELIEF = { DAYLIGHT, ready, tone, lit, get given() { return given; }, bake, stamp, room, flat, raised, mold, begin, end, face, hole, round, part, toward, turned };
 })(globalThis);

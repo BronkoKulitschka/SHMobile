@@ -29,3 +29,14 @@ test('Relief: Ohne WebGL 2 zeichnen Schiffe wie bisher', () => {
   RELIEF.lit(RELIEF.DAYLIGHT, () => ART.ship(g, 'cargo', 120, 150, 150, 1.5, 90, 0, true));
   assert.ok(drawn > 100); assert.equal(RELIEF.given, null);
 });
+
+test('Relief: Karten, Anzeigen und Tafeln sind als flach angemeldet, Griffe nicht', () => {
+  require('../app/table.js');
+  const g = { canvas: {} }, flat = (marks, x, y) => { for (const [a, b, w, h] of [...marks].reverse()) if (h ? x >= a && y >= b && x < a + Math.abs(w) && y < b + Math.abs(h) : Math.hypot(x - a, y - b) <= Math.abs(w)) return w > 0; return false; };
+  RELIEF.flat(g, 10, 10, 50, 40); RELIEF.raised(g, 30, 30, 8); RELIEF.flat(g, 30, 30, 3);
+  assert.deepEqual([[12, 12], [35, 30], [30, 30], [5, 5]].map(([x, y]) => flat(g.canvas.marks, x, y)), [true, false, true, false]);
+  const sheet = globalThis.TABLE.flats(100, 80, 400);
+  assert.ok(flat(sheet, 300, 280) && flat(sheet, 100, 280), 'Kartenbogen samt Rand');
+  assert.ok(!flat(sheet, 94, 74) && !flat(sheet, 506, 486), 'Bleigewichte');
+  assert.ok(!flat(sheet, 60, 300), 'Tisch');
+});
