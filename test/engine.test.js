@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert');
-for (const f of ['i18n', 'world', 'craft', 'drills', 'sim', 'detent', 'art', 'fleet', 'water', 'swell', 'stations', 'views', 'radio', 'engine', 'soundscape']) require(`../app/${f}.js`);
+for (const f of ['i18n', 'world', 'craft', 'drills', 'sim', 'detent', 'art', 'fleet', 'water', 'beams', 'swell', 'stations', 'views', 'radio', 'engine', 'soundscape']) require(`../app/${f}.js`);
 const { ENGINE, SIM, SCAPE, DRILLS, STATIONS, I18N } = globalThis;
 
 const SEA = { x: 3600, y: 3700 }; // tiefes Wasser, weit weg vom Hafen

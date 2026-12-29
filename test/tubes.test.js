@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert');
-for (const f of ['i18n', 'world', 'craft', 'drills', 'sim', 'detent', 'art', 'fleet', 'water', 'swell', 'stations', 'views', 'radio', 'engine', 'tubes', 'soundscape']) require(`../app/${f}.js`);
+for (const f of ['i18n', 'world', 'craft', 'drills', 'sim', 'detent', 'art', 'fleet', 'water', 'beams', 'swell', 'stations', 'views', 'radio', 'engine', 'tubes', 'soundscape']) require(`../app/${f}.js`);
 const ARENA = require('../app/arena.js');
 const { TUBES, SIM, CRAFT, DRILLS, STATIONS, SCAPE } = globalThis;
 

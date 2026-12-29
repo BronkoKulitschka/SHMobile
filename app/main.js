@@ -732,7 +732,7 @@
   $('updateNow').addEventListener('click', () => location.reload());
   let last = 0;
   function frame(now) {
-    const real = Math.min(0.1, (now - last) / 1000 || 0); last = now;
+    const real = Math.min(0.1, (now - last) / 1000 || 0); BEAMS.frame((now - last) / 1000); last = now;
     advance(real); SOUND.follow(running || game.arcade ? game : null, { station, bearing: VIEWS.scope.bearing, hydro: RADIO.hand.a, morse: receiving, menu: !$('menu').hidden });
     // Das Erkennungsbuch verdeckt das Spiel, das dahinter steht. Ohne Neuzeichnen bleibt das Scrollen flüssig
     if ($('sheet').hidden || $('sheet').className !== 'book') { refresh(); draw(); }
