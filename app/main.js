@@ -696,7 +696,7 @@
     const looking = station === 'look' && SIM.canLook(game);
     game.boat.scopeUp = looking && !SIM.isSurfaced(game);
     receiving = atRadio() && RADIO.receive(game, real);
-    if (game.arcade) return ARCADE.tick(real, looking ? aimed() : null, VIEWS.scope.zoom);
+    if (game.arcade) { ARCADE.tick(real, looking ? aimed() : null, VIEWS.scope.zoom); return WAKE.record(game); }
     // Mit Schiffen in Sicht läuft der Blick durchs Periskop immer in Echtzeit
     if (looking && rate > 1 && game.ships.some((x) => game.contacts[x.id]?.seen)) rate = 1;
     if (game.drill) { game.drill.view = station; game.drill.zoom = VIEWS.scope.zoom; game.drill.bearing = VIEWS.scope.bearing; game.drill.hydro = RADIO.hand.a; game.drill.tool = TABLE.hand.tool; }
@@ -713,6 +713,7 @@
         if (!hides(ev.key)) told.add(T(ev.key, { ship: ev.ship && SHIPBOOK.nameOf(game, ev.ship), harbour: WORLD.harbour.name }));
         if (rate > 1 && ev.type !== 'tube') { rate = 1; left = 0; }
       }
+      WAKE.record(game);
       if (hadWaypoint && !game.waypoint) tools();
     }
     if (told.size) say([...told].slice(-2).join(' '));
