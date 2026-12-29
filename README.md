@@ -40,7 +40,7 @@ Vorbild für den Spielablauf. Name, Grafik, Schiffe, Texte und Regeln sind neu, 
   Spitzen, Winkelmesser und Stift rasten an Punkten und Peillinien ein und halten dort etwas fester, die Linie wird dabei grün. Entlang einer Linie rastet der Zirkel alle 50 m, im Freien rastet seine Öffnung. Der Bleistift setzt dann ein Kreuz mit Uhrzeit an seine Spitze. Zwei Kreuze zeigen Kurs und Fahrt eines Schiffs.
   Im schnellen Arcade-Stil trägt die Besatzung alles selbst ein: Dort setzt Tippen einen Wegpunkt.
 - **Rasten:** Alle Regler rasten spürbar ein (`app/detent.js`), auf Handys mit kurzer Vibration: Kompass, Lineal und Horchgerät je Grad, Entfernungstrommel je 50 m, Räder, Ventile und Hebel in festen Stufen.
-- **Periskop oder Brücke:** Wischen dreht den Blick, voraus über das Vorschiff, zurück über das eigene Heck mit Kielwasser. Schiffe entdeckt man selbst: Vergrößert reicht der Blick weiter, zeigt aber nur einen schmalen Ausschnitt.
+- **Periskop oder Brücke:** Wischen dreht den Blick, voraus über das Vorschiff, zurück über das eigene Heck mit Kielwasser. Schiffe entdeckt man selbst: Vergrößert reicht der Blick weiter, zeigt aber nur einen schmalen Ausschnitt. Das Periskop hat die Stufen 1×, 2×, 4× und 8×, das Fernglas 4×, 7× und 10×. Umgestellt wird mit − und +, mit zwei Fingern oder dem Mausrad.
   Auf der Brücke meldet der Ausguck nur, was schon nah ist (`LOOKOUT` in `app/sim.js`). Verfolgt wird ein Schiff im Fadenkreuz bis 1.800 m.
   „Messen“ gibt die Entfernung zum Schiff im Fadenkreuz: Die Mannschaft liest ab, schreibt sie auf den Zettel am Kartentisch und stellt den Torpedo ein.
   Weit weg und mit beschädigtem Sehrohr ist die Messung ungenauer. Jede weitere halbiert den Fehler (`RANGING` in `app/sim.js`).
@@ -102,7 +102,8 @@ Texte und Bilder für den Store liegen in `store/`, die Datenschutzerklärung in
 | `app/table.js` | Kartentisch: Tisch, Werkzeuge, Bleistiftlinien, Meldezettel |
 | `app/shipbook.js` | Erkennungsbuch: Skizzen, Schiffsliste, Namen der Kontakte |
 | `app/stations.js` | Räume, die man von der Übersicht aus betritt, und ihre Schilder. Neue Räume hier eintragen |
-| `app/optics.js` | Einstelltrommel für Torpedos an Periskop und Fernglas |
+| `app/optics.js` | Zoomstufen und Einstelltrommel für Torpedos an Periskop und Fernglas |
+| `app/swell.js` | Seegang: Schwanken von Blick und Horizont |
 | `app/views.js` | Übersicht, Karte, Periskop |
 | `app/radio.js` | Funkraum: Funksprüche, Horchgerät mit Handrad |
 | `app/engine.js` | Maschinenraum: Anzeigen, Diesel und E-Maschine, Bedienung, Lecks und Sicherungen |

@@ -164,7 +164,7 @@
   // look: Blickrichtung durch Periskop oder von der Brücke, sonst null. zoom: Vergrößerung
   function look(arena, slot, bearing, zoom) {
     const p = player(arena, slot);
-    if (p) { p.look = number(bearing, -1e6, 1e6); p.zoom = zoom === 1 ? 1 : 4; }
+    if (p) { p.look = number(bearing, -1e6, 1e6); p.zoom = number(zoom, 1, 10) ?? 4; }
   }
   // range: am Torpedo eingestellte Entfernung, nur im taktischen Stil
   function fire(arena, slot, heading, range) {

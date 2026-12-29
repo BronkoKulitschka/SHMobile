@@ -121,7 +121,7 @@
   let planeAim = false; // das nächste Tippen auf die Karte schickt das Flugzeug los
   let toolsFor = '';
   // Ändert sich davon etwas, bekommt die Ansicht neue Knöpfe
-  const toolState = () => (game.damage ? SIM.SYSTEMS.filter((k) => game.damage[k] > 0).join() : '') + (station === 'look' && SIM.isSurfaced(game) ? '/bridge' : '') + (station === 'look' && game.bay && SIM.canShoot(game) ? '/tubes' : '');
+  const toolState = () => (game.damage ? SIM.SYSTEMS.filter((k) => game.damage[k] > 0).join() : '') + (station === 'look' ? '/' + VIEWS.scope.zoom + (SIM.isSurfaced(game) ? '/bridge' : '') : '') + (station === 'look' && game.bay && SIM.canShoot(game) ? '/tubes' : '');
   function tools() {
     const { map, scope } = VIEWS;
     const sets = {
@@ -131,7 +131,7 @@
       radio: [['−1°', 'less', T('hydroLess')], [T('noteTake'), 'note'], ['+1°', 'more', T('hydroMore')]],
       torpedo: [[T('bayFast'), 'load_fast', T('bayLoadFast')], [T('bayQuiet'), 'load_quiet', T('bayLoadQuiet')], [T('bayTakeOut'), 'takeOut', T('bayTakeOutHint')]].filter((q) => !game.arcade || q[1] !== 'load_quiet'),
       engine: [['−5%', 'slower', T('engLess')], [T('engRelax'), 'relax', T('engRelaxHint')], ['+5%', 'faster', T('engMore')]],
-      look: fast() ? [[T('toTarget'), 'target'], [T('fire'), 'fire']] : [SIM.isSurfaced(game) ? [T(scope.zoom > 1 ? 'nakedEye' : 'binoculars'), 'zoom'] : [scope.zoom > 1 ? '1×' : '4×', 'zoom', T('zoom')], [T('toTarget'), 'target'], [T('measure'), 'measure', T('measureHint')], [T('bow'), 'bow'], [T('setCourse'), 'course', T('setCourseHint')]].concat(!game.drill || SIM.drillOf(game).torpedoes ? [[T('fire'), 'fire']] : []),
+      look: fast() ? [[T('toTarget'), 'target'], [T('fire'), 'fire']] : [['−', 'wider', T('zoomOut')], [scope.zoom > 1 || !SIM.isSurfaced(game) ? scope.zoom + '×' : T('binoculars'), 'zoom', T(scope.zoom > 1 ? 'zoomOff' : 'zoomOn', { n: scope.zoom })], ['+', 'closer', T('zoomIn')], [T('toTarget'), 'target'], [T('measure'), 'measure', T('measureHint')], [T('bow'), 'bow'], [T('setCourse'), 'course', T('setCourseHint')]].concat(!game.drill || SIM.drillOf(game).torpedoes ? [[T('fire'), 'fire']] : []),
     };
     if (!fast() && !game.drill) {
       sets.control = [...SIM.SYSTEMS.filter((k) => game.damage[k] > 0).map((k) => [T('sys_' + k), 'fix_' + k, T('repairHint', { name: T('sys_' + k) })]), ...(onSurface() ? [] : [[T('decoy'), 'decoy']])];
@@ -161,7 +161,8 @@
       if (v === 'in') map.zoom = Math.min(2, map.zoom + 1);
       if (v === 'out') { map.zoom = Math.max(0, map.zoom - 1); if (!map.zoom && !fast()) map.follow = true; }
       if (v === 'boat') map.follow = true;
-      if (v === 'zoom') scope.zoom = scope.zoom > 1 ? 1 : 4;
+      if (v === 'zoom') return setZoom(scope.zoom > 1 ? 1 : lastZoom);
+      if (v === 'closer' || v === 'wider') return setZoom(OPTICS.closer(scope.zoom, v === 'closer' ? 1 : -1, SIM.isSurfaced(game)));
       if (v === 'fire') return shoot();
       if (v === 'course') return courseTo(scope.bearing);
       if (v === 'measure') return takeRange();
@@ -169,8 +170,19 @@
       if (v === 'target') { const n = nearestContact(); if (n === null) say(T('noShip')); else scope.bearing = n; }
       tools();
     });
-    const tubes = $('tools').querySelectorAll('[data-value^=tube]');
-    if (tubes.length) { const row = Object.assign(document.createElement('div'), { className: 'tubes' }); tubes[0].before(row); row.append(...tubes); }
+    const inRow = (name, list) => { if (!list.length) return; const row = Object.assign(document.createElement('div'), { className: name }); list[0].before(row); row.append(...list); };
+    inRow('tubes', $('tools').querySelectorAll('[data-value^=tube]'));
+    const lens = $('tools').querySelectorAll('[data-value=wider], [data-value=zoom], [data-value=closer]');
+    inRow('lens', lens);
+    for (const el of lens) if (el.dataset.value !== 'zoom') el.disabled = OPTICS.closer(scope.zoom, el.dataset.value === 'closer' ? 1 : -1, SIM.isSurfaced(game)) === scope.zoom;
+  }
+  // Der mittlere Knopf wechselt zwischen dem Blick ohne Vergrößerung und der zuletzt benutzten Stufe
+  let lastZoom = 4;
+  function setZoom(zoom) {
+    const to = OPTICS.fit(zoom, SIM.isSurfaced(game));
+    if (to > 1) lastZoom = to;
+    if (to === VIEWS.scope.zoom) return false;
+    VIEWS.scope.zoom = to; tools(); return true;
   }
 
   // Kurs auf eine Peilung, gesetzt von Brücke oder Periskop aus. In der schnellen Arcade-Runde fährt das Boot immer mit voller Kraft.
@@ -191,14 +203,16 @@
   // Entfernung messen: Der Spieler zielt nur, die Mannschaft liest ab, schreibt sie auf den Zettel am Kartentisch und stellt den Torpedo ein
   let reported = 0;
   function takeRange() {
-    const q = SIM.measure(game, VIEWS.scope.bearing);
+    const q = SIM.measure(game, aimed());
     if (!q) return say(T('measureNone'));
     SOUND.play('lock');
     const key = !OPTICS.hasDrum(game) ? 'rangeNoted' : q.r > SIM.FUSE.max ? 'rangeFar' : q.rough ? 'rangeRough' : 'rangeTaken';
     say(T(key, { ship: SHIPBOOK.nameOf(game, q.id, true), r: I18N.number(q.r) })); reported = performance.now() + 500;
     refresh();
   }
-  function shoot() { if (station === 'look') game.arcade ? ARCADE.fire(VIEWS.scope.bearing) : SIM.fire(game, VIEWS.scope.bearing); }
+  // Dorthin zeigt das Fadenkreuz gerade, mitsamt dem Schwanken im Seegang
+  const aimed = () => VIEWS.bearingAt(W / 2, W);
+  function shoot() { if (station === 'look') game.arcade ? ARCADE.fire(aimed()) : SIM.fire(game, aimed()); }
 
   // --- Wischen und Tippen in der Ansicht ---
   let drag = null;
@@ -218,8 +232,33 @@
   }
   const measuring = () => atTable() && TABLE.hand.tool === 'angle';
   const spot = (e) => { const box = view.getBoundingClientRect(); return { x: (e.clientX - box.left) / scale, y: (e.clientY - box.top) / scale }; };
-  view.addEventListener('pointerdown', (e) => { if (drag) return; DETENT.felt(); view.setPointerCapture(e.pointerId); drag = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: 0, tool: atTable() ? TABLE.down(game, spot(e), W, deskHeight(), e.timeStamp) : atRadio() ? RADIO.down(game, spot(e), W, deskHeight()) : station === 'look' ? !fast() && OPTICS.down(game, spot(e), H) : !!desk()?.down(game, spot(e), W, deskHeight()) }; });
+  // Zwei Finger auseinander oder zusammen: Zoomstufe an Periskop und Fernglas
+  let pinch = null;
+  const spread = () => Math.max(20, Math.hypot(pinch.a.x - pinch.b.x, pinch.a.y - pinch.b.y));
+  function startPinch(e) {
+    if (pinch || station !== 'look' || fast() || !SIM.canLook(game)) return;
+    OPTICS.up(); drag.tool = false; // Der erste Finger kann auf der Trommel gelandet sein
+    pinch = { a: { id: drag.id, x: drag.x, y: drag.y }, b: { id: e.pointerId, x: e.clientX, y: e.clientY }, zoom: VIEWS.scope.zoom };
+    pinch.from = spread(); drag.moved = 99; view.setPointerCapture(e.pointerId);
+  }
+  function movePinch(e) {
+    const f = [pinch.a, pinch.b].find((q) => q.id === e.pointerId);
+    if (!f) return;
+    f.x = e.clientX; f.y = e.clientY;
+    if (setZoom(OPTICS.pinch(VIEWS.scope.zoom, pinch.zoom * spread() / pinch.from, SIM.isSurfaced(game)))) { click(e.timeStamp); refresh(); }
+  }
+  // Hebt ein Finger ab, ist die Geste vorbei. Der andere dreht den Blick danach nicht weiter
+  const endPinch = (e) => { if (!pinch || ![pinch.a.id, pinch.b.id].includes(e.pointerId)) return false; pinch = null; drag = null; return true; };
+  view.addEventListener('wheel', (e) => {
+    if (!running || station !== 'look' || fast() || !SIM.canLook(game)) return;
+    e.preventDefault();
+    if (e.timeStamp - wheeled < 160 || !e.deltaY) return;
+    wheeled = e.timeStamp; setZoom(OPTICS.closer(VIEWS.scope.zoom, e.deltaY < 0 ? 1 : -1, SIM.isSurfaced(game))); refresh();
+  }, { passive: false });
+  let wheeled = 0;
+  view.addEventListener('pointerdown', (e) => { if (drag) return startPinch(e); DETENT.felt(); view.setPointerCapture(e.pointerId); drag = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: 0, tool: atTable() ? TABLE.down(game, spot(e), W, deskHeight(), e.timeStamp) : atRadio() ? RADIO.down(game, spot(e), W, deskHeight()) : station === 'look' ? !fast() && OPTICS.down(game, spot(e), H) : !!desk()?.down(game, spot(e), W, deskHeight()) }; });
   view.addEventListener('pointermove', (e) => {
+    if (pinch) return movePinch(e);
     if (!drag || e.pointerId !== drag.id) return;
     const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
     drag.moved += Math.hypot(dx, dy); drag.x = e.clientX; drag.y = e.clientY;
@@ -240,6 +279,7 @@
     }
   });
   view.addEventListener('pointerup', (e) => {
+    if (endPinch(e)) return;
     if (!drag || e.pointerId !== drag.id) return;
     const tap = drag.moved <= 8; drag = null; TABLE.up(); RADIO.up(); ENGINE.up(); OPTICS.up();
     const put = TUBES.up(game, tap || !atTubes() ? null : spot(e), W, deskHeight());
@@ -249,7 +289,7 @@
     if (desk()) return roomSays(desk().tap(game, spot(e), W, deskHeight()));
     if (atRadio()) return RADIO.tap(game, spot(e), W, deskHeight());
     const box = view.getBoundingClientRect();
-    if (station === 'look') return courseTo(VIEWS.scope.bearing + Math.atan(((e.clientX - box.left) / scale - W / 2) / VIEWS.focal(W)) * 57.2958);
+    if (station === 'look') return courseTo(VIEWS.bearingAt((e.clientX - box.left) / scale, W));
     const p = VIEWS.unproject((e.clientX - box.left) / scale, (e.clientY - box.top) / scale, W, deskHeight());
     if (planeAim) { planeAim = false; ARCADE.plane(p); return refresh(); }
     if (!fast()) { const hint = TABLE.tap(game, spot(e), W, deskHeight()); return hint && say(T(hint)); }
@@ -260,7 +300,7 @@
     say(SIM.pathClear(game.boat, p) ? T('courseSet') : T('courseBlocked'));
     tools(); refresh();
   });
-  view.addEventListener('pointercancel', () => { drag = null; TABLE.up(); RADIO.up(); ENGINE.up(); TUBES.up(); OPTICS.up(); });
+  view.addEventListener('pointercancel', () => { pinch = null; drag = null; TABLE.up(); RADIO.up(); ENGINE.up(); TUBES.up(); OPTICS.up(); });
 
   function steer(a) { const had = game.waypoint; game.waypoint = null; game.boat.targetHeading = SIM.norm(a); if (had) tools(); refresh(); }
   // Der erste Druck stellt den Kurs dorthin, Ziehen rastet wie am Lineal bei jedem Grad
@@ -282,11 +322,12 @@
     if (atRadio() && /^Arrow(Left|Right)$/.test(e.key)) RADIO.turn(e.key === 'ArrowLeft' ? -1 : 1);
     else if (atTubes() && /^Arrow/.test(e.key)) roomSays(TUBES.key(game, e.key));
     else if (atEngine() && /^Arrow(Left|Right)$/.test(e.key)) ENGINE.nudge(game, 'trim', e.key === 'ArrowLeft' ? -1 : 1);
-    else if (e.key === 'ArrowLeft') station === 'look' ? (VIEWS.scope.bearing -= 2) : steer(b.targetHeading - 5);
-    else if (e.key === 'ArrowRight') station === 'look' ? (VIEWS.scope.bearing += 2) : steer(b.targetHeading + 5);
+    else if (e.key === 'ArrowLeft') station === 'look' ? (VIEWS.scope.bearing -= 2 / Math.max(1, VIEWS.scope.zoom / 2)) : steer(b.targetHeading - 5);
+    else if (e.key === 'ArrowRight') station === 'look' ? (VIEWS.scope.bearing += 2 / Math.max(1, VIEWS.scope.zoom / 2)) : steer(b.targetHeading + 5);
     else if (station === 'look' && !fast() && /^Arrow(Up|Down)$/.test(e.key)) { const n = e.key === 'ArrowUp' ? 1 : -1; if (OPTICS.hasDrum(game)) OPTICS.nudge(game, n); }
     else if (fast() && !onSurface() && /^Arrow(Up|Down)$/.test(e.key)) b.depthOrder = SIM.clamp(b.depthOrder + (e.key === 'ArrowUp' ? -1 : 1), 0, 2);
     else if (atEngine() && /^Arrow(Up|Down)$/.test(e.key)) ENGINE.ring(game, e.key === 'ArrowUp' ? 1 : -1);
+    else if (station === 'look' && !fast() && /^[+-]$/.test(e.key)) setZoom(OPTICS.closer(VIEWS.scope.zoom, e.key === '+' ? 1 : -1, SIM.isSurfaced(game)));
     else if (e.key === ' ' && station === 'look' && e.target.tagName !== 'BUTTON') shoot();
     else return;
     e.preventDefault(); refresh();
@@ -376,7 +417,7 @@
     const q = step.show(game);
     waited = 0; messageUntil = 0;
     if (q.view && q.view !== station) open(q.view);
-    if (q.zoom) VIEWS.scope.zoom = q.zoom;
+    if (q.zoom) setZoom(q.zoom);
     if (q.bearing !== undefined) VIEWS.scope.bearing = SIM.norm(q.bearing);
     if (q.hydro !== undefined) { RADIO.follow(game); RADIO.hand.a = Math.round(q.hydro) % 360; }
     if (q.tool && TABLE.hand.tool !== q.tool) TABLE.take(game, q.tool, W, deskHeight());
@@ -534,6 +575,7 @@
     $('game').classList.toggle('glass', station === 'look' && VIEWS.scope.zoom > 1 && SIM.isSurfaced(game));
     if (game.arcade) { const n = game.arcade.clock; set('leftTime', `${Math.floor(n / 60)}:${String(n % 60).padStart(2, '0')}`); set('rank', T('arcRank', { n: game.arcade.rank, of: game.arcade.of })); }
     const steps = game.drill && SIM.drillOf(game).steps.length;
+    if (station === 'look') setZoom(VIEWS.scope.zoom); // Beim Auftauchen wird aus dem Periskop das Fernglas mit eigenen Stufen
     if (toolsFor !== toolState()) tools();
     const task = !steps && !game.arcade && !game.drill ? BOARD.task(game) : null;
     set('goalName', task ? task.name : T(steps ? (chapter(game.drill.id) ? 'step' : 'drill') : game.arcade?.points ? 'points' : 'sunk'));
@@ -588,7 +630,7 @@
     set('speedText', T('speed', { order: T('throttle' + b.throttle), v: I18N.number(Math.abs(b.speed), 1) }));
     set('depthText', ordersFor ? `${T('bombs')}: ${game.bombs}` : T('depth', { d: Math.round(b.depth) }) + (b.maxHull ? `, ${T('hull')} ${b.hull}/${b.maxHull}` : ''));
     let text = '';
-    if (station === 'control') text = fixing ? T('fixing', { name: T('sys_' + fixing) }) : (SIM.snorkeling(game) ? T('snorkel') + '. ' : '') + T('underKeel', { d: Math.max(0, Math.round(SIM.depthAt(b.x, b.y) - b.depth)) });
+    if (station === 'control') text = fixing ? T('fixing', { name: T('sys_' + fixing) }) : (SIM.snorkeling(game) ? T('snorkel') + '. ' : '') + T('underKeel', { d: Math.max(0, Math.round(SIM.depthAt(b.x, b.y) - b.depth)) }) + (game.arcade || game.drill ? '' : '. ' + T('swell', { text: T('swell' + SIM.swell(game)) }));
     if (atTable()) text = TABLE.notes(game).slice(0, H < 260 ? 2 : 5).join('\n') || T(game.drill ? 'noteNone' : 'tableHint');
     else if (station === 'sea' && !game.waypoint) text = T('tapHint');
     if (atRadio()) text = game.drill && wide ? '' : RADIO.form(game); // Im schmalen Feld braucht die Übung den Platz
@@ -628,11 +670,12 @@
   let receiving = false; // läuft im Funkraum gerade ein Spruch ein?
   function advance(real) {
     clock += real;
+    VIEWS.scope.sway = reduced.matches ? SWELL.STILL : SWELL.at(SIM.swell(game), SIM.isSurfaced(game), VIEWS.scope.zoom, clock);
     if (!running && !game.arcade) return;
     const looking = station === 'look' && SIM.canLook(game);
     game.boat.scopeUp = looking && !SIM.isSurfaced(game);
     receiving = atRadio() && RADIO.receive(game, real);
-    if (game.arcade) return ARCADE.tick(real, looking ? VIEWS.scope.bearing : null, VIEWS.scope.zoom);
+    if (game.arcade) return ARCADE.tick(real, looking ? aimed() : null, VIEWS.scope.zoom);
     // Mit Schiffen in Sicht läuft der Blick durchs Periskop immer in Echtzeit
     if (looking && rate > 1 && game.ships.some((x) => game.contacts[x.id]?.seen)) rate = 1;
     if (game.drill) { game.drill.view = station; game.drill.zoom = VIEWS.scope.zoom; game.drill.bearing = VIEWS.scope.bearing; game.drill.hydro = RADIO.hand.a; game.drill.tool = TABLE.hand.tool; }
@@ -643,7 +686,7 @@
     while (left > 0 && running) {
       const dt = Math.min(0.25, left); left -= dt;
       const hadWaypoint = !!game.waypoint;
-      for (const ev of SIM.step(game, dt, looking ? { bearing: VIEWS.scope.bearing, zoom: VIEWS.scope.zoom } : null)) {
+      for (const ev of SIM.step(game, dt, looking ? { bearing: aimed(), zoom: VIEWS.scope.zoom } : null)) {
         if (ev.type === 'end') { finish(); break; }
         SOUND.news(ev.key, ev.ship);
         if (!hides(ev.key)) told.add(T(ev.key, { ship: ev.ship && SHIPBOOK.nameOf(game, ev.ship), harbour: WORLD.harbour.name }));

@@ -36,7 +36,7 @@
   const FUSE = { min: 300, max: TORPEDO.range, step: 50, start: 1000, part: 0.15, least: 150 };
   // Ausguck und Blick durchs Glas. watch: So nah, als Anteil der Sichtweite, meldet der Ausguck auf der Brücke Schiffe von selbst.
   // naked: So weit sieht man ohne Vergrößerung. half: halber Blickwinkel in Grad. hold: So viele Sekunden muss ein Schiff im Blick sein
-  const LOOKOUT = { watch: 0.5, naked: 0.6, half: 21, hold: 0.8 };
+  const LOOKOUT = { watch: 0.5, naked: 0.6, low: 0.8, full: 4, half: 21, hold: 0.8 };
   // Wasserbomben und Geschütz der Begleitboote. blast: [Abstand, Schaden], deaf: So nah hören sie vor eigenem Lärm nichts
   const ATTACK = { fuse: 7, pattern: 3, gap: 3, wait: 60, out: 600, reach: 70, deaf: 85, blast: [[28, 4], [55, 2], [90, 1]], gunRange: 1500, gunWait: 7, gunAt: 0.6, shell: 2 };
   // Zusammenstöße: Höchstens so viel Tiefenunterschied, auf „Tief“ passt das Boot unter jedem Schiff durch.
@@ -268,6 +268,8 @@
   // Wie weit man selbst sieht: Nebel gilt überall, Dunkelheit stört nur den Blick von der Brücke
   const sight = (s) => (isSurfaced(s) ? RANGE.bridge * (s.plan && !s.arcade && night(s) ? 0.8 : 1) : RANGE.scope) * (s.plan?.sight || 1);
   const isSurfaced = (s) => s.boat.depth < 4;
+  // Seegang: 0 ruhig, 1 bewegt, 2 stürmisch. Übungen und Arcade-Runden finden immer bei ruhiger See statt
+  const swell = (s) => (!s.arcade && !s.drill && [1, 2].includes(s.plan?.swell) ? s.plan.swell : 0);
   const canLook = (s) => s.boat.depth <= 13;
   // Bis Periskoptiefe reicht der Schnorchel an die Luft: Der Diesel läuft weiter und lädt die Batterie, langsamer als oben
   const snorkeling = (s) => !isSurfaced(s) && canLook(s) && s.machine?.drive !== 'electric';
@@ -771,10 +773,10 @@
   }
 
   // Reicht der Blick, um ein Schiff zu entdecken? off: Abstand zur Blickmitte in Grad, see: Sichtweite bei voller Vergrößerung.
-  // Durch das Glas sieht man weiter, aber nur einen schmalen Ausschnitt.
+  // Durch das Glas sieht man weiter, aber nur einen schmalen Ausschnitt. Ab LOOKOUT.full reicht der Blick bis zur Sichtweite.
   function glimpse(view, off, d, see) {
     const zoom = view.zoom || 4;
-    return Math.abs(off) < Math.atan(Math.tan(LOOKOUT.half * RAD) / zoom) / RAD && d < see * (zoom > 1 ? 1 : LOOKOUT.naked);
+    return Math.abs(off) < Math.atan(Math.tan(LOOKOUT.half * RAD) / zoom) / RAD && d < see * (zoom >= LOOKOUT.full ? 1 : zoom > 1 ? LOOKOUT.low : LOOKOUT.naked);
   }
   // Schiffe entdeckt der Spieler selbst mit Periskop oder Fernglas. Auf der Brücke meldet der Ausguck nur, was schon nah ist.
   // Ein entdecktes Schiff behält die Besatzung im Auge, solange es in Sicht bleibt.
@@ -834,13 +836,13 @@
     if (!ship || !(r > 0)) return null;
     return s.ranged[id] = { r: Math.round(r / 10) * 10, a: Math.round(bearing(s.boat, ship)) % 360, t: s.time, x: s.boat.x, y: s.boat.y };
   }
-  // Misst das Schiff am Fadenkreuz a, schreibt es auf und stellt den Torpedo darauf ein. Weit weg und mit beschädigtem Sehrohr ist es ungenauer.
+  // Misst das Schiff am Fadenkreuz a, schreibt es auf und stellt den Torpedo darauf ein. Weit weg, bei Seegang und mit beschädigtem Sehrohr ist es ungenauer.
   // luck: -1 bis 1, Richtung und Größe des Fehlers. rough: Der Fehler kann größer sein als der Spielraum des Zünders. null = kein Schiff
   function measure(s, a, luck = Math.random() * 2 - 1) {
     const ship = canLook(s) ? targetAt(s, a) : null;
     if (!ship) return null;
     const old = rangeTo(s, ship.id), n = (old?.n || 0) + 1, off = old?.n ? old.off : luck, d = dist(s.boat, ship);
-    const error = Math.min(RANGING.most, (RANGING.part * d / 1000) * (1 + (s.damage?.scope || 0))) / 2 ** (n - 1);
+    const error = Math.min(RANGING.most, (RANGING.part * d / 1000) * (1 + (s.damage?.scope || 0)) * (1 + swell(s) * (isSurfaced(s) ? 0.4 : 0.2))) / 2 ** (n - 1);
     const q = Object.assign(noteRange(s, ship.id, d * (1 + off * error)), { n, off });
     if (canShoot(s)) setRange(s, q.r);
     // Aus Entfernung und Größe im Glas ergibt sich die Länge, von vorn oder hinten nicht
@@ -956,7 +958,7 @@
   }
 
   const SIM = { hidden, BOOK, bookOf, knownAs, identify, wanted, SKETCH, MACHINE, CREW, onDiesel, charging, current, revs, heatGoal, racket, setMachine, handRepair, stepMachine, stepRepair, noDamage, CREW_HEAT, approaching, audible, hasEars, THROTTLE, DEPTHS, RANGE, TORPEDO, KINDS, BAY, GUN, FUSE, RANGING, LOOKOUT, fuseFor, fuseState, setRange, targetAt, measure, noteRange, rangeTo, glimpse, newBay, stock, tubeReady, readyTubes, nextKind, work, stepBay, release, din, SINK_SECONDS, SYSTEMS, ATTACK, RAM, DECOY, DAY, defs, isEscort, night, sight, routeLength, makePath, pathPoint, pathOf, classicPlan, clamp, norm, angleDiff, dist, bearing, coastRadius, depthAt, pathClear, lineClear, usable,
-    routePoint, escortStation, goalState, met, goalsMet, bonusMet, repairing, dropDecoy, hullOf, newGame, newDrill, drillOf, nextStep, targetCount, upgrade, canShoot, fire, launch, moveTorpedo, torpedoHits, leadBearing, aimBearing, step, stepBoat, touch, impact, shove, isSurfaced, canLook, snorkeling, noticeRange, listening, hydrophone, onTarget, noteBearing, SECTOR, sectorOf, sectors };
+    routePoint, escortStation, goalState, met, goalsMet, bonusMet, repairing, dropDecoy, hullOf, newGame, newDrill, drillOf, nextStep, targetCount, upgrade, canShoot, fire, launch, moveTorpedo, torpedoHits, leadBearing, aimBearing, step, stepBoat, touch, impact, shove, isSurfaced, swell, canLook, snorkeling, noticeRange, listening, hydrophone, onTarget, noteBearing, SECTOR, sectorOf, sectors };
   root.SIM = SIM;
   if (typeof module !== 'undefined') module.exports = SIM;
 })(globalThis);

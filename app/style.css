@@ -58,6 +58,9 @@ header { display: flex; gap: 10px; align-items: center; padding: 6px 8px; }
 #tools .tubes .busy::before { background: var(--sun); } #tools .tubes .ready::before { background: #7fe0a4; }
 #tools .tubes .fast { --kind: var(--red-light); } #tools .tubes .quiet { --kind: #7fc4c8; }
 #tools .tubes button[aria-pressed=true] { background: var(--bone); color: var(--ink); }
+/* Zoomstufen an Periskop und Fernglas: −, aktuelle Stufe, + */
+#tools .lens { display: flex; gap: 2px; pointer-events: auto; }
+#tools .lens button[data-value=zoom] { min-width: 50px; background: var(--bone); color: var(--ink); }
 #tools button[data-value=sonar], #tools button[data-value=course] { min-width: 96px; }
 #tools button:disabled { background: var(--ink); color: #c3b795; }
 
@@ -66,6 +69,7 @@ header { display: flex; gap: 10px; align-items: center; padding: 6px 8px; }
   #tools { left: 8px; grid-template-columns: auto auto; justify-content: space-between; grid-auto-flow: dense; pointer-events: none; }
   #tools button { grid-column: 2; pointer-events: auto; }
   #tools button:is([data-value=course], [data-value=fire], [data-value=sonar], [data-value=clear], [data-value=plane]) { grid-column: 1; justify-self: start; }
+  #tools .lens { grid-column: 2; }
   #tools .tubes { grid-column: 1; justify-self: start; }
   /* Links unten steht die Trommel für die Entfernung */
   [data-station=look]:not(.fast) #bottom { left: 70px; }
