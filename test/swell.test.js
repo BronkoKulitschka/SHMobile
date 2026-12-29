@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert');
-for (const f of ['i18n', 'world', 'craft', 'drills', 'sim', 'detent', 'art', 'fleet', 'water', 'swell', 'optics', 'views']) require(`../app/${f}.js`);
+for (const f of ['i18n', 'world', 'craft', 'drills', 'sim', 'detent', 'art', 'fleet', 'water', 'beams', 'swell', 'optics', 'views']) require(`../app/${f}.js`);
 const { SIM, SWELL, VIEWS } = globalThis;
 const MISSIONS = require('../app/missions.js');
 const times = Array.from({ length: 3000 }, (_, i) => i * 0.1);
