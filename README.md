@@ -34,8 +34,9 @@ Vorbild für den Spielablauf. Name, Grafik, Schiffe, Texte und Regeln sind neu, 
 - **Kartentisch:** Auf dem Zettel stehen nur Peilungen (eigene Horchpeilungen und Sichtungen) und gemessene Entfernungen, Schiffe stehen nicht auf der Karte. Mit Winkelmesser und Lineal misst du
   den Kurs, liest ihn unter der Lupe ab und setzt ihn mit „Kurs übernehmen“ oder am Kompass. Das Lineal rastet bei jedem vollen Grad ein, langsames Drehen ist untersetzt. Der Bleistift zieht Peillinien, der Zirkel misst Entfernungen.
   Beim Ziehen einer Zirkelspitze zeigt eine zweite Lupe neben dem Finger die Stelle vergrößert, grün heißt eingerastet.
-  An einer Peillinie rastet der Zirkel alle 50 m ein, der Bleistift setzt dann ein Kreuz mit Uhrzeit an seine Spitze. Zwei Kreuze zeigen Kurs und Fahrt eines Schiffs.
+  Spitzen, Winkelmesser und Stift rasten an Punkten und Peillinien ein und halten dort etwas fester, die Linie wird dabei grün. Entlang einer Linie rastet der Zirkel alle 50 m, im Freien rastet seine Öffnung. Der Bleistift setzt dann ein Kreuz mit Uhrzeit an seine Spitze. Zwei Kreuze zeigen Kurs und Fahrt eines Schiffs.
   Im schnellen Arcade-Stil trägt die Besatzung alles selbst ein: Dort setzt Tippen einen Wegpunkt.
+- **Rasten:** Alle Regler rasten spürbar ein (`app/detent.js`), auf Handys mit kurzer Vibration: Kompass, Lineal und Horchgerät je Grad, Entfernungstrommel je 50 m, Räder, Ventile und Hebel in festen Stufen.
 - **Periskop oder Brücke:** Wischen dreht den Blick. Schiffe entdeckt man selbst: Vergrößert reicht der Blick weiter, zeigt aber nur einen schmalen Ausschnitt.
   Auf der Brücke meldet der Ausguck nur, was schon nah ist (`LOOKOUT` in `app/sim.js`). Verfolgt wird ein Schiff im Fadenkreuz bis 1.800 m.
   „Messen“ gibt die Entfernung zum Schiff im Fadenkreuz: Die Mannschaft liest ab, schreibt sie auf den Zettel am Kartentisch und stellt den Torpedo ein.
@@ -94,6 +95,7 @@ Texte und Bilder für den Store liegen in `store/`, die Datenschutzerklärung in
 | `app/fleet.js` | Schnittbilder und Modelle aller spielbaren Boote und Schiffe |
 | `app/scenes.js` | Szenenbilder, Porträts, Abzeichen und Symbole |
 | `app/water.js` | Bewegte Wasseroberfläche |
+| `app/detent.js` | Rasten für alle Regler und Messwerkzeuge |
 | `app/table.js` | Kartentisch: Tisch, Werkzeuge, Bleistiftlinien, Meldezettel |
 | `app/stations.js` | Räume, die man von der Übersicht aus betritt, und ihre Schilder. Neue Räume hier eintragen |
 | `app/optics.js` | Einstelltrommel für Torpedos an Periskop und Fernglas |

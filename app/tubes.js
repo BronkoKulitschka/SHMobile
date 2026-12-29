@@ -123,11 +123,12 @@
     let note = null;
     if (grab.k === 'torpedo') look.at = { x: p.x, y: p.y, kind: grab.kind };
     else if (grab.k === 'lever') {
-      const q = plan(s, W, H); look.lever = clamp((p.y - grab.y) / (q.lever.y1 - q.lever.y0), 0, 1);
-      if (look.lever > 0.6 && !grab.done) { grab.done = true; note = flood(s); }
+      const q = plan(s, W, H); look.lever = grab.done ? 1 : clamp((p.y - grab.y) / (q.lever.y1 - q.lever.y0), 0, 1);
+      if (look.lever > 0.6 && !grab.done) { grab.done = true; look.lever = 1; DETENT.hit(); note = flood(s); } // rastet unten ein, bis man loslässt
     } else {
       if (Math.hypot(p.x - grab.c.x, p.y - grab.c.y) < 4) return null;
-      const a = angle(grab.c, p), d = SIM.angleDiff(a, grab.a); grab.a = a;
+      const a = angle(grab.c, p), d = DETENT.ratchet(grab, SIM.angleDiff(a, grab.a)); grab.a = a;
+      if (!d) return null;
       if (grab.k === 'valve') { look.valve += d; if (broken(s)) note = mend(s, Math.abs(d) / 360); }
       else if (!grab.done) { const before = chosen(s).step; note = spin(s, d); if (before === 2 && chosen(s).step !== 2) grab.done = true; }
     }

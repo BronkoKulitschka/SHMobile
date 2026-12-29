@@ -23,7 +23,7 @@
   function move(s, p) {
     if (!grab) return false;
     const before = s.setRange;
-    return SIM.setRange(s, grab.from + ((p.y - grab.y) / DRUM.gap) * SIM.FUSE.step) !== before;
+    return SIM.setRange(s, DETENT.step(before, grab.from + ((p.y - grab.y) / DRUM.gap) * SIM.FUSE.step, SIM.FUSE.step, SIM.FUSE.min, SIM.FUSE.max)) !== before;
   }
   const holds = () => !!grab;
   function up() { grab = null; }

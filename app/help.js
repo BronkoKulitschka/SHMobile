@@ -73,7 +73,7 @@
         'Zettel| Hier stehen deine Peilungen und Messungen, also Richtungen und Entfernungen zu Schiffen.',
         'Fern, Nah, Boot| Zeigt mehr Meer, zeigt es größer oder bringt dich zurück zu deinem Boot. Wischen verschiebt die Karte.',
         'Stift| Zieht eine Linie am Lineal entlang oder macht ein Kreuz.',
-        'Zirkel| Misst, wie weit zwei Punkte auseinander liegen. Zieh an der Spitze oder am Schenkel. Die Lupe daneben zeigt die Stelle groß, grün heißt eingerastet. Der Stift macht dann ein Kreuz an der zweiten Spitze.',
+        'Zirkel| Misst, wie weit zwei Punkte auseinander liegen. Zieh an der Spitze oder am Schenkel. An Linien und Punkten rastet sie ein: Lupe und Linie werden grün. Der Stift macht dann ein Kreuz an der zweiten Spitze.',
         'Schiff einzeichnen| Zieh Linien für zwei Peilungen von verschiedenen Orten. Wo sie sich kreuzen, ist ungefähr das Schiff.',
         'Gummi| Tippe auf eine Linie oder ein Kreuz, um es zu löschen.']],
       en: ['Chart table', [
@@ -84,7 +84,7 @@
         'Note| It lists your bearings and measurements: directions and distances to ships.',
         'Out, In, Boat| Shows more sea, shows it larger or takes you back to your boat. Swipe to move the chart.',
         'Pencil| Draws a line along the ruler or makes a cross.',
-        'Divider| Measures how far apart two points are. Drag a tip or its leg. The magnifier next to it shows the spot enlarged, green means it has locked on. The pencil then makes a cross at the second tip.',
+        'Divider| Measures how far apart two points are. Drag a tip or its leg. It locks onto lines and points: the magnifier and the line turn green. The pencil then makes a cross at the second tip.',
         'Plot a ship| Draw lines for two bearings from different places. The ship is roughly where they cross.',
         'Eraser| Tap a line or a cross to delete it.']] },
     { id: 'radio', station: ['radio'],
