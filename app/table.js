@@ -2,8 +2,8 @@
 // Das Spiel nennt nur Peilungen. Linien zieht der Spieler selbst, und den Kurs liest er am Winkelmesser ab.
 // Orte stehen in Metern auf der Karte, alles mit Endung px in Bildpunkten.
 (function (root) {
-  const RAD = Math.PI / 180, ARM = 150, DISC = 62, LENS = 36, SNAP = 13, TOUCH = 34, MAX_MARKS = 14;
-  const C = () => ART.C;
+  const RAD = Math.PI / 180, ARM = 150, DISC = 62, LENS = 36, SNAP = 13, LINE = 11, TOUCH = 34, MAX_MARKS = 14;
+  const C = () => ART.C, HELD = '#1f7a3d'; // HELD: eingerastet
   // tool: Werkzeug in der Hand. angle: Winkelmesser (at: Mitte, a: Richtung des Lineals, onBoat: liegt am Boot an und fährt mit). span: Spitzen des Zirkels
   const hand = { tool: null, angle: null, span: null };
   let owner = null, grab = null;
@@ -67,24 +67,41 @@
     q.lines.forEach((a, i) => q.lines.slice(i + 1).forEach((b) => { const p = meet(a, b); if (p) list.push(p); }));
     return list;
   }
-  function snap(s, p, k) {
-    let best = null, far = SNAP / k;
+  // Punkt in Reichweite, sonst die Stelle selbst. far: Reichweite in Bildpunkten
+  function snap(s, p, k, reach = SNAP) {
+    let best = null, far = reach / k;
     for (const o of anchors(s)) { const d = SIM.dist(o, p); if (d < far) { far = d; best = o; } }
-    return best ? { x: best.x, y: best.y, boat: !!best.boat } : { x: SIM.clamp(p.x, 0, WORLD.size), y: SIM.clamp(p.y, 0, WORLD.size), boat: false };
+    return best ? { x: best.x, y: best.y, boat: !!best.boat, on: `${Math.round(best.x)}/${Math.round(best.y)}` } : { x: SIM.clamp(p.x, 0, WORLD.size), y: SIM.clamp(p.y, 0, WORLD.size), boat: false, on: null };
   }
-
-  // Die zweite Zirkelspitze gleitet an einer Bleistiftlinie entlang und rastet dort alle 50 m ein, gemessen von der Spitze from
-  function slide(s, p, k, from) {
-    let best = null, far = SNAP / k;
+  // Nächste Bleistiftlinie in Reichweite, sonst null. along: Meter vom Anfang der Linie bis zur Stelle neben p
+  function nearLine(s, p, k, reach) {
+    let best = null, far = reach / k;
     for (const l of sheetOf(s).lines) {
-      const ux = Math.sin(l.a * RAD), uy = -Math.cos(l.a * RAD), on = (from.x - l.x) * ux + (from.y - l.y) * uy;
-      if (Math.hypot(from.x - l.x - ux * on, from.y - l.y - uy * on) > 1) continue; // Die Linie muss durch die andere Spitze gehen
-      const along = (p.x - from.x) * ux + (p.y - from.y) * uy, d = Math.hypot(p.x - from.x - ux * along, p.y - from.y - uy * along), way = Math.round(along / 50) * 50;
-      if (way + on >= 0 && d < far) { far = d; best = { x: from.x + ux * way, y: from.y + uy * way, boat: false }; }
+      const ux = Math.sin(l.a * RAD), uy = -Math.cos(l.a * RAD), along = Math.max(0, (p.x - l.x) * ux + (p.y - l.y) * uy), d = Math.hypot(p.x - l.x - ux * along, p.y - l.y - uy * along);
+      if (d < far) { far = d; best = { l, along, at: (m) => ({ x: l.x + ux * m, y: l.y + uy * m }) }; }
     }
     return best;
   }
-  const spanTip = (s, p, k, i) => { const q = snap(s, p, k); return q.x === p.x && q.y === p.y ? slide(s, p, k, hand.span[1 - i]) || q : q; };
+  // Wo ein Werkzeug einrastet: an Punkten, sonst auf einer Bleistiftlinie. held: woran es gerade hängt. Dort hält es etwas fester,
+  // damit ein zittriger Finger es nicht gleich wieder losreißt. on: Name der Stelle oder null, line: die Linie
+  function settle(s, p, k, held) {
+    const onLine = held === 'line', q = snap(s, p, k, held && !onLine ? SNAP * 1.3 : SNAP); if (q.on) return q;
+    const n = nearLine(s, p, k, onLine ? LINE * 1.5 : LINE);
+    return n ? { ...n.at(n.along), boat: false, on: 'line', line: n.l, near: n } : q;
+  }
+  // Raste des Zirkels in Metern: 50, weit herausgezoomt gröber, damit man sie noch einzeln spürt
+  const grid = (k) => [50, 100, 200].find((m) => m * k >= 3) || 500;
+  // Wohin Spitze i kommt, wenn der Finger sie nach p führt. Auf einer Linie durch die andere Spitze rastet sie alle 50 m ein,
+  // im Freien rastet die Öffnung. now: Öffnung bis jetzt in Metern, fehlt beim Tippen
+  function spanTip(s, p, k, i, held, now, open = OPEN) {
+    const q = settle(s, p, k, held), from = hand.span[1 - i], notch = (free, size) => { const to = now === undefined ? DETENT.near(free, size) : DETENT.step(now, free, size); return to * k > open ? free : to; };
+    if (q.on && q.on !== 'line') return q;
+    if (!q.on) { const d = SIM.dist(from, q), u = d * k > open || !d ? 1 : notch(d, grid(k)) / d; return { ...q, x: from.x + (q.x - from.x) * u, y: from.y + (q.y - from.y) * u }; }
+    const { l, along, at } = q.near, on = (from.x - l.x) * Math.sin(l.a * RAD) - (from.y - l.y) * Math.cos(l.a * RAD);
+    if (SIM.dist(from, at(on)) > 1) return q; // Die Linie geht nicht durch die andere Spitze
+    const side = along < on ? -1 : 1, way = on + side * notch(Math.abs(along - on), 50);
+    return way < 0 ? q : { ...q, ...at(way) };
+  }
 
   // Nimmt ein Werkzeug von der Ablage oder legt es zurück. Liefert den Schlüssel eines Hinweises oder null.
   function take(s, name, W, H) {
@@ -134,29 +151,32 @@
       else if (off(p, c, end) < 24 || d < DISC + 8) grab = { part: 'arm', finger: toward(c, p), free: hand.angle.a, time };
     }
     if (hand.tool === 'span') {
-      const [a, b] = hand.span.map((q) => VIEWS.project(q, W, H)), top = hinge(a, b), far = [a, b, top].map((q) => Math.hypot(q.x - p.x, q.y - p.y)), i = far.indexOf(Math.min(...far));
-      if (far[i] < TOUCH + 6) grab = i < 2 ? { part: 'tip', i, open: Math.max(OPEN, Math.hypot(b.x - a.x, b.y - a.y)), dx: [a, b][i].x - p.x, dy: [a, b][i].y - p.y } : { part: 'both', dx: a.x - p.x, dy: a.y - p.y, bx: b.x - a.x, by: b.y - a.y };
+      const [a, b] = hand.span.map((q) => VIEWS.project(q, W, H)), top = hinge(a, b), far = [a, b, top].map((q) => Math.hypot(q.x - p.x, q.y - p.y));
+      let i = far.indexOf(Math.min(...far));
+      // Auch am Schenkel lässt sich eine Spitze führen, dann liegt der Finger nicht auf ihr
+      if (far[2] > 24) { const legs = [a, b].map((q, n) => Math.min(far[n], off(p, q, top) + 18)); i = legs[0] <= legs[1] ? 0 : 1; far[i] = legs[i]; }
+      if (far[i] < TOUCH + 6) grab = i < 2 ? { part: 'tip', i, finger: p, open: Math.max(OPEN, Math.hypot(b.x - a.x, b.y - a.y)), dx: [a, b][i].x - p.x, dy: [a, b][i].y - p.y } : { part: 'both', dx: a.x - p.x, dy: a.y - p.y, bx: b.x - a.x, by: b.y - a.y };
     }
     return !!grab;
   }
-  // Das Lineal rastet bei jedem vollen Grad ein. free ist die Stellung ohne Raste: Erst ein Stück hinter der Mitte springt es weiter,
-  // damit es zwischen zwei Rasten nicht zittert.
-  const DETENT = 0.65, FINE = 0.3;
-  // Langsames Drehen ist untersetzt, zum genauen Einstellen. Schnelles folgt dem Finger. speed in Grad je Sekunde
-  const gear = (speed) => FINE + (1 - FINE) * SIM.clamp((speed - 30) / 70, 0, 1);
+  // Das Lineal rastet bei jedem vollen Grad ein, langsames Drehen ist untersetzt
   function turnArm(p, W, H, time) {
-    const finger = toward(VIEWS.project(hand.angle.at, W, H), p), by = SIM.angleDiff(finger, grab.finger), dt = (time - grab.time) / 1000;
-    grab.free = SIM.norm(grab.free + by * (dt > 0 ? gear(Math.abs(by) / dt) : 1)); grab.finger = finger; grab.time = time;
-    if (Math.abs(SIM.angleDiff(grab.free, hand.angle.a)) > DETENT) hand.angle.a = SIM.norm(Math.round(grab.free));
+    hand.angle.a = DETENT.rotate(grab, hand.angle.a, toward(VIEWS.project(hand.angle.at, W, H), p), time);
   }
+  // Merkt sich, woran das Werkzeug hängt, und lässt es beim Einrasten klicken
+  function hold(q) { if (q.on && q.on !== grab.on) DETENT.hit(); grab.on = q.on; grab.line = q.line || null; return q; }
   // time: Zeitpunkt der Berührung in Millisekunden. Liefert wie tap den Schlüssel eines Hinweises oder null, je Griff nur einmal.
   function move(s, p, W, H, time) {
     if (!grab) return null;
     const k = VIEWS.mapScale(W, H), to = VIEWS.unproject(p.x + (grab.dx || 0), p.y + (grab.dy || 0), W, H);
     if (grab.part === 'arm') turnArm(p, W, H, time);
-    if (grab.part === 'disc') { const q = snap(s, to, k); hand.angle.at = { x: q.x, y: q.y }; hand.angle.onBoat = q.boat; }
-    if (grab.part === 'tip') { const hint = setTip(grab.i, spanTip(s, to, k, grab.i), k, grab.open), first = hint && !grab.told; grab.told ||= !!hint; if (first) return hint; }
-    if (grab.part === 'both') hand.span = [to, { x: to.x + grab.bx / k, y: to.y + grab.by / k }];
+    if (grab.part === 'disc') { const q = hold(settle(s, to, k, grab.on)); hand.angle.at = { x: q.x, y: q.y }; hand.angle.onBoat = q.boat; }
+    if (grab.part === 'tip') {
+      const tip = spanTip(s, to, k, grab.i, grab.on, SIM.dist(...hand.span), grab.open), hint = setTip(grab.i, tip, k, grab.open), first = hint && !grab.told;
+      grab.told ||= !!hint; grab.finger = p; hold(hint ? { on: null } : tip); if (first) return hint;
+    }
+    // Der ganze Zirkel hängt am Gelenk, einrasten kann seine erste Spitze
+    if (grab.part === 'both') { const q = hold(settle(s, to, k, grab.on)); hand.span = [{ x: q.x, y: q.y }, { x: q.x + grab.bx / k, y: q.y + grab.by / k }]; }
     return null;
   }
   function up() { grab = null; }
@@ -165,7 +185,7 @@
     const q = follow(s), k = VIEWS.mapScale(W, H), at = VIEWS.unproject(p.x, p.y, W, H), c = hand.angle && VIEWS.project(hand.angle.at, W, H);
     if (hand.tool === 'angle' && Math.hypot(p.x - c.x, p.y - c.y) > 16) hand.angle.a = SIM.norm(Math.round(toward(c, p)));
     if (hand.tool === 'span') return setTip(1, spanTip(s, at, k, 1), k);
-    if (hand.tool === 'pencil' && at.x > 0 && at.y > 0 && at.x < WORLD.size && at.y < WORLD.size) { const o = snap(s, at, k); q.crosses.push({ x: o.x, y: o.y }); if (q.crosses.length > MAX_MARKS) q.crosses.shift(); }
+    if (hand.tool === 'pencil' && at.x > 0 && at.y > 0 && at.x < WORLD.size && at.y < WORLD.size) { const o = settle(s, at, k); q.crosses.push({ x: o.x, y: o.y }); if (q.crosses.length > MAX_MARKS) q.crosses.shift(); }
     if (hand.tool === 'eraser') {
       let best = null, far = 18 / k;
       q.crosses.forEach((o) => { const d = SIM.dist(o, at) * 0.7; if (d < far) { far = d; best = [q.crosses, o]; } });
@@ -288,6 +308,7 @@
   function marks(g, W, H, s, label) {
     const q = follow(s), at = (p) => VIEWS.project(p, W, H);
     for (const l of q.lines) pencil(g, at(l), at(edge(l)));
+    if (grab?.line) { const a = at(grab.line), b = at(edge(grab.line)); g.globalAlpha = 0.25; ART.line(g, a.x, a.y, b.x, b.y, HELD, 0, 3); g.globalAlpha = 1; ART.line(g, a.x, a.y, b.x, b.y, HELD); } // An dieser Linie ist das Werkzeug eingerastet
     for (const o of q.crosses) { const p = at(o); pencil(g, { x: p.x - 4, y: p.y - 4 }, { x: p.x + 4, y: p.y + 4 }); pencil(g, { x: p.x - 4, y: p.y + 4 }, { x: p.x + 4, y: p.y - 4 }); if (o.t !== undefined) { VIEWS.ring(g, p.x, p.y, 7, GRAPHITE, 12); label(p.x, p.y + 17, I18N.T('markAge', { n: Math.floor((s.time - o.t) / 60) }), 'paper small'); } }
     for (const [kind, o] of Object.entries(q.fixes)) {
       const p = at(o), b = at(s.boat);
@@ -334,11 +355,46 @@
   // Lupe über der Skala: Hier wird abgelesen. Winkel in Grad, Zirkel in Metern.
   const reading = () => (hand.tool === 'angle' ? { value: hand.angle.a, tick: 1, mark: 5, round: 360 } : hand.tool === 'span' ? { value: SIM.dist(...hand.span), tick: 100, mark: 500, round: 0 } : null);
   const lensAt = (W, top) => ({ x: W - LENS - 8, y: top + LENS + 4 });
+  // Beim Führen einer Zirkelspitze verdeckt der Finger die Stelle. Eine zweite Lupe daneben zeigt sie dreifach vergrößert.
+  const ZOOM = 44, TIMES = 3, AWAY = 94, SIDES = [0, -45, 45, -90, 90, -135, 135, 180];
+  // Hängt das Werkzeug am Finger gerade an einem Punkt oder einer Linie?
+  const caught = () => grab?.on || null;
+  // Welche Spitze gerade geführt wird und wo sie eingerastet ist, sonst null
+  const aim = () => (grab?.part === 'tip' ? { i: grab.i, on: grab.on || null } : null);
+  // Platz der zweiten Lupe: möglichst über der Spitze, nie unter dem Finger, den Knöpfen oben, der ersten Lupe oder am Rand. Sie wechselt die Seite nur, wenn sie muss.
+  function zoomAt(W, H, top) {
+    if (!aim()) return null;
+    const tip = VIEWS.project(hand.span[grab.i], W, H), first = lensAt(W, top), room = (a) => {
+      const x = tip.x + Math.sin(a * RAD) * AWAY, y = tip.y - Math.cos(a * RAD) * AWAY;
+      const gaps = [x - ZOOM, W - ZOOM - x, y - ZOOM - (x + ZOOM > W - 136 ? top : 0), H - ZOOM - y, Math.hypot(x - first.x, y - first.y) - LENS - ZOOM, Math.hypot(x - grab.finger.x, y - grab.finger.y) - ZOOM - 24];
+      return { x, y, a, gap: Math.min(...gaps) };
+    };
+    const now = grab.side === undefined ? null : room(grab.side);
+    if (now && now.gap >= 0) return now;
+    const all = SIDES.map(room), spot = all.find((q) => q.gap >= 4) || all.reduce((m, q) => (q.gap > m.gap ? q : m));
+    grab.side = spot.a;
+    return spot;
+  }
+  // Muss vor der ersten Lupe gezeichnet werden, denn die Spitze kann darunter liegen
+  function zoom(g, W, H, top) {
+    const spot = zoomAt(W, H, top); if (!spot) return;
+    const { disc, rect } = ART, x = Math.round(spot.x), y = Math.round(spot.y), tip = VIEWS.project(hand.span[grab.i], W, H), tx = Math.round(tip.x), ty = Math.round(tip.y), half = Math.ceil(ZOOM / TIMES), size = half * 2 + 1;
+    const view = kept('zoom', size, size, () => {}), v = view.getContext('2d');
+    v.fillStyle = '#331a14'; v.fillRect(0, 0, size, size); v.drawImage(g.canvas, tx - half, ty - half, size, size, 0, 0, size, size);
+    shadow(g, x, y, ZOOM); disc(g, x, y, ZOOM, '#6f4a1e'); disc(g, x, y, ZOOM - 1, '#c9964a'); disc(g, x, y, ZOOM - 3, '#6f4a1e');
+    g.save(); g.beginPath(); g.arc(x + 0.5, y + 0.5, ZOOM - 4, 0, 7); g.clip(); g.imageSmoothingEnabled = false;
+    g.drawImage(view, x - half * TIMES - 1, y - half * TIMES - 1, size * TIMES, size * TIMES); g.restore();
+    // Fadenkreuz, grün sobald die Spitze eingerastet ist
+    const color = grab.on ? HELD : C().red;
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) rect(g, x + (dx > 0 ? 8 : dx < 0 ? -20 : 0), y + (dy > 0 ? 8 : dy < 0 ? -20 : 0), dx ? 13 : 1, dy ? 13 : 1, color);
+    if (grab.on) VIEWS.ring(g, x, y, 7, color, 8);
+  }
   // Runde Flächen, unter denen keine Ortsnamen stehen sollen
   function covers(s, W, H, top) {
     follow(s);
     const list = reading() ? [{ ...lensAt(W, top), r: LENS + 12 }] : [];
     if (hand.tool === 'angle') list.push({ ...VIEWS.project(hand.angle.at, W, H), r: DISC + 6 });
+    const spot = zoomAt(W, H, top); if (spot) list.push({ ...spot, r: ZOOM + 12 });
     return list;
   }
   function lens(g, W, top) {
@@ -376,6 +432,6 @@
     const board = layer(384, 54); board.getContext('2d').drawImage(wood(), 0, 0); document.documentElement.style.setProperty('--wood', `url(${board.toDataURL()})`);
   }
 
-  root.TABLE = { hand, sheetOf, follow, notes, meet, hinge, edge, snap, take, down, move, up, tap, reading, covers, desk, weights, light, marks, tools, lens, icons };
+  root.TABLE = { caught, hand, sheetOf, follow, notes, meet, hinge, edge, snap, take, down, move, up, tap, reading, covers, aim, zoom, zoomAt, desk, weights, light, marks, tools, lens, icons };
   if (typeof module !== 'undefined') module.exports = root.TABLE;
 })(globalThis);

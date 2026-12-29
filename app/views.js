@@ -588,7 +588,7 @@
     marker(g, b.x, b.y, s.boat.heading, C.paper, 12); marker(g, b.x, b.y, s.boat.heading, C.ink, 10, C.lamp);
     if (!fast) TABLE.tools(g, W, H);
     TABLE.light(g, W, H, t, SIM.isSurfaced(s) ? 1 : 0.4);
-    if (!fast) TABLE.lens(g, W, top);
+    if (!fast) { TABLE.zoom(g, W, H, top); TABLE.lens(g, W, top); }
   }
 
   // Eikhaven von See: Häuser am Hafen und ein Leuchtturm

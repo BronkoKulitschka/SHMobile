@@ -196,9 +196,10 @@
   const TRAY = 62, atRadio = () => station === 'radio', atEngine = () => station === 'engine', atTubes = () => station === 'torpedo', atTable = () => station === 'sea' && !fast(), deskHeight = () => (atTable() || atRadio() || desk() ? Math.max(1, H - Math.round(TRAY / scale)) : H);
   // Räume zum Anfassen mit derselben Schnittstelle: down, move, up, tap, heard, report
   const desk = () => (atEngine() ? ENGINE : atTubes() ? TUBES : null);
-  // Jede Raste am Lineal ist kurz zu spüren, wo das Handy es kann
+  // Jede Raste an Werkzeugen, Rädern und Hebeln ist kurz zu spüren, wo das Handy es kann
   let clicked = 0;
   function click(time) { if (time - clicked < 45) return; clicked = time; try { navigator.vibrate?.(10); } catch { /* nicht erlaubt */ } }
+  const feel = (e) => { if (DETENT.felt()) click(e.timeStamp); };
   // Handgriffe in Maschinen- und Torpedoraum sind zu hören. key: Meldung dazu oder null
   function roomSays(key) {
     for (const name of (desk() || ENGINE).heard()) SOUND.play(name);
@@ -207,20 +208,21 @@
   }
   const measuring = () => atTable() && TABLE.hand.tool === 'angle';
   const spot = (e) => { const box = view.getBoundingClientRect(); return { x: (e.clientX - box.left) / scale, y: (e.clientY - box.top) / scale }; };
-  view.addEventListener('pointerdown', (e) => { if (drag) return; view.setPointerCapture(e.pointerId); drag = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: 0, tool: atTable() ? TABLE.down(game, spot(e), W, deskHeight(), e.timeStamp) : atRadio() ? RADIO.down(game, spot(e), W, deskHeight()) : station === 'look' ? !fast() && OPTICS.down(game, spot(e), H) : !!desk()?.down(game, spot(e), W, deskHeight()) }; });
+  view.addEventListener('pointerdown', (e) => { if (drag) return; DETENT.felt(); view.setPointerCapture(e.pointerId); drag = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: 0, tool: atTable() ? TABLE.down(game, spot(e), W, deskHeight(), e.timeStamp) : atRadio() ? RADIO.down(game, spot(e), W, deskHeight()) : station === 'look' ? !fast() && OPTICS.down(game, spot(e), H) : !!desk()?.down(game, spot(e), W, deskHeight()) }; });
   view.addEventListener('pointermove', (e) => {
     if (!drag || e.pointerId !== drag.id) return;
     const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
     drag.moved += Math.hypot(dx, dy); drag.x = e.clientX; drag.y = e.clientY;
-    if (station === 'look' && drag.tool && OPTICS.move(game, spot(e))) click(e.timeStamp);
+    if (station === 'look' && drag.tool) { OPTICS.move(game, spot(e)); feel(e); }
     if (station === 'look' && !OPTICS.holds()) VIEWS.scope.bearing = SIM.norm(VIEWS.scope.bearing - (dx / scale / VIEWS.focal(W)) * 57.3);
-    if (atRadio() && drag.tool && drag.moved > 8) RADIO.move(game, spot(e), W, deskHeight());
-    if (desk() && drag.tool && drag.moved > 8) return roomSays(desk().move(game, spot(e), W, deskHeight()));
+    if (atRadio() && drag.tool && drag.moved > 8) { RADIO.move(game, spot(e), W, deskHeight()); feel(e); }
+    if (desk() && drag.tool && drag.moved > 8) { const key = desk().move(game, spot(e), W, deskHeight()); feel(e); return roomSays(key); }
     if (station === 'sea' && drag.moved > 8) {
       if (drag.tool) {
-        const before = TABLE.hand.angle?.a, hint = TABLE.move(game, spot(e), W, deskHeight(), e.timeStamp);
+        const held = TABLE.caught(), hint = TABLE.move(game, spot(e), W, deskHeight(), e.timeStamp);
         if (hint) say(T(hint));
-        if (TABLE.hand.angle?.a !== before) click(e.timeStamp);
+        if (TABLE.caught() && !held) SOUND.play('tick'); // An einem Punkt oder einer Linie ist das Einrasten auch zu hören
+        feel(e);
         return;
       }
       const k = VIEWS.mapScale(W, deskHeight()) * scale;
@@ -251,11 +253,18 @@
   view.addEventListener('pointercancel', () => { drag = null; TABLE.up(); RADIO.up(); ENGINE.up(); TUBES.up(); OPTICS.up(); });
 
   function steer(a) { const had = game.waypoint; game.waypoint = null; game.boat.targetHeading = SIM.norm(a); if (had) tools(); refresh(); }
-  function turnDial(e) {
+  // Der erste Druck stellt den Kurs dorthin, Ziehen rastet wie am Lineal bei jedem Grad
+  let dialGrab = null;
+  function turnDial(e, first) {
     const box = $('dial').getBoundingClientRect(), dx = e.clientX - box.left - box.width / 2, dy = e.clientY - box.top - box.height / 2;
-    if (Math.hypot(dx, dy) > 8) steer(Math.round(Math.atan2(dx, -dy) * 57.2958));
+    if (Math.hypot(dx, dy) <= 8) return;
+    const finger = SIM.norm(Math.atan2(dx, -dy) * 57.2958);
+    if (first || !dialGrab) { dialGrab = { finger, free: finger, time: e.timeStamp }; return steer(Math.round(finger)); }
+    const now = game.boat.targetHeading, a = DETENT.rotate(dialGrab, now, finger, e.timeStamp);
+    if (a !== now) steer(a);
+    feel(e);
   }
-  $('dial').addEventListener('pointerdown', (e) => { $('dial').setPointerCapture(e.pointerId); turnDial(e); });
+  $('dial').addEventListener('pointerdown', (e) => { $('dial').setPointerCapture(e.pointerId); dialGrab = null; DETENT.felt(); turnDial(e, true); });
   $('dial').addEventListener('pointermove', (e) => { if ($('dial').hasPointerCapture(e.pointerId)) turnDial(e); });
   addEventListener('keydown', (e) => {
     if (!running) return;
@@ -510,6 +519,7 @@
     $('game').classList.toggle('arcade', !!game.arcade); $('game').classList.toggle('fast', fast());
     set('overview', T(!fast() ? 'toOverview' : station === 'look' ? 'fastMap' : SIM.isSurfaced(game) ? 'bridge' : 'periscope'));
     $('game').classList.toggle('table', atTable()); $('takeCourse').hidden = !measuring() || reading();
+    $('game').classList.toggle('aiming', atTable() && !!TABLE.aim());
     if (atTable()) for (const el of $('tools').children) if (['angle', 'span', 'pencil', 'eraser'].includes(el.dataset.value)) el.setAttribute('aria-pressed', String(TABLE.hand.tool === el.dataset.value));
     $('game').classList.toggle('glass', station === 'look' && VIEWS.scope.zoom > 1 && SIM.isSurfaced(game));
     if (game.arcade) { const n = game.arcade.clock; set('leftTime', `${Math.floor(n / 60)}:${String(n % 60).padStart(2, '0')}`); set('rank', T('arcRank', { n: game.arcade.rank, of: game.arcade.of })); }

@@ -90,7 +90,7 @@
   }
   function move(s, p, W, H) {
     const q = layout(W, H);
-    if (grab && Math.hypot(p.x - q.x, p.y - q.y) > 12) hand.a = SIM.norm(toward(q, p) + grab.turn);
+    if (grab && Math.hypot(p.x - q.x, p.y - q.y) > 12) hand.a = DETENT.degree(hand.a, SIM.norm(toward(q, p) + grab.turn)); // rastet bei jedem vollen Grad
   }
   function up() { grab = null; }
   // Tippen: auf die Skala dreht das Rad dorthin, auf das Funkgerät blättert

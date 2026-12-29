@@ -79,21 +79,23 @@
     if (done || Math.ceil(s.damage[k] * 12 - 1e-6) < before) sounds.push(k === 'engine' ? 'wrench' : 'fuse');
     return done ? FIXED[k] : null;
   }
-  const NOTCH = 0.025; // so nah rasten Räder und Hebel in der Normalstellung ein
+  // Rasten der Räder und des Hebels: Weite, unterer und oberer Anschlag. Die Normalstellung ist immer eine Raste
+  const NOTCH = { trim: [0.025, TRIM0, TRIM1], pump: [0.05, 0, 1], mix: [0.1, 0, 1] };
   function setWheel(s, k, v) {
-    const m = s.machine, old = m[k], [a, b, rest] = k === 'trim' ? [TRIM0, TRIM1, 0] : [0, 1, 0.5], span = b - a;
-    v = clamp(v, a, b);
-    SIM.setMachine(s, { [k]: Math.abs(v - rest) < NOTCH * span ? rest : v });
-    if (Math.floor((old - a) / span * 16) !== Math.floor((m[k] - a) / span * 16)) sounds.push('ratchet');
+    const old = s.machine[k];
+    SIM.setMachine(s, { [k]: DETENT.near(v, ...NOTCH[k]) });
+    if (s.machine[k] !== old) { DETENT.hit(); sounds.push('ratchet'); }
   }
   function setLever(s, k, q, p) {
     const v = clamp((p.x - q.x0) / (q.x1 - q.x0), 0, 1);
-    if (k === 'mix') { const rest = Math.abs(v - 0.5) < 0.07; return setWheel(s, 'mix', rest ? 0.5 : v), null; }
+    if (k === 'mix') return setWheel(s, 'mix', DETENT.step(s.machine.mix, v, ...NOTCH.mix)), null;
     const want = v < 0.5 ? 'diesel' : 'electric';
-    return want === s.machine.drive || SIM.setMachine(s, { drive: want }) ? null : SIM.canLook(s) ? 'engEmpty' : 'engDeep';
+    if (want === s.machine.drive) return null;
+    if (SIM.setMachine(s, { drive: want })) { DETENT.hit(); return null; }
+    return SIM.canLook(s) ? 'engEmpty' : 'engDeep';
   }
   // Zeigerstellung am Telegrafen: Zurück, Stopp, 1, 2, 3
-  const STEP = 42, order = (q, p) => clamp(Math.round(angle({ x: q.cx, y: q.cy }, p) / STEP) + 2, 0, 4);
+  const STEP = 42, order = (s, q, p) => DETENT.step(s.boat.throttle, angle({ x: q.cx, y: q.cy }, p) / STEP + 2, 1, 0, 4);
   function down(s, p, W, H) {
     follow(s); grab = null;
     const q = layout(W, H), i = nearest(s, 'engine', q.valves, p, 24), k = part(q, p);
@@ -106,14 +108,14 @@
     if (!grab) return null;
     const q = layout(W, H), { k } = grab;
     let note = null;
-    if (k === 'tele') s.boat.throttle = order(q.tele, p);
+    if (k === 'tele') s.boat.throttle = order(s, q.tele, p);
     else if (k === 'drive' || k === 'mix') note = setLever(s, k, q[k], p);
     else {
       const c = k === 'valve' ? grab.c : { x: q[k].cx, y: q[k].cy };
       if (Math.hypot(p.x - c.x, p.y - c.y) < 4) return null;
       const a = angle(c, p), d = SIM.angleDiff(a, grab.a); grab.a = a;
-      if (k === 'valve') { look.turn += d; if (broken(s, 'engine')) note = work(s, 'engine', Math.abs(d) / 360); }
-      else { grab.v = clamp(grab.v + d / 400 * (k === 'trim' ? TRIM1 - TRIM0 : 1), k === 'trim' ? TRIM0 : 0, k === 'trim' ? TRIM1 : 1); setWheel(s, k, grab.v); }
+      if (k === 'valve') { const by = DETENT.ratchet(grab, d); if (!by) return null; look.turn += by; if (broken(s, 'engine')) note = work(s, 'engine', Math.abs(by) / 360); }
+      else { grab.v = clamp(grab.v + d / 400 * (k === 'trim' ? TRIM1 - TRIM0 : 1), k === 'trim' ? TRIM0 : 0, k === 'trim' ? TRIM1 : 1); setWheel(s, k, DETENT.step(s.machine[k], grab.v, ...NOTCH[k])); }
     }
     if (note === grab.said) return null; // nicht bei jeder Bewegung dasselbe sagen
     if (note) grab.said = note;
@@ -124,7 +126,7 @@
   function tap(s, p, W, H) {
     follow(s);
     const q = layout(W, H), k = part(q, p);
-    if (k === 'tele') { if (Math.abs(angle({ x: q.tele.cx, y: q.tele.cy }, p)) < STEP * 2.8) s.boat.throttle = order(q.tele, p); return null; } // die untere Hälfte ist leer
+    if (k === 'tele') { if (Math.abs(angle({ x: q.tele.cx, y: q.tele.cy }, p)) < STEP * 2.8) s.boat.throttle = DETENT.near(angle({ x: q.tele.cx, y: q.tele.cy }, p) / STEP + 2, 1, 0, 4); return null; } // die untere Hälfte ist leer
     if (k === 'trim' || k === 'pump') { nudge(s, k, p.x < q[k].cx ? -1 : 1); return null; }
     if (k) return setLever(s, k, q[k], p);
     const leak = nearest(s, 'engine', q.valves, p, 24);
