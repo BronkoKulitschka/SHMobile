@@ -288,6 +288,9 @@
   function stepFast(arena, p, before, dt, events) {
     const b = p.boat, c = CRAFT.of(p.type), { air, fill } = arena.rules;
     if (!c.surface) b.battery = SIM.clamp(before + (SIM.canLook(p) ? dt / fill : -dt / (air * c.battery)), 0, 1);
+    // Auf Grund steht es, bis der Bug zum tiefen Wasser zeigt, dann läuft es von selbst mit voller Kraft weiter
+    const ahead = (d) => SIM.depthAt(b.x + Math.sin(b.heading * RAD) * d, b.y - Math.cos(b.heading * RAD) * d);
+    if (p.aground) b.throttle = ahead(40) < 5 || (ahead(3) < 5 && ahead(3) <= ahead(0)) ? 1 : 4;
     if (!b.battery && b.depthOrder === 2) { b.depthOrder = 1; events.push({ key: 'arcAir' }); }
     for (let i = events.length - 1; i >= 0; i--) {
       if (events[i].type === 'waypoint') { b.throttle = 4; events.splice(i, 1); } // läuft auf seinem Kurs weiter

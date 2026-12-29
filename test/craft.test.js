@@ -112,3 +112,11 @@ test('Suchflugzeug: nur manche Schiffe, nur langsam, meldet ungefähr und warnt 
   const [deep] = start('standard', 45); deep.players[1].boat.battery = 1; run(deep, 25);
   assert.equal(deep.players[0].contacts.boot1?.echo, undefined);
 });
+
+test('Der Fischkutter hört auch bei „Klein“ mit, wie es in der Auswahl steht', () => {
+  const s = SIM.newGame('trawler'); Object.assign(s.boat, { throttle: 2 });
+  for (let i = 0; i < 80; i++) SIM.step(s, 0.25, null);
+  assert.equal(SIM.listening(s), true);
+  s.boat.throttle = 3; for (let i = 0; i < 80; i++) SIM.step(s, 0.25, null);
+  assert.equal(SIM.listening(s), false);
+});
