@@ -234,6 +234,7 @@ button { box-shadow: inset 0 -4px 0 #0003, inset 0 2px 0 #fff3, inset 2px 0 0 #f
 .table #tools [data-value=angle] { --tool: var(--tool-angle); } .table #tools [data-value=span] { --tool: var(--tool-span); }
 .table #tools [data-value=pencil] { --tool: var(--tool-pencil); } .table #tools [data-value=eraser] { --tool: var(--tool-eraser); }
 .table #tools [data-value=out] { --tool: var(--tool-out); } .table #tools [data-value=in] { --tool: var(--tool-in); } .table #tools [data-value=boat] { --tool: var(--tool-boat); }
+.table #tools [data-value=book] { --tool: var(--tool-book); }
 .table #bottom { bottom: 68px; }
 .table #readout { top: 6px; left: 6px; padding: 9px 10px 6px; white-space: pre-line; background: linear-gradient(#a5382b, #a5382b) 50% 3px / 8px 4px no-repeat, #f7eed3; color: #2b2a22; box-shadow: 3px 3px 0 #1a0c0c59, inset 0 -1px 0 #cbb98d; }
 #labels .small { font-size: 16px; color: #4a463e; }
@@ -297,3 +298,14 @@ button { box-shadow: inset 0 -4px 0 #0003, inset 0 2px 0 #fff3, inset 2px 0 0 #f
 #message { box-shadow: inset 0 -3px 0 #c3b795; padding-bottom: 7px; }
 /* Solange eine Zirkelspitze geführt wird, macht der Zettel der Lupe Platz */
 .aiming #readout, .aiming #message { visibility: hidden; }
+
+/* Erkennungsbuch */
+.book #sheetText h2 { margin: 14px 0 6px; font-size: 24px; font-weight: 400; color: var(--sun); }
+.shipCards { display: grid; gap: 6px; margin-top: 8px; }
+.shipCard { display: grid; gap: 2px; padding: 6px; text-align: left; font: inherit; line-height: 1.05; color: var(--bone); background: var(--petrol); }
+.shipCard b { font-weight: 400; } .shipCard small { font-size: .84em; color: #e0d3ae; }
+.shipCard[aria-pressed=true] { outline: 3px solid var(--sun); }
+.plate { display: block; width: 100%; height: auto; image-rendering: pixelated; }
+.sketch { position: sticky; top: 0; z-index: 1; padding: 6px; margin-bottom: 8px; background: #f3e8cf; color: #2b2a22; box-shadow: 0 4px 0 #0005; }
+.sketch p { font-size: .84em; }
+.book #sheetTitle { font-size: clamp(26px, 9vw, 40px); }

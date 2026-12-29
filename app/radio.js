@@ -25,7 +25,7 @@
     if (s.brief) return briefing(s.brief);
     if (q.kind === 'home') return T('radioHome', { harbour: WORLD.harbour.name });
     const { visit, ships } = SIM.sectors(s.plan);
-    return [T('radioOrders'), ...s.plan.goals.map((g) => MISSIONBOARD.goalText(g) + '.'), ...(visit.length ? [T('radioMeet', { where: visit.join(', ') })] : []), ...(ships.length ? [T('radioSector', { where: ships.join(', ') })] : []), ...(s.plan.bonus ? [T('bonusLine', { text: MISSIONBOARD.bonusText(s.plan.bonus) }) + '.'] : [])].join('\n');
+    return [T('radioOrders'), ...s.plan.goals.map((g) => MISSIONBOARD.goalText(g) + '.'), ...(visit.length ? [T('radioMeet', { where: visit.join(', ') })] : []), ...(ships.length ? [T('radioSector', { where: ships.join(', ') })] : []), ...(s.plan.goals.some((g) => g.type === 'sink' && g.ids) ? [T('radioBook')] : []), ...(s.plan.bonus ? [T('bonusLine', { text: MISSIONBOARD.bonusText(s.plan.bonus) }) + '.'] : [])].join('\n');
   }
   // Nimmt den ältesten offenen Spruch auf, solange der Spieler im Funkraum ist. true = es läuft gerade einer ein
   function receive(s, seconds) {

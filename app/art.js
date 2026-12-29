@@ -189,6 +189,25 @@
         [0.08, 0.012, 12, 15, '#39484b'], [0.08, 0.08, 20, 0.8, '#39484b'], [0.08, 0.035, 24, 1.6, '#8a9b98'], [0.09, 0.03, 26, 2.4, '#ffd27a'],
         [-0.2, 0.05, 5.4, 1.8, BOATS, 'b'], [-0.3, 0.12, 5, 2.6, '#8a9b98', 'h'], [0.31, 0.06, 5, 3.2, '#8a9b98', 'g'], [-0.3, 0.05, 7.6, 2.6, '#8a9b98', 'g'], [-0.43, 0.05, 5, 1.6, '#39484b', 'k'], [-0.43, 0.12, 5, 2, '#c3cfc6', 'r'], [0.41, 0.1, 7, 1.6, '#c3cfc6', 'r']] },
   };
+  // Ähnliche Schiffe, die man nur an Einzelheiten unterscheidet (Merkmale in world.js, mark)
+  const mast = (x, foot, top, c = WOOD) => [[x, 0.012, foot, top - foot, c], [x, 0.11, top - 4, 0.9, c]];
+  Object.assign(SHIPS, {
+    collier: { side: '#33393a', trim: '#c08a3e', deck: 8, funnel: [-0.36], rust: true, rig: [[0.36, 24, 0.48, 11], [0.36, 24, 0.0, 24], [0, 24, -0.2, 24], [-0.2, 24, -0.46, 11]], parts: [
+      ...[0.28, -0.09, -0.27].map((x) => [x, 0.1, 8, 2.6, '#6f6a5c', 'k']), ...mast(0.36, 8, 25), ...mast(0, 8, 25), ...mast(-0.19, 8, 25),
+      [0.13, 0.11, 8, 4.6, '#ead9b0', 'h'], [0.13, 0.09, 12.6, 4, '#fff3d0', 'h'], [0.13, 0.11, 16.6, 0.7, '#8a5a3c'],
+      [-0.38, 0.14, 8, 4.4, '#ead9b0', 'h'], [-0.36, 0.034, 12, 17, '#2a2f30', 'f'], [-0.36, 0.034, 22, 2.4, C.lamp, 'f'], [-0.43, 0.045, 12.6, 2, BOATS, 'b']] },
+    timber: { side: '#4a5a40', trim: '#e8dcc0', deck: 7, funnel: [-0.4], rust: true, rig: [[0.38, 24, 0.48, 10], [0.38, 24, 0.03, 24], [0.03, 24, -0.32, 22]], parts: [
+      ...mast(0.38, 7, 25), ...mast(0.03, 7, 25), ...[0.21, -0.14].flatMap((x) => [[x, 0.29, 7, 3.4, '#b98a4e', 'k'], [x, 0.29, 10.4, 3.2, '#d2a765', 'k'], [x, 0.25, 13.6, 2.6, '#b98a4e', 'k']]),
+      [-0.39, 0.16, 7, 4.6, '#ead9b0', 'h'], [-0.385, 0.14, 11.6, 4.2, '#f3e3bd', 'h'], [-0.37, 0.1, 15.8, 4, '#fff3d0', 'h'], [-0.37, 0.12, 19.8, 0.7, '#8a5a3c'], [-0.43, 0.045, 15.8, 10, '#c9553f', 'f'], [-0.43, 0.045, 23.4, 2.4, '#2a2f30', 'f']] },
+    mail: { side: '#1f4650', trim: '#f3e8cf', deck: 9, funnel: [-0.02], rig: [[0.34, 29, 0.49, 12], [0.34, 29, -0.02, 32], [-0.02, 32, -0.34, 29], [-0.34, 29, -0.49, 11]], parts: [
+      [0.01, 0.46, 9, 3.8, '#fff3d0', 'h'], [0.01, 0.48, 12.8, 0.6, '#fff8e2'], [0.02, 0.34, 13.4, 3.6, '#fff8e2', 'h'], [0.02, 0.36, 17, 0.6, '#8a5a3c'], [0.14, 0.1, 17.6, 3.6, '#fff3d0', 'h'], [0.14, 0.12, 21.2, 0.6, '#8a5a3c'],
+      [-0.02, 0.085, 17.6, 14, '#c9553f', 'f'], [-0.02, 0.085, 24, 2.6, '#f3e8cf', 'f'], [-0.02, 0.085, 29, 2.8, '#1d2b2e', 'f'], ...[0.06, -0.1, -0.17].map((x) => [x, 0.05, 17.8, 2, BOATS, 'b']),
+      ...mast(0.34, 9, 30), ...mast(-0.34, 9, 30), [0.4, 0.07, 9, 1.6, '#a08a5b', 'k'], [-0.4, 0.07, 9, 1.6, '#a08a5b', 'k']] },
+    bigtanker: { side: '#38444a', trim: '#a5382b', deck: 7, funnel: [-0.36, -0.43], rust: true, rig: [[0.4, 21, 0.49, 10], [0.4, 21, 0.24, 24], [0.24, 24, -0.05, 22], [-0.05, 22, -0.3, 20]], parts: [
+      [0.02, 0.36, 7, 1.2, '#6f7a78', 'k'], [0.0, 0.58, 9, 0.8, '#9aa39a'], [0.0, 0.58, 10.4, 0.5, '#c3cfc6', 'r'], ...[0.36, 0.12, -0.12, -0.22].map((x) => [x, 0.012, 7, 4, C.lamp]), ...mast(0.4, 7, 22, '#3a2f2a'), ...mast(-0.05, 7, 23, '#3a2f2a'),
+      [0.25, 0.085, 7, 4.4, '#ead9b0', 'h'], [0.25, 0.085, 11.4, 4.2, '#f3e3bd', 'h'], [0.25, 0.1, 15.6, 4, '#fff3d0', 'h'], [0.25, 0.115, 19.6, 0.7, '#8a5a3c'],
+      [-0.39, 0.18, 7, 4.8, '#ead9b0', 'h'], [-0.39, 0.16, 11.8, 4.2, '#f3e3bd', 'h'], ...[-0.355, -0.43].flatMap((x) => [[x, 0.036, 16, 12, '#c9553f', 'f'], [x, 0.036, 25.6, 2.4, '#2a2f30', 'f']]), [-0.31, 0.035, 16.2, 2, BOATS, 'b']] },
+  });
   // U-Boot eines Mitspielers, zu erkennen am farbigen Turm. mast: nur das Periskop über Wasser
   const submarine = (color) => ({ side: '#5e7a74', trim: '#b6c8b6', deck: 4, funnel: [], sub: true, rig: [[0.06, 11, 0.47, 4], [0, 11, -0.46, 4]], parts: [
     [0.03, 0.2, 4, 1.6, '#8ea79b'], [0.03, 0.17, 4, 7, color, 't'], [0.03, 0.17, 6.5, 1.5, '#f3e8cf', 't'], [0.02, 0.12, 11, 1.5, '#c3cfc6', 'r'],
@@ -236,13 +255,13 @@
     }
   }
 
-  // x: Mitte, y: Wasserlinie, scale: Pixel pro Meter, aspect: Kurs relativ zur Blickrichtung
-  function ship(g, kind, length, x, y, scale, aspect, time) {
+  // x: Mitte, y: Wasserlinie, scale: Pixel pro Meter, aspect: Kurs relativ zur Blickrichtung, still: ohne Rauch, für Tafeln
+  function ship(g, kind, length, x, y, scale, aspect, time, still = false) {
     x = Math.round(x); y = Math.round(y);
     const m = SHIPS[kind], sin = Math.sin(aspect * Math.PI / 180), dir = sin >= 0 ? 1 : -1;
     const beam = length * 0.15, w = Math.max(3, Math.round(Math.max(Math.abs(sin) * length, beam) * scale));
     const deck = Math.max(1, Math.round(m.deck * scale)), side = Math.abs(sin) * length > beam;
-    for (const f of m.funnel) for (let i = 17; i >= 0; i--) { // Schornsteinrauch, ältester Ballen zuerst
+    if (!still) for (const f of m.funnel) for (let i = 17; i >= 0; i--) { // Schornsteinrauch, ältester Ballen zuerst
       const age = time * 1.44, t = (i + age % 1) / 18, n = Math.floor(age) - i, r = (1.7 + t * 4.6) * scale;
       if (r < 0.7 && i % 2) continue;
       puff(g, x + dir * f * w - dir * t * 52 * scale, y - (29 + Math.sqrt(t) * 20 + Math.sin(n * 4 + time * 0.4) * 2 * t) * scale, r, t, SMOKE, n);

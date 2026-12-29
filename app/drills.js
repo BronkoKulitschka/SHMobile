@@ -63,6 +63,11 @@
       { view: 'torpedo', done: (s) => s.bay.tubes[0].fill >= 1 },
       { view: 'torpedo', damage: { tubes: 0.25 }, done: (s) => !s.damage.tubes },
     ] },
+    // unknown: Schiffe heißen wie im Einsatz nur „Kontakt“, bis man sie bestimmt
+    identify: { view: 'look', unknown: true, start: { depth: 12, depthOrder: 1 }, ships: [{ id: 'tanker', angle: 40, radius: 900 }, { id: 'grosstanker', angle: 130, radius: 1000 }], steps: [
+      { view: 'look', mark: '#tools button[data-value=target]', done: (s) => ['tanker', 'grosstanker'].every((id) => s.sketches[id]?.q >= 0.4) },
+      { view: 'sea', mark: '#tools button[data-value=book]', done: (s) => ['tanker', 'grosstanker'].every((id) => s.known[id] === id) },
+    ] },
     evade: { view: 'sea', zoom: 2, start: { depth: 12, depthOrder: 1, throttle: 3 }, suspicion: 0.65,
       ships: [{ id: 'wachboot', angle: 90, radius: 600 }],
       steps: [(s) => s.boat.depth >= 40, (s) => s.suspicion <= 0] },

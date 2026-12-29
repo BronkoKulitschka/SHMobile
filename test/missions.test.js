@@ -40,7 +40,10 @@ test('Freie Fahrten sind immer gültig und auf „ruhig“ zu schaffen', () => {
     const p = free(i % LEVELS, random), s = SIM.newGame('standard', p);
     assert.ok(SIM.usable(JSON.parse(JSON.stringify(s))));
     assert.equal(SIM.targetCount(s), 3 + p.level);
-    assert.equal(s.ships.length, 4 + 2 * p.level);
+    assert.equal(s.ships.length, 5 + 2 * p.level);
+    const wanted = p.goals[0].ids, looks = s.ships.filter((x) => !SIM.isEscort(x.id)).map((x) => SIM.defs[x.id].look);
+    assert.equal(wanted.length, p.level > 1 ? 2 : 1); assert.ok(wanted.every((id) => s.ships.some((x) => x.id === id)));
+    if (p.level) assert.ok(looks.filter((v) => v === SIM.defs[wanted[0]].look).length > 1, 'ein ähnliches Schiff fährt mit');
     SIM.step(s, 0.25, null);
   }
   let won = 0;

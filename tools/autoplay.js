@@ -91,7 +91,7 @@ function play(s, limit = 9000) {
       const d = SIM.dist(b, goal);
       if (d < 150) { b.throttle = 1; b.depthOrder = guard > 1500 || s.visited ? 0 : 1; } else go(goal, d < 2500 ? 1 : 0, d < 2500 ? 3 : 4);
     } else {
-      const want = (x) => !SIM.isEscort(x.id) && x.sunkAt === undefined && (!goal.ids || goal.ids.includes(x.id)) && !(goal.type === 'scan' && s.recorded[x.id] >= 1);
+      const want = (x) => !SIM.isEscort(x.id) && x.sunkAt === undefined && (!goal.ids || goal.ids.includes(x.id)) && !(goal.type === 'scan' && s.recorded[x.id] >= 1) && !(goal.type === 'identify' && s.known[x.id]);
       const ship = s.ships.filter(want).sort((p, q) => SIM.dist(p, b) - SIM.dist(q, b))[0];
       const d = SIM.dist(ship, b), lead = SIM.dist(ship, b) / 5, a = ship.heading * Math.PI / 180, q = s.plan.groups[ship.group];
       const ahead = q.speed ? SIM.pathPoint(SIM.pathOf(q), s.convoy[ship.group] + ship.offset + Math.min(lead, 700) * (ship.v || 0)) : beside(ship, a);
@@ -108,6 +108,7 @@ function play(s, limit = 9000) {
           SIM.setRange(s, s.ranged[ship.id].r);
           if (goal.type === 'sink' && !s.torpedoes.length) SIM.fire(s, aim);
         }
+        if (goal.type === 'identify' && s.sketches[ship.id]?.q >= SIM.SKETCH.good) SIM.identify(s, ship.id, ship.id);
         view = { bearing: aim !== null && fresh() ? aim : SIM.bearing(b, ship) };
       }
     }

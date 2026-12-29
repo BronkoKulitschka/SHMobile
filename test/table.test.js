@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert');
-for (const f of ['i18n', 'world', 'craft', 'drills', 'sim', 'detent', 'art', 'fleet', 'water', 'table', 'optics', 'views']) require(`../app/${f}.js`);
+for (const f of ['i18n', 'world', 'craft', 'drills', 'sim', 'detent', 'art', 'fleet', 'water', 'shipbook', 'table', 'optics', 'views']) require(`../app/${f}.js`);
 const { TABLE, VIEWS, SIM, WORLD, I18N } = globalThis;
 const W = 360, H = 306;
 const px = (p) => VIEWS.project(p, W, H);
@@ -122,9 +122,10 @@ test('Zirkel gleitet an der Bleistiftlinie entlang, der Stift setzt ein Kreuz mi
 });
 
 test('Zettel: Eine gesehene Peilung nennt keine Entfernung, eine Messung schon', () => {
-  const s = table(); I18N.lang = 'de'; s.time = 500; s.ships = [{ id: 'tanker', x: 5000, y: 5900, heading: 90 }]; s.contacts = { tanker: { seen: true, time: 500 } };
-  assert.deepEqual(TABLE.notes(s), ['Sicht 000°, vor 0 min']);
-  SIM.noteRange(s, 'tanker', 1043); assert.deepEqual(TABLE.notes(s), ['Tanker 000°, 1.040 m, vor 0 min']);
+  const s = table(); I18N.lang = 'de'; s.time = 500; s.ships = [{ id: 'tanker', x: 5000, y: 5900, heading: 90 }]; s.contacts = { tanker: { seen: true, time: 500 } }; s.tags = { tanker: 2 };
+  assert.deepEqual(TABLE.notes(s), ['K2 000°, vor 0 min']);
+  SIM.noteRange(s, 'tanker', 1043); assert.deepEqual(TABLE.notes(s), ['K2 000°, 1.040 m, vor 0 min']);
+  s.known = { tanker: 'grosstanker' }; assert.deepEqual(TABLE.notes(s), ['Großtanker 000°, 1.040 m, vor 0 min'], 'so, wie der Spieler es eingetragen hat');
   assert.deepEqual(TABLE.sheetOf(s).fixes.range, { x: 5000, y: 6900, t: 500 });
 });
 

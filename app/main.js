@@ -103,10 +103,19 @@
   function nearestContact() {
     // Allein zählt nur, was in Sicht ist, oder die letzte selbst notierte Horchpeilung, in der Arcade-Runde auch ein frisches Sonar-Echo.
     const known = game.ships.filter((x) => { const c = game.contacts[x.id]; return c && x.sunkAt === undefined && (c.seen || (c.echo && game.time - c.time < ARENA.RULES.sonar.fresh)); });
+    if (SIM.hidden(game) && known.length) return SIM.bearing(game.boat, nextTarget(known));
     const done = (x) => Number(SIM.isEscort(x.id) || ((!SIM.canShoot(game) || scouting()) && game.recorded[x.id] >= 1));
     known.sort((a, b) => done(a) - done(b) || SIM.dist(a, game.boat) - SIM.dist(b, game.boat));
     const heard = game.heard?.at(-1);
     return known.length ? SIM.bearing(game.boat, known[0]) : heard && game.time - heard.t < 300 ? heard.a : null;
+  }
+  // Im Einsatz: erst, was der Spieler für das gesuchte Schiff hält, dann Unbestimmtes, dann der Rest. Nochmal Tippen geht zum nächsten
+  function nextTarget(known) {
+    const hunted = game.plan.goals.filter((q) => q.type === 'sink' && !SIM.met(game, q)).flatMap((q) => q.ids || []);
+    const order = (x) => { const as = SIM.knownAs(game, x.id); return !as ? 1 : hunted.includes(as) ? 0 : 2; };
+    const list = [...known].sort((a, b) => order(a) - order(b) || SIM.dist(a, game.boat) - SIM.dist(b, game.boat));
+    const now = station === 'look' ? list.findIndex((x) => Math.abs(SIM.angleDiff(SIM.bearing(game.boat, x), VIEWS.scope.bearing)) < 1.5) : -1;
+    return list[(now + 1) % list.length];
   }
   const scouting = () => !!game.plan?.goals.some((q) => q.type === 'scan' && !SIM.met(game, q));
   let planeAim = false; // das nächste Tippen auf die Karte schickt das Flugzeug los
@@ -118,7 +127,7 @@
     const sets = {
       control: [],
       sea: fast() ? [['+', 'in', T('zoomIn')], ['−', 'out', T('zoomOut')], [T('boat'), 'boat']]
-        : [...['angle', 'span', 'pencil', 'eraser'].map((k) => [T('tool_' + k), k, T('tool_' + k + '_aria')]), [T('tool_out'), 'out', T('zoomOut')], [T('tool_in'), 'in', T('zoomIn')], [T('boat'), 'boat', T('tool_boat_aria')]],
+        : [...['angle', 'span', 'pencil', 'eraser'].map((k) => [T('tool_' + k), k, T('tool_' + k + '_aria')]), [T('tool_out'), 'out', T('zoomOut')], [T('tool_in'), 'in', T('zoomIn')], [T('boat'), 'boat', T('tool_boat_aria')], ...(SIM.hidden(game) ? [[T('tool_book'), 'book', T('bookTitle')]] : [])],
       radio: [['−1°', 'less', T('hydroLess')], [T('noteTake'), 'note'], ['+1°', 'more', T('hydroMore')]],
       torpedo: [[T('bayFast'), 'load_fast', T('bayLoadFast')], [T('bayQuiet'), 'load_quiet', T('bayLoadQuiet')], [T('bayTakeOut'), 'takeOut', T('bayTakeOutHint')]].filter((q) => !game.arcade || q[1] !== 'load_quiet'),
       engine: [['−5%', 'slower', T('engLess')], [T('engRelax'), 'relax', T('engRelaxHint')], ['+5%', 'faster', T('engMore')]],
@@ -148,6 +157,7 @@
       if (v === 'decoy') { if (game.arcade) return ARCADE.decoy(); if (SIM.dropDecoy(game)) { SOUND.news('evDecoy'); say(T('evDecoy')); } return; }
       if (v.startsWith('fix_')) { game.repair = v.slice(4); return; }
       if (['angle', 'span', 'pencil', 'eraser'].includes(v)) { const hint = TABLE.take(game, v, W, deskHeight()); if (hint) say(T(hint)); return; }
+      if (v === 'book') return BOOK.open();
       if (v === 'in') map.zoom = Math.min(2, map.zoom + 1);
       if (v === 'out') { map.zoom = Math.max(0, map.zoom - 1); if (!map.zoom && !fast()) map.follow = true; }
       if (v === 'boat') map.follow = true;
@@ -185,7 +195,7 @@
     if (!q) return say(T('measureNone'));
     SOUND.play('lock');
     const key = !OPTICS.hasDrum(game) ? 'rangeNoted' : q.r > SIM.FUSE.max ? 'rangeFar' : q.rough ? 'rangeRough' : 'rangeTaken';
-    say(T(key, { ship: I18N.pickText(SIM.defs[q.id].short), r: I18N.number(q.r) })); reported = performance.now() + 500;
+    say(T(key, { ship: SHIPBOOK.nameOf(game, q.id, true), r: I18N.number(q.r) })); reported = performance.now() + 500;
     refresh();
   }
   function shoot() { if (station === 'look') game.arcade ? ARCADE.fire(VIEWS.scope.bearing) : SIM.fire(game, VIEWS.scope.bearing); }
@@ -588,7 +598,7 @@
       const aim = game.aim;
       if (!fast()) {
         const ship = SIM.targetAt(game, VIEWS.scope.bearing), far = ship && SIM.rangeTo(game, ship.id);
-        if (ship) text += `, ${VIEWS.scope.zoom > 1 || far || game.recorded[ship.id] >= 1 ? I18N.pickText(SIM.defs[ship.id][far ? 'short' : 'name']) : T('ship')}` + (far ? `, ${T('rangeAge', { r: I18N.number(far.r), n: Math.floor((game.time - far.t) / 60) })}` : '') + (game.recorded[ship.id] >= 1 ? `, ${T('done')}` : aim && !aim.close ? `, ${T('tooFar')}` : '');
+        if (ship) text += `, ${SIM.hidden(game) || VIEWS.scope.zoom > 1 || far || game.recorded[ship.id] >= 1 ? SHIPBOOK.nameOf(game, ship.id, !!far) : T('ship')}` + (SIM.isEscort(ship.id) && !SIM.knownAs(game, ship.id) && SIM.dist(ship, game.boat) < SIM.RANGE.record ? `, ${T('warship')}` : '') + (far ? `, ${T('rangeAge', { r: I18N.number(far.r), n: Math.floor((game.time - far.t) / 60) })}` : '') + (game.recorded[ship.id] >= 1 ? `, ${T('done')}` : aim && !aim.close ? `, ${T('tooFar')}` : '');
       } else if (aim) text += `, ${aim.close ? I18N.pickText(SIM.defs[aim.id].name) : T('ship')}, ${I18N.number(Math.round(aim.range / 50) * 50)}\u00a0m` + (game.recorded[aim.id] >= 1 ? `, ${T('done')}` : aim.close ? '' : `, ${T('tooFar')}`);
     }
     set('readout', text);
@@ -636,7 +646,7 @@
       for (const ev of SIM.step(game, dt, looking ? { bearing: VIEWS.scope.bearing, zoom: VIEWS.scope.zoom } : null)) {
         if (ev.type === 'end') { finish(); break; }
         SOUND.news(ev.key, ev.ship);
-        if (!hides(ev.key)) told.add(T(ev.key, { ship: ev.ship && I18N.pickText(SIM.defs[ev.ship].name), harbour: WORLD.harbour.name }));
+        if (!hides(ev.key)) told.add(T(ev.key, { ship: ev.ship && SHIPBOOK.nameOf(game, ev.ship), harbour: WORLD.harbour.name }));
         if (rate > 1 && ev.type !== 'tube') { rate = 1; left = 0; }
       }
       if (hadWaypoint && !game.waypoint) tools();
@@ -675,6 +685,7 @@
     stop() { running = false; $('sheet').hidden = true; if (game.arcade) game = SIM.newGame(); },
   };
   const MAPS = EDITOR.create({ sheet, showMenu, guarded, chooseBoat, pixelSize });
+  const BOOK = SHIPBOOK.create({ sheet, resume, say, game: () => game });
   const BOARD = MISSIONBOARD.create({ sheet, afterChart: MAPS.after, chooseBoat, guarded, showMenu, readCareer, writeCareer: (c) => write(PATH, c), readLevel: () => { try { return JSON.parse(localStorage.getItem(LEVEL)); } catch { return null; } }, writeLevel: (n) => write(LEVEL, n) });
   TABLE.icons(); $('sheet').hidden = true; resize(); resizeMenu(); open('control'); setLanguage(I18N.pick(savedLanguage(), navigator.language)); setBig(savedBig()); showMenu(); ARCADE.init(arcadeHooks); refresh();
   requestAnimationFrame(frame);
