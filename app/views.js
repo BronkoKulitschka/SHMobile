@@ -269,7 +269,7 @@
       for (let i = 0; i < 9; i++) cloud(k, W * (i + 0.5) / 9 + hash(i + 3) * 20, water - 15 - hash(i) * 6, 34 + hash(i + 8) * 40, 30 + i % 7, ['#eebb9c', '#d99a94', '#b98291', '#97748e']);
       hills(k, W, water, 11, '#5f5075', 5);
     }, water), 0, 0);
-    WATER.sea(g, 'menu', W, H - water, water, t * 0.7, ['#8a7f8c', C.sea1, C.sea2, C.sea3, C.sea4], 0, 1, 0);
+    WATER.sea(g, 'menu', W, H - water, water, t * 0.7, ['#8a7f8c', C.sea1, C.sea2, C.sea3, C.sea4], 0, 1, 0, 0, WATER.facing(W, 0.3, 3, '#fbd79c', 0.8));
     for (let i = 0; i < 9; i++) if (Math.sin(t * 1.7 + i * 2.4) > 0.2) { // Funkeln
       const x = Math.round(hash(i + 60) * W), y = Math.round(hash(i + 90) * water * 0.45);
       rect(g, x - 1, y, 3, 1, '#a9b0c4'); rect(g, x, y - 1, 1, 3, '#a9b0c4'); rect(g, x, y, 1, 1, C.sun);
@@ -931,9 +931,12 @@
       const brg = i * 71 + t * (1.5 + i * 0.3), x = toX(brg), y = horizon - H * (0.07 + 0.03 * i) + Math.sin(t + i) * 5, z = scope.zoom > 1 ? 2 : 1, up = Math.floor(t * 4 + i) % 3;
       if (inFront(brg)) { rect(g, x - 5 * z, y - up * z, 3 * z, z, C.bone); rect(g, x - 2 * z, y + (up ? 0 : z), 4 * z, z, C.bone); rect(g, x + 2 * z, y - up * z, 3 * z, z, C.bone); }
     }
-    WATER.sea(g, 'look', W, H - horizon + over.y, horizon, t, day.sea, day.step, scope.zoom, -scope.bearing * RAD * f, SIM.swell(s));
-    if (day.sun > -0.3 && inFront(70)) glitter(g, toX(70), horizon + 2, horizon + H * 0.24, t, C.sun, 46);
-    if (day.moon && inFront(110)) glitter(g, toX(110), horizon + 2, horizon + H * 0.24, t, '#dfe6f0', 34);
+    // Das Licht steht so hoch über dem Wasser, wie Sonne und Mond gezeichnet sind. Bei Regen bleibt nur wenig Glanz.
+    const lamp = (bearing, high, color, power) => ({ bearing, up: Math.atan(high / f) / RAD, color, power: power * (1 - 0.85 * day.rain) });
+    const shining = WATER.sea(g, 'look', W, H - horizon + over.y, horizon, t, day.sea, day.step, scope.zoom, -scope.bearing * RAD * f, SIM.swell(s), { f, bearing: scope.bearing, x: b.x, y: b.y,
+      lights: [lamp(70, 5 + Math.max(0, day.sun) * H * 0.34, C.sun, SIM.clamp((day.sun + 0.3) / 0.4, 0, 1)), lamp(110, day.moon * H * 0.3, '#dfe6f0', SIM.clamp(day.moon * 4, 0, 0.8))] });
+    if (!shining && day.sun > -0.3 && inFront(70)) glitter(g, toX(70), horizon + 2, horizon + H * 0.24, t, C.sun, 46);
+    if (!shining && day.moon && inFront(110)) glitter(g, toX(110), horizon + 2, horizon + H * 0.24, t, '#dfe6f0', 34);
     if (surfaced) ownWake(g, H, horizon, f, toX, inFront, b, t);
     // Delfine springen ab und zu vorbei
     { const n = Math.floor(t / 26), u = (t % 26) / 7, home = hash(n) * 360;
