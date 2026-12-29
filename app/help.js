@@ -115,6 +115,7 @@
         'Bug| Dreht den Blick nach vorne. Der Bug ist die Spitze des Bootes.',
         'Kurs| Das Boot fährt dorthin, wo du gerade hinschaust. Ein Tippen ins Bild macht das auch.',
         'Schießen| Wie das geht, steht unter „Zielen und schießen“.',
+        'Seegang| Bei bewegter oder stürmischer See schwankt der Blick zur Seite und der Horizont neigt sich. Schieß und miss, wenn das Ziel gerade im Fadenkreuz ist. Auf Periskoptiefe ist es ruhiger, auch das Messen ist dort genauer.',
         'Vorsicht| Das Periskop kann entdeckt werden. Lass es nicht länger oben als nötig, wenn ein Begleitboot nah ist.']],
       en: ['Periscope and bridge', [
         'On the surface you stand on the bridge. At periscope depth you look through the periscope. At “Deep” you see nothing.',
@@ -124,6 +125,7 @@
         'Bow| Turns your view to the front. The bow is the tip of the boat.',
         'Course| The boat goes where you are looking. Tapping the picture does the same.',
         'Shooting| See “Aiming and shooting” for that.',
+        'Rough sea| In choppy or stormy seas your view swings sideways and the horizon tilts. Fire and measure when the target is in the crosshairs. At periscope depth it is calmer, and measuring is more accurate too.',
         'Careful| The periscope can be spotted. Don’t keep it up longer than you need when an escort is close.']] },
     { id: 'shoot',
       de: ['Zielen und schießen', [

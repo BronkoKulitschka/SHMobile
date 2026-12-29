@@ -14,7 +14,7 @@
     .map(([long, turn, high, runs], i) => ({ long, high, runs, kx: Math.sin(turn / 360 * TAU) / long * SIZE, kz: Math.cos(turn / 360 * TAU) / long * SIZE, start: hash(i + 3) * SIZE, sway: (i % 2 ? -1 : 1) * (0.7 + 0.6 * hash(i + 20)) }));
   const smooth = (a) => { const v = Math.max(0, Math.min(1, a)); return v * v * (3 - 2 * v); };
 
-  function rows(out, W, h, zoom, n, from, to) {
+  function rows(out, W, h, zoom, n, from, to, swell) {
     const near = zoom > 1, focus = W * (near ? 2.6 : 1.3), eye = near ? 9 : 6, p = n / FRAMES * SIZE, seam = W - (W >> 2), add = new Float32Array(W), bend = new Float32Array(W), over = new Float32Array(W);
     for (let y = from; y < to; y++) {
       // Ganz vorn wird kaum noch vergrößert, sonst wirken die Wellen verwaschen
@@ -32,14 +32,14 @@
           add[x] += gain * ((1 - k) * SLOPE[(turn + dx * x + w.sway * bend[x]) & MASK] + k * SLOPE[(turn + dx * (x - W) + w.sway * over[x]) & MASK]);
         }
       }
-      const crest = 2 + 0.75 * y / h, base = 0.8 + 11.5 * Math.pow(y / h, 0.6);
+      const crest = 2 + 0.75 * y / h - 0.35 * swell, base = 0.8 + 11.5 * Math.pow(y / h, 0.6);
       const long = 5 + y * 0.35, offset = hash(y * 7) * 40;
       let cell = -1, dash = 0;
       for (let x = 0; x < W; x++) {
         // Ferne: kurze waagerechte Lichtstriche statt einzelner Wellen
         if (rough < 1 && Math.floor((x + offset) / long) !== cell) { cell = Math.floor((x + offset) / long); dash = 0.45 * (1 - rough) * SINE[(hash(cell * 13 + y * 57) * SIZE + p * (1 + ((cell + y) & 1))) & MASK]; }
         const f = add[x] + dash, b = (BAYER[(y & 3) * 4 + (x & 3)] / 16 - 0.47) * 0.7;
-        out[y * W + x] = f > crest && y > 16 ? LEVELS + (f > crest + 0.45 ? 2 : f > crest + 0.2 ? 1 : 0) : Math.max(0, Math.min(LEVELS - 1, Math.round(base - f * (1.3 + 1.6 * rough) + b)));
+        out[y * W + x] = f > crest && y > 16 ? LEVELS + (f > crest + 0.45 ? 2 : f > crest + 0.2 ? 1 : 0) : Math.max(0, Math.min(LEVELS - 1, Math.round(base - f * (1.3 + 1.6 * rough) * (1 + 0.12 * swell) + b)));
       }
     }
   }
@@ -47,12 +47,12 @@
   // Die Bilder entstehen nach und nach, höchstens etwa 3 ms je Bildschirmbild, damit nichts ruckelt. Erst grob verteilt, dann die Lücken.
   const rank = (n) => (n % 8 === 0 ? 0 : n % 4 === 0 ? 1 : n % 2 === 0 ? 2 : 3);
   const ORDER = Array.from({ length: FRAMES }, (_, i) => i).sort((a, b) => rank(a) - rank(b) || a - b);
-  function grow(q, W, h, zoom) {
+  function grow(q, W, h, zoom, swell) {
     const first = !q.done, end = performance.now() + 3;
     while (q.done < FRAMES && (first ? !q.done : performance.now() < end)) {
       const n = ORDER[q.done], to = Math.min(h, q.row + 8);
       q.part ||= new Uint8Array(W * h);
-      rows(q.part, W, h, zoom, n, q.row, to); q.row = to;
+      rows(q.part, W, h, zoom, n, q.row, to, swell); q.row = to;
       if (to === h) { q.frames[n] = q.part; q.part = null; q.row = 0; q.done++; }
     }
   }
@@ -64,13 +64,14 @@
     });
   }
   const seas = {};
-  // colors: fünf Farben vom Horizont bis in die Nähe, key: ändert sich mit den Farben, shift: Drehung des Blicks in Bildpunkten
-  function sea(g, slot, W, h, y, t, colors, key, zoom, shift) {
-    const id = W + 'x' + h; let n = Math.floor(((t / LOOP) % 1 + 1) % 1 * FRAMES);
+  // colors: fünf Farben vom Horizont bis in die Nähe, key: ändert sich mit den Farben, shift: Drehung des Blicks in Bildpunkten,
+  // swell: Seegang 0 bis 2, je rauer, desto mehr Schaumkronen
+  function sea(g, slot, W, h, y, t, colors, key, zoom, shift, swell = 0) {
+    const id = W + 'x' + h + '~' + swell; let n = Math.floor(((t / LOOP) % 1 + 1) % 1 * FRAMES);
     if (zoom > 1) slot += '+';
     let q = seas[slot];
     if (!q || q.id !== id) { const c = layer(W, h), k = c.getContext('2d'); q = seas[slot] = { id, c, k, img: k.createImageData(W, h), frames: [], done: 0, row: 0, part: null, shown: '' }; }
-    grow(q, W, h, zoom);
+    grow(q, W, h, zoom, swell);
     while (!q.frames[n]) n = (n + FRAMES - 1) % FRAMES;
     if (q.shown !== n + '/' + key) {
       const frame = q.frames[n], px = new Uint32Array(q.img.data.buffer), tones = palette(colors);

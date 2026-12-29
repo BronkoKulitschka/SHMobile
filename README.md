@@ -99,6 +99,7 @@ Texte und Bilder für den Store liegen in `store/`, die Datenschutzerklärung in
 | `app/table.js` | Kartentisch: Tisch, Werkzeuge, Bleistiftlinien, Meldezettel |
 | `app/stations.js` | Räume, die man von der Übersicht aus betritt, und ihre Schilder. Neue Räume hier eintragen |
 | `app/optics.js` | Einstelltrommel für Torpedos an Periskop und Fernglas |
+| `app/swell.js` | Seegang: Schwanken von Blick und Horizont |
 | `app/views.js` | Übersicht, Karte, Periskop |
 | `app/radio.js` | Funkraum: Funksprüche, Horchgerät mit Handrad |
 | `app/engine.js` | Maschinenraum: Anzeigen, Diesel und E-Maschine, Bedienung, Lecks und Sicherungen |

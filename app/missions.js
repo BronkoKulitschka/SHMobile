@@ -6,6 +6,7 @@
 //   goals, bonus: Aufträge, siehe goalState und bonusMet in sim.js
 //   chart: Karte aus charts.js, ohne Angabe die erfundene Spielwelt
 //   hour: Tageszeit beim Ablegen (0 = Abendrot, 0,25 bis 0,58 = Nacht, 0,8 = Mittag), sight: Sicht (1 = klar)
+//   swell: Seegang (0 ruhig, 1 bewegt, 2 stürmisch, ohne Angabe ruhig)
 (function (root) {
   const WORLD = root.WORLD || require('./world.js');
   const REGIONS = root.REGIONS || require('./regions.js');
@@ -22,24 +23,24 @@
 
   // chart: Seegebiet mit echter Küste aus regions.js
   const MISSIONS = [
-    { id: 'first', chart: CHARTS.region('kattegat'), hour: 0.75, goals: [{ type: 'sink', n: 1 }], bonus: { type: 'shots', n: 3 },
+    { id: 'first', chart: CHARTS.region('kattegat'), hour: 0.75, swell: 0, goals: [{ type: 'sink', n: 1 }], bonus: { type: 'shots', n: 3 },
       groups: [{ route: REGIONS.kattegat.routes[0], speed: 2.5, start: 4300, ships: row('kohle') }] },
-    { id: 'watch', chart: CHARTS.region('belt'), hour: 0.68, goals: [{ type: 'scan', ids: ['frachter', 'tanker', 'dampfer'] }], bonus: { type: 'quiet' },
+    { id: 'watch', chart: CHARTS.region('belt'), hour: 0.68, swell: 0, goals: [{ type: 'scan', ids: ['frachter', 'tanker', 'dampfer'] }], bonus: { type: 'quiet' },
       groups: [{ route: REGIONS.belt.routes[0], speed: 2.5, start: 2200, ships: row('frachter', 'tanker', 'dampfer'), escorts: [{ id: 'wachboot' }] }] },
-    { id: 'pickup', chart: CHARTS.region('aland'), hour: 0.22, goals: [{ type: 'visit', x: 7350, y: 7050, r: 220, hold: 30 }], bonus: { type: 'quiet' },
+    { id: 'pickup', chart: CHARTS.region('aland'), hour: 0.22, swell: 1, goals: [{ type: 'visit', x: 7350, y: 7050, r: 220, hold: 30 }], bonus: { type: 'quiet' },
       groups: [{ route: [[6200, 7500], [8000, 7100], [8500, 8200], [6900, 8900], [5400, 8400]], speed: 3, start: 0, escorts: [{ id: 'dachs', side: 0, ahead: 0, sweep: 200 }] }] },
-    { id: 'tanker', chart: CHARTS.region('kykladen'), hour: 0.9, goals: [{ type: 'sink', ids: ['tanker'] }], bonus: { type: 'sink', n: 3 },
+    { id: 'tanker', chart: CHARTS.region('kykladen'), hour: 0.9, swell: 1, goals: [{ type: 'sink', ids: ['tanker'] }], bonus: { type: 'sink', n: 3 },
       groups: [{ route: REGIONS.kykladen.routes[0], speed: 2.5, start: 4000, ships: row('frachter', 'tanker', 'dampfer'), escorts: [{ id: 'wachboot' }] }] },
-    { id: 'mail', chart: CHARTS.region('gibraltar'), hour: 0.72, goals: [{ type: 'sink', ids: ['post'] }], bonus: { type: 'shots', n: 2 },
+    { id: 'mail', chart: CHARTS.region('gibraltar'), hour: 0.72, swell: 1, goals: [{ type: 'sink', ids: ['post'] }], bonus: { type: 'shots', n: 2 },
       groups: [{ route: [[9800, 3600], [7300, 4200], [4800, 4900], [3000, 5000], [1200, 4600], [200, 4300]], loop: false, speed: 4, start: 0, ships: row('post'), escorts: [{ id: 'luchs', ahead: 150, sweep: 250 }] }] },
-    { id: 'fog', chart: CHARTS.region('faeroeer'), hour: 0.66, sight: 0.55, goals: [{ type: 'sink', n: 2 }], bonus: { type: 'sink', n: 4 },
+    { id: 'fog', chart: CHARTS.region('faeroeer'), hour: 0.66, swell: 0, sight: 0.55, goals: [{ type: 'sink', n: 2 }], bonus: { type: 'sink', n: 4 },
       groups: [{ route: REGIONS.faeroeer.routes[1], speed: 2.3, start: 5000, ships: row('versorger', 'frachter', 'kohle', 'dampfer'), escorts: [{ id: 'wachboot' }, { id: 'dachs', side: -1, ahead: -700, phase: 2 }] }] },
-    { id: 'roads', chart: CHARTS.region('orkney'), hour: 0.15, goals: [{ type: 'sink', n: 2 }], bonus: { type: 'sink', ids: ['erz'] },
+    { id: 'roads', chart: CHARTS.region('orkney'), hour: 0.15, swell: 1, goals: [{ type: 'sink', n: 2 }], bonus: { type: 'sink', ids: ['erz'] },
       groups: [
         anchored('versorger', 4550, 6400), anchored('erz', 4900, 6050), anchored('kohle', 5200, 6300),
         { route: [[4200, 8500], [6000, 8800], [7400, 8300], [7600, 9300], [5600, 9300]], speed: 3, start: 0, escorts: [{ id: 'dachs', side: 0, ahead: 0, sweep: 300 }, { id: 'luchs', side: 0, ahead: 4000, sweep: 300, phase: 2 }] },
       ] },
-    { id: 'convoy', chart: CHARTS.region('lofoten'), hour: 0.8, goals: [{ type: 'sink', n: 3 }], bonus: { type: 'sink', ids: ['grosstanker'] },
+    { id: 'convoy', chart: CHARTS.region('lofoten'), hour: 0.8, swell: 2, goals: [{ type: 'sink', n: 3 }], bonus: { type: 'sink', ids: ['grosstanker'] },
       groups: [{ route: REGIONS.lofoten.routes[0], speed: 2.7, start: 1500, ships: row('versorger', 'grosstanker', 'frachter', 'erz', 'dampfer'),
         escorts: [{ id: 'wachboot', ahead: 200 }, { id: 'dachs', side: -1, ahead: -500, phase: 2 }, { id: 'luchs', ahead: -1300, sweep: 300, phase: 4 }] }] },
   ];
@@ -58,6 +59,7 @@
       id: 'free', level, place, ...(place === HOME ? {} : { chart: CHARTS.region(place) }), seed: 1 + Math.floor(random() * 1e9), hour: Math.floor(random() * 100) / 100, sight: random() < 0.25 ? 0.6 : 1,
       goals: [{ type: 'sink', n: 1 }],
       groups: [{ route: random() < 0.5 ? course : [...course].reverse(), speed: [2.2, 2.5, 2.8][level], start: Math.floor(random() * 6000), ships: row(...ids), escorts }],
+      swell: Math.floor(random() * (level ? 3 : 2)), // auf ruhigen Fahrten kein Sturm
     };
   }
   const find = (id) => MISSIONS.find((m) => m.id === id);

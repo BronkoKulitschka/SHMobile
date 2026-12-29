@@ -12,7 +12,7 @@
       zoomIn: 'Näher heran', zoomOut: 'Weiter weg', boat: 'Boot', zoom: 'Vergrößerung', toTarget: 'Zum Ziel', bow: 'Bug', binoculars: 'Fernglas', nakedEye: 'Normaler Blick',
       setCourse: 'Kurs', setCourseHint: 'Kurs in Blickrichtung setzen', courseTo: 'Neuer Kurs {a}.', courseLand: 'Neuer Kurs {a}. Achtung, dort liegt Land!',
       courseStopped: 'Kurs {a} liegt an, aber das Boot steht. Gib im Maschinenraum Fahrt.',
-      snorkel: 'Schnorchel: Diesel läuft', underKeel: 'Wasser unter dem Kiel: {d} m', tapHint: 'Tippen setzt einen Wegpunkt', bearing: 'Peilung {a}', ship: 'Schiff', done: 'erfasst', tooFar: 'zu weit',
+      snorkel: 'Schnorchel: Diesel läuft', underKeel: 'Wasser unter dem Kiel: {d} m', swell: 'Seegang: {text}', swell0: 'ruhig', swell1: 'bewegt', swell2: 'stürmisch', tapHint: 'Tippen setzt einen Wegpunkt', bearing: 'Peilung {a}', ship: 'Schiff', done: 'erfasst', tooFar: 'zu weit',
       tooDeep: 'Zu tief für das Periskop',
       noShip: 'Noch kein Schiff bekannt.', noWater: 'Da ist Land oder es ist zu flach.', courseSet: 'Kurs auf den Wegpunkt.', courseBlocked: 'Achtung, der direkte Weg führt über Land!',
 
@@ -261,7 +261,7 @@
       zoomIn: 'Zoom in', zoomOut: 'Zoom out', boat: 'Boat', zoom: 'Magnification', toTarget: 'To target', bow: 'Bow', binoculars: 'Binoculars', nakedEye: 'Normal view',
       setCourse: 'Course', setCourseHint: 'Set course to where you are looking', courseTo: 'New course {a}.', courseLand: 'New course {a}. Careful, there is land ahead!',
       courseStopped: 'Course {a} is set, but the boat is not moving. Set the speed in the engine room.',
-      snorkel: 'Snorkel: diesel running', underKeel: 'Water under the keel: {d} m', tapHint: 'Tap to set a waypoint', bearing: 'Bearing {a}', ship: 'Ship', done: 'logged', tooFar: 'too far',
+      snorkel: 'Snorkel: diesel running', underKeel: 'Water under the keel: {d} m', swell: 'Sea: {text}', swell0: 'calm', swell1: 'choppy', swell2: 'stormy', tapHint: 'Tap to set a waypoint', bearing: 'Bearing {a}', ship: 'Ship', done: 'logged', tooFar: 'too far',
       tooDeep: 'Too deep for the periscope',
       noShip: 'No ship located yet.', noWater: 'That is land, or too shallow.', courseSet: 'Heading for the waypoint.', courseBlocked: 'Careful, the direct way crosses land!',
 

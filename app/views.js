@@ -870,12 +870,15 @@
   }
 
   // --- Periskop und Brücke ---------------------------------------------------
-  const scope = { bearing: 0, zoom: 1 };
+  const scope = { bearing: 0, zoom: 1, sway: SWELL.STILL }; // sway: Schwanken im Seegang, setzt main.js in jedem Bild
+  // Auf welche Peilung zeigt die Bildspalte x, in der Mitte also das Fadenkreuz?
+  const bearingAt = (x, W) => SIM.norm(scope.bearing + Math.atan(Math.tan(scope.sway.yaw * RAD) + (x - W / 2) / focal(W)) / RAD);
+  let canvas = null; // Bild der Außenwelt, größer als der Bildschirm
   const focal = (W) => (W / 2 / Math.tan(21 * RAD)) * scope.zoom;
   // Ist zwischen sx - half und sx + half etwas zu sehen, das d entfernt ist, und nicht nur Küste davor?
   function clear(hit, d, sx, half) { for (let x = Math.max(0, Math.floor(sx - half)); x <= Math.min(hit.length - 1, sx + half); x++) if (hit[x] > d) return true; return false; }
   // Alle Bildspalten, in denen kein Land näher ist als d
-  function open(g, hit, d, height) { for (let x = 0, from = -1; x <= hit.length; x++) { const free = x < hit.length && hit[x] > d; if (free && from < 0) from = x; if (!free && from >= 0) { g.rect(from, 0, x - from, height); from = -1; } } }
+  function open(g, hit, d, height, top) { for (let x = 0, from = -1; x <= hit.length; x++) { const free = x < hit.length && hit[x] > d; if (free && from < 0) from = x; if (!free && from >= 0) { g.rect(from, top, x - from, height - top); from = -1; } } }
   function look(g, W, H, s, t, label) {
     landChanged();
     const b = s.boat, surfaced = SIM.isSurfaced(s);
@@ -886,16 +889,22 @@
       label(W / 2, H * 0.68, I18N.T('tooDeep'), '');
       return;
     }
-    const day = sky(s.time), glass = surfaced && scope.zoom > 1, f = focal(W), horizon = Math.round(H / 2 + Math.sin(t * 0.9) * (glass ? 3 : surfaced ? 5 : 2));
-    const toX = (brg) => W / 2 + Math.tan(SIM.clamp(SIM.angleDiff(brg, scope.bearing), -80, 80) * RAD) * f;
+    const day = sky(s.time), glass = surfaced && scope.zoom > 1, f = focal(W), horizon = Math.round(H / 2);
+    // Die Außenwelt entsteht ruhig und mit Rand (over) auf einem eigenen Bild. Erst beim Übertragen wird sie verschoben und geneigt,
+    // Boot, Fernglas und Fadenkreuz bleiben stehen. Bis dahin meinen g und W dieses größere Bild.
+    const front = g, wide = W, over = SWELL.margin(SIM.swell(s), W, f / scope.zoom, scope.zoom > 1), high = H + over.y * 2;
+    W += over.x * 2;
+    if (!canvas || canvas.width !== W || canvas.height !== high) canvas = layer(W, high);
+    g = canvas.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, over.y);
+    const middle = W / 2, toX = (brg) => middle + Math.tan(SIM.clamp(SIM.angleDiff(brg, scope.bearing), -80, 80) * RAD) * f;
     const inFront = (brg, margin = 0) => Math.abs(SIM.angleDiff(brg, scope.bearing)) < 40 + margin;
-    rect(g, 0, 0, W, 8, day.sky[0]); // Beim Wiegen rutscht der Himmel etwas nach unten
+    rect(g, 0, -over.y, W, over.y, day.sky[0]);
     g.drawImage(cached('sky', W, H, (k) => { rect(k, 0, 0, W, H, day.sky[0]); gradient(k, 0, Math.round(H / 2) + 8, day.sky); }, day.step), 0, horizon - Math.round(H / 2));
     stars(g, W, H / 2, day, t, -scope.bearing * RAD * f);
     if (day.moon && inFront(110)) moon(g, toX(110), horizon - day.moon * H * 0.3, 13 * Math.sqrt(scope.zoom));
     if (day.sun > -0.9 && inFront(70)) {
       const x = toX(70), r = 16 * scope.zoom, y = horizon - 5 - day.sun * H * 0.34;
-      g.save(); g.beginPath(); g.rect(0, 0, W, horizon); g.clip();
+      g.save(); g.beginPath(); g.rect(0, -over.y, W, horizon + over.y); g.clip();
       halo(g, x, y, r, r * 3.4, mix(day.sky[4], C.sun, 0.55)); disc(g, x, y, r * 1.1, mix(day.sky[4], C.sun, 0.5)); disc(g, x, y, r, C.sun); disc(g, x - r * 0.06, y - r * 0.1, r * 0.74, '#fffbea');
       g.restore();
     }
@@ -913,14 +922,14 @@
       const brg = i * 40 + 13 + hash(i) * 20; if (inFront(brg, 10)) streak(g, toX(brg), horizon - H * (0.045 + 0.05 * hash(i + 4)), (70 + hash(i + 8) * 90) * Math.sqrt(scope.zoom), i, day.clouds[i % 2 + 1]);
     }
     if (day.rain > 0.5 && Math.sin(t * 0.7) > 0.995) { // Blitz
-      const x = W * hash(Math.floor(t / 9)); g.globalAlpha = 0.25; rect(g, 0, 0, W, horizon, '#dfe6f0'); g.globalAlpha = 1;
+      const x = W * hash(Math.floor(t / 9)); g.globalAlpha = 0.25; rect(g, 0, -over.y, W, horizon + over.y, '#dfe6f0'); g.globalAlpha = 1;
       for (let y = 0, at = x; y < horizon; y += 6) { const next = at + (hash(y + Math.floor(t / 9)) - 0.5) * 16; line(g, at, y, next, y + 6, '#fffbea', 0, 2); at = next; }
     }
     if (day.stars < 0.5) for (let i = 0; i < 5; i++) { // Möwen
       const brg = i * 71 + t * (1.5 + i * 0.3), x = toX(brg), y = horizon - H * (0.07 + 0.03 * i) + Math.sin(t + i) * 5, z = scope.zoom > 1 ? 2 : 1, up = Math.floor(t * 4 + i) % 3;
       if (inFront(brg)) { rect(g, x - 5 * z, y - up * z, 3 * z, z, C.bone); rect(g, x - 2 * z, y + (up ? 0 : z), 4 * z, z, C.bone); rect(g, x + 2 * z, y - up * z, 3 * z, z, C.bone); }
     }
-    WATER.sea(g, 'look', W, Math.ceil(H / 2) + 8, horizon, t, day.sea, day.step, scope.zoom, -scope.bearing * RAD * f);
+    WATER.sea(g, 'look', W, H - horizon + over.y, horizon, t, day.sea, day.step, scope.zoom, -scope.bearing * RAD * f, SIM.swell(s));
     if (day.sun > -0.3 && inFront(70)) glitter(g, toX(70), horizon + 2, horizon + H * 0.24, t, C.sun, 46);
     if (day.moon && inFront(110)) glitter(g, toX(110), horizon + 2, horizon + H * 0.24, t, '#dfe6f0', 34);
     if (surfaced) ownWake(g, H, horizon, f, toX, inFront, b, t);
@@ -972,7 +981,7 @@
         if (hit && !clear(hit, th.d, sx, d.length * k * 0.6)) continue;
         const steps = veil(day, SIM.clamp(th.d / 4500, 0, 1), !!s.arcade), show = age ? null : afloat(g, d, x.low, sx, base, k, aspect, t, steps);
         g.save(); g.beginPath();
-        if (hit) open(g, hit, th.d, Math.round(base)); else g.rect(0, 0, W, Math.round(base));
+        if (hit) open(g, hit, th.d, Math.round(base), -over.y); else g.rect(0, -over.y, W, Math.round(base) + over.y);
         g.clip();
         if (age) sinkingShip(g, W, H, d, sx, base, k, aspect, t, age / SIM.SINK_SECONDS, steps); else show();
         g.restore();
@@ -1020,10 +1029,9 @@
       ART.plane(g, x, y, k, aspect, t, q.own);
       if (day.stars > 0.3) lights.push([x, y + k, 2, Math.floor(t * 2) % 2 ? '#ff7a5c' : C.bone]);
     }
-    if (haze > 0) { g.globalAlpha = haze * 0.75; rect(g, 0, 0, W, H, mix(day.sky[3], '#aebcbd', 0.6)); g.globalAlpha = 1; }
-    if (day.dim > 0.02) { g.globalAlpha = day.dim; rect(g, 0, 0, W, H, '#0b1430'); g.globalAlpha = 1; }
+    if (haze > 0) { g.globalAlpha = haze * 0.75; rect(g, 0, -over.y, W, high, mix(day.sky[3], '#aebcbd', 0.6)); g.globalAlpha = 1; }
+    if (day.dim > 0.02) { g.globalAlpha = day.dim; rect(g, 0, -over.y, W, high, '#0b1430'); g.globalAlpha = 1; }
     for (const [x, y, k, c] of lights) { const r = SIM.clamp(k * 0.7, 1, 4); g.globalAlpha = 0.3; disc(g, x, y, r * 2.4 + 1, c); g.globalAlpha = 1; disc(g, x, y, r - 0.5, c); }
-    rain(g, W, H, t, day.rain);
     // Vorhaltemarke für erfasste Schiffe. Außer im schnellen Stil und am Geschütz muss dafür auch die Entfernung gemessen sein
     const gun = globalThis.CRAFT && CRAFT.of(b.type).weapon === 'gun';
     if (SIM.canShoot(s)) for (const x of s.ships) {
@@ -1039,11 +1047,17 @@
     }
 
     courseMark(g, H, horizon, toX, inFront, s, t);
+    // Übertragen: Spalten mit gleichem Versatz am Stück. So neigt sich der Horizont, ohne dass die Bildpunkte verwischen.
+    g = front; W = wide;
+    const swing = Math.tan(scope.sway.yaw * RAD) * f, tilt = Math.tan(scope.sway.roll * RAD), drop = (x) => Math.round(scope.sway.heave + (x - W / 2) * tilt);
+    for (let x = 0, from = 0; x < W; x++) if (x + 1 === W || drop(x + 1) !== drop(from)) { g.drawImage(canvas, over.x + Math.round(swing) + from, over.y - drop(from), x + 1 - from, H, from, 0, x + 1 - from, H); from = x + 1; }
+    const aboard = (brg) => toX(brg) - over.x, onScale = (brg) => aboard(brg) - swing; // Das eigene Deck schwankt mit dem Blick, die Peilskala zeigt die Außenwelt
+    rain(g, W, H, t, day.rain);
     if (glass) g.drawImage(cached('glasses', W, H, binoculars), 0, 0);
     else if (surfaced) {
       tinted(veil(day, 0, !!s.arcade), () => {
-        foredeck(g, W, H, toX, inFront, b, t, day.step + (s.arcade ? 'a' : ''));
-        afterdeck(g, W, H, toX, inFront, b, t, day.step + (s.arcade ? 'a' : ''), s.planeReady);
+        foredeck(g, W, H, aboard, inFront, b, t, day.step + (s.arcade ? 'a' : ''));
+        afterdeck(g, W, H, aboard, inFront, b, t, day.step + (s.arcade ? 'a' : ''), s.planeReady);
         // Reling, Rettungsring und Deck
         const y = H - 40 + Math.round(Math.sin(t * 0.9) * 4);
         for (let x = 16; x < W; x += 52) { rect(g, x, y - 2, 4, 40, C.boneDark); rect(g, x, y - 2, 1, 40, C.bone); rect(g, x + 3, y - 2, 1, 40, '#8f8569'); rect(g, x - 1, y - 3, 6, 3, C.bone); }
@@ -1074,8 +1088,8 @@
       rect(g, mx - 42, my + 68, 84, 10, C.ink); rect(g, mx - 40, my + 70, 80, 6, '#23393a'); if (have) { rect(g, mx - 40, my + 70, 80 * have, 6, C.lamp); rect(g, mx - 40, my + 70, 80 * have, 1, '#fff0bf'); }
     }
     // Peilskala: Dreieck zeigt den eigenen Bug
-    for (let a = 0; a < 360; a++) if (inFront(a)) { const x = toX(a), h = a % 45 ? (a % 5 ? 4 : 10) : 18; rect(g, x - (a % 5 ? 0 : 1), H - h, a % 5 ? 1 : 2, h, C.bone); if (a % 10 === 0 && a % 45) text(g, String(a / 10).padStart(2, '0'), x, H - 17, C.bone); }
-    if (inFront(b.heading)) { const x = toX(b.heading); for (let i = 0; i < 10; i++) rect(g, x - i, H - 30 + i, i * 2 + 1, 1, i < 2 ? '#e88a6c' : C.redLight); }
+    for (let a = 0; a < 360; a++) if (inFront(a)) { const x = onScale(a), h = a % 45 ? (a % 5 ? 4 : 10) : 18; rect(g, x - (a % 5 ? 0 : 1), H - h, a % 5 ? 1 : 2, h, C.bone); if (a % 10 === 0 && a % 45) text(g, String(a / 10).padStart(2, '0'), x, H - 17, C.bone); }
+    if (inFront(b.heading)) { const x = onScale(b.heading); for (let i = 0; i < 10; i++) rect(g, x - i, H - 30 + i, i * 2 + 1, 1, i < 2 ? '#e88a6c' : C.redLight); }
     OPTICS.drum(g, W, H, s);
   }
   // Gehäuse um das Bild von Sehrohr und Fernglas: gerasterter Schatten am Rand, lackierter Ring mit Schrauben, Riffelung, dahinter genarbtes Metall.
@@ -1131,5 +1145,5 @@
     disc(g, x(o, 46), y(o, 46), 5, C.redDark); disc(g, x(o, 46), y(o, 46), 4, C.red); rect(g, x(o, 46) - 2, y(o, 46) - 2, 2, 2, '#e88a6c');
     marker(g, c, c, b.heading, C.ink, 27); marker(g, c, c, b.heading, C.sea2, 23); disc(g, c, c, 4, C.ink); disc(g, c, c, 3, C.lamp); rect(g, c - 1, c - 2, 2, 1, '#fff0bf');
   }
-  root.VIEWS = { sky, menu, control, berth, doors, travel, paper, landChanged, project, marker, ring, sea, look, dial, map, scope, unproject, mapScale, focal };
+  root.VIEWS = { sky, menu, control, berth, doors, travel, paper, landChanged, project, marker, ring, sea, look, dial, map, scope, bearingAt, unproject, mapScale, focal };
 })(globalThis);
