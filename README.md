@@ -44,6 +44,8 @@ Vorbild für den Spielablauf. Name, Grafik, Schiffe, Texte und Regeln sind neu, 
   Auf der Brücke meldet der Ausguck nur, was schon nah ist (`LOOKOUT` in `app/sim.js`). Verfolgt wird ein Schiff im Fadenkreuz bis 1.800 m.
   „Messen“ gibt die Entfernung zum Schiff im Fadenkreuz: Die Mannschaft liest ab, schreibt sie auf den Zettel am Kartentisch und stellt den Torpedo ein.
   Weit weg und mit beschädigtem Sehrohr ist die Messung ungenauer. Jede weitere halbiert den Fehler (`RANGING` in `app/sim.js`).
+- **Licht:** Sonne und Mond werfen Strahlen in den Dunst, Wolken, Land und Schiffe werfen Schatten hinein. Unter Wasser fallen Lichtbahnen am Boot vorbei.
+  Suchen dich Begleitboote bei Nacht, leuchten ihre Scheinwerfer dorthin, wo sie dich vermuten. Bremst das Licht das Spiel, schaltet es sich von selbst ab (`governor` in `app/beams.js`).
 - **Schießen:** Die Trommel am linken Rand zeigt die eingestellte Entfernung und lässt sich von Hand verstellen. Der Torpedo zündet nur in ihrer Nähe, mit 15 % Spielraum (`FUSE` in `app/sim.js`).
   Ist das Ziel verfolgt und gemessen, zeigt eine gelbe Marke den Vorhalt: Fadenkreuz darauf und „Feuer“. Im schnellen Arcade-Stil entfallen Messen und Einstellen.
 - **Tutorial:** Acht kurze Kapitel in einfacher Sprache, ohne Vorwissen, vom ersten Blick aufs Boot bis zum ersten Einsatz. Bei Erklärungen steht das Spiel still,
@@ -100,6 +102,7 @@ Texte und Bilder für den Store liegen in `store/`, die Datenschutzerklärung in
 | `app/scenes.js` | Szenenbilder, Porträts, Abzeichen und Symbole |
 | `app/normals.js` | Wasser mit Normal Maps auf der Grafikkarte (WebGL 2) |
 | `app/water.js` | Bewegte Wasseroberfläche, Ersatz ohne WebGL 2 |
+| `app/beams.js` | Volumetrisches Licht: Strahlen von Sonne und Mond, Lichtbahnen unter Wasser, Scheinwerfer (WebGL 2) |
 | `app/detent.js` | Rasten für alle Regler und Messwerkzeuge |
 | `app/table.js` | Kartentisch: Tisch, Werkzeuge, Bleistiftlinien, Meldezettel |
 | `app/shipbook.js` | Erkennungsbuch: Skizzen, Schiffsliste, Namen der Kontakte |

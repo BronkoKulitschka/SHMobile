@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert');
-for (const f of ['i18n', 'world', 'craft', 'drills', 'sim', 'detent', 'art', 'fleet', 'water', 'swell', 'table', 'stations', 'optics', 'views', 'radio', 'engine', 'tubes']) require(`../app/${f}.js`);
+for (const f of ['i18n', 'world', 'craft', 'drills', 'sim', 'detent', 'art', 'fleet', 'water', 'beams', 'swell', 'table', 'stations', 'optics', 'views', 'radio', 'engine', 'tubes']) require(`../app/${f}.js`);
 const { DETENT, SIM, TABLE, VIEWS, RADIO, ENGINE, TUBES, OPTICS } = globalThis;
 const W = 360, H = 470;
 const onRim = (c, a, r = 20) => ({ x: c.x + Math.sin(a * Math.PI / 180) * r, y: c.y - Math.cos(a * Math.PI / 180) * r });
