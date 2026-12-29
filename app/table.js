@@ -39,8 +39,8 @@
     const near = s.ships.filter((x) => x.sunkAt === undefined).sort((a, b) => SIM.isEscort(b.id) - SIM.isEscort(a.id) || SIM.dist(a, s.boat) - SIM.dist(b, s.boat));
     for (const ship of near) {
       const seen = q.sights[ship.id], far = s.ranged?.[ship.id];
-      if (far && s.time - far.t < 600) out.push(T('noteRange', { ship: I18N.pickText(SIM.defs[ship.id].short), a: deg(far.a), r: I18N.number(far.r), n: min(far.t) }));
-      else if (seen && s.time - seen.t < 600) out.push(T('noteSeen', { a: deg(seen.a), n: min(seen.t) }));
+      if (far && s.time - far.t < 600) out.push(T('noteRange', { ship: SHIPBOOK.nameOf(s, ship.id, 'note'), a: deg(far.a), r: I18N.number(far.r), n: min(far.t) }));
+      else if (seen && s.time - seen.t < 600) out.push(T('noteSeen', { ship: SIM.hidden(s) ? SHIPBOOK.nameOf(s, ship.id, 'note') : T('fixSight'), a: deg(seen.a), n: min(seen.t) }));
     }
     return out.slice(0, 5);
   }
@@ -425,6 +425,7 @@
       pencil(g) { poly(g, [[4, 18], [18, 3], [23, 8], [9, 22]], '#c99a35'); poly(g, [[4, 18], [18, 3], [20, 5], [6, 20]], '#ecc566'); poly(g, [[4, 18], [9, 22], [2, 25]], '#ead3a4'); rect(g, 2, 23, 2, 2, '#2b2a22'); poly(g, [[18, 3], [20, 1], [25, 6], [23, 8]], '#b5543c'); },
       eraser(g) { poly(g, [[3, 15], [15, 5], [23, 12], [11, 22]], '#d98d7c'); poly(g, [[3, 15], [15, 5], [17, 7], [5, 17]], '#f0b5a4'); poly(g, [[12, 8], [15, 5], [23, 12], [19, 15]], '#4f8a86'); poly(g, [[3, 15], [5, 17], [11, 22], [11, 25], [3, 18]], '#a8604f'); },
       out(g) { glass(g); rect(g, 7, 10, 7, 2, '#2b2a22'); }, in(g) { glass(g); rect(g, 7, 10, 7, 2, '#2b2a22'); rect(g, 10, 7, 1, 8, '#2b2a22'); rect(g, 9, 8, 3, 6, '#2b2a22'); },
+      book(g) { rect(g, 3, 3, 20, 21, '#0e2930'); rect(g, 4, 4, 18, 18, '#2f6a6c'); rect(g, 4, 4, 4, 18, '#17444a'); rect(g, 6, 21, 16, 2, '#f3e8cf'); rect(g, 10, 7, 10, 8, '#f3e8cf'); rect(g, 11, 12, 8, 2, '#2b2a22'); rect(g, 14, 9, 2, 3, '#2b2a22'); },
       boat(g) { VIEWS.marker(g, 13, 13, 45, '#efe1bd', 12); VIEWS.marker(g, 13, 13, 45, c.ink, 10, c.lamp); },
     };
     const glass = (g) => { line(g, 16, 17, 23, 24, '#7a4630', 0, 4); disc(g, 10, 11, 9, '#6f4a1e'); disc(g, 10, 11, 8, '#d9a850'); disc(g, 10, 11, 6, '#fbf3d8'); };

@@ -21,6 +21,10 @@
     ore: { screw: 'cargo', turns: 0.75 },
     ferry: { screw: 'cargo', turns: 1.3 },
     reefer: { screw: 'cargo', turns: 1.1 },
+    collier: { screw: 'cargo', turns: 0.95 },
+    timber: { screw: 'cargo', turns: 0.9 },
+    mail: { screw: 'cargo', turns: 1.35 },
+    bigtanker: { screw: 'cargo', turns: 0.7 },
     destroyer: { screw: 'escort', turns: 1.2 },
   };
   const own = (game) => (CRAFT[game.boat.type]?.engine ? CRAFT[game.boat.type] : CRAFT.standard);
@@ -31,7 +35,7 @@
 
   // Welche Meldung wie klingt. Schlüssel aus i18n.js
   const NEWS = {
-    evHit: 'boom', evHurtShip: 'strike', evEscape: 'away', evSplash: 'splash', evHurt: 'hurt', evRadio: 'radio', evNoise: 'hear', evGoal: 'done', evHome: 'done', evVisit: 'contact',
+    evHit: 'boom', evHitWrong: 'boom', evHurtShip: 'strike', evEscape: 'away', evSplash: 'splash', evHurt: 'hurt', evRadio: 'radio', evNoise: 'hear', evGoal: 'done', evHome: 'done', evVisit: 'contact',
     evFixed_engine: 'done', evFixed_battery: 'done', evFixed_scope: 'done', evFixed_tubes: 'done',
     arcSunk: 'wreck', arcOther: 'boom', evMiss: 'miss', evEarly: 'miss', evSpent: 'miss', evSeen: 'contact', arcSeen: 'contact', evHeard: 'hear',
     evAlert: 'warn', evBattery: 'power', arcAir: 'power', evAground: 'scrape', arcAground: 'scrape', evRam: 'strike', evClose: 'warn', arcRammed: 'wreck', evEdge: 'warn', arcEdge: 'warn', evRefill: 'loaded', evWaypoint: 'done', evStep: 'done',

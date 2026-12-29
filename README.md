@@ -13,10 +13,13 @@ Vorbild für den Spielablauf. Name, Grafik, Schiffe, Texte und Regeln sind neu, 
 - **Freie Fahrt:** Seegebiet wählen oder dem Zufall überlassen. Strecke, Schiffe, Tageszeit und Wetter sind jedes Mal anders, in drei Schwierigkeiten.
 - **Seegebiete:** Zwölf Karten mit echten Küstenlinien, vom Kattegat bis zu den Kykladen, auf 10 × 10 km verkleinert. Es gibt sie in der Karriere,
   in der freien Fahrt, in der Arcade-Lobby und als Vorlage im Karteneditor. Dazu kommt die erfundene Inselwelt.
-- **Begleitboote:** Sie suchen dich nach jedem Treffer mit Wasserbomben, aufgetaucht mit dem Geschütz. Schleichfahrt, Tiefe und
+- **Begleitboote:** Zwei bis vier bewachen fast jeden Geleitzug von allen Seiten, höchstens zwei jagen zugleich. Sie suchen dich nach jedem Treffer mit Wasserbomben, aufgetaucht mit dem Geschütz. Schleichfahrt, Tiefe und
   Köder helfen beim Entkommen. Beschädigte Anlagen repariert die Besatzung, die Reihenfolge bestimmst du in der Übersicht.
 - **Zusammenstöße:** Wer ein Schiff berührt, bekommt Schaden, je schneller desto mehr, und wird bemerkt. Nur auf „Tief“ passt das Boot darunter durch.
   Vor einem Zusammenstoß mit einem bemerkten Schiff warnt die Besatzung. In der Arcade-Runde trifft es beide Spieler, Punkte gibt es dafür nicht (`RAM` in `app/sim.js`, `ram` in `app/arena.js`).
+- **Schiffe bestimmen:** Aufträge nennen ein bestimmtes Schiff. Beim Entdecken heißt jedes nur „Kontakt 1“, „Kontakt 2“ und so weiter. Im Glas entsteht eine Skizze (nah und von der Seite am besten),
+  „Messen“ liefert die ungefähre Länge. Im Erkennungsbuch („Buch“ am Kartentisch) vergleicht man sie mit der Schiffsliste und trägt ein, was man für richtig hält. Ob es stimmt, zeigt sich erst beim Versenken.
+  Ähnliche Schiffe fahren oft zusammen (`look` in `app/world.js`, Merkmale in `mark`). Übungen und Arcade nennen die Namen sofort, nur die Übung „Schiffe bestimmen“ nicht.
 - **Hafen:** Die Rückkehr in den Hafen beendet einen erfüllten Auftrag. Vorher gibt es dort neue Torpedos, Köder und eine Reparatur.
 - **Übersicht:** Boot und Besatzung im Schnittbild. Räume mit Schild betritt man durch Antippen, „Zur Übersicht“ führt zurück.
   Der Kartentisch steht in der Zentrale, Periskop und Brücke sind im Turm, der Funkraum liegt daneben, der Maschinenraum im Heck, der Torpedoraum im Bug.
@@ -97,6 +100,7 @@ Texte und Bilder für den Store liegen in `store/`, die Datenschutzerklärung in
 | `app/water.js` | Bewegte Wasseroberfläche |
 | `app/detent.js` | Rasten für alle Regler und Messwerkzeuge |
 | `app/table.js` | Kartentisch: Tisch, Werkzeuge, Bleistiftlinien, Meldezettel |
+| `app/shipbook.js` | Erkennungsbuch: Skizzen, Schiffsliste, Namen der Kontakte |
 | `app/stations.js` | Räume, die man von der Übersicht aus betritt, und ihre Schilder. Neue Räume hier eintragen |
 | `app/optics.js` | Zoomstufen und Einstelltrommel für Torpedos an Periskop und Fernglas |
 | `app/swell.js` | Seegang: Schwanken von Blick und Horizont |

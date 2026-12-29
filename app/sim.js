@@ -42,6 +42,9 @@
   // Zusammenstöße: Höchstens so viel Tiefenunterschied, auf „Tief“ passt das Boot unter jedem Schiff durch.
   // standoff: So weit bleiben Begleitboote von einem aufgetauchten Boot weg. warn: So viele Sekunden vorher warnt der Ausguck
   const RAM = { depth: 15, points: 5, standoff: 220, warn: 24, quiet: 45 };
+  // Skizzen fürs Erkennungsbuch. far: Ab hier wird es schnell ungenau, naked: So nah reicht das bloße Auge, good: brauchbar
+  const SKETCH = { far: 3000, naked: 600, good: 0.4 };
+  const LOOKS = ['cargo', 'bulk', 'tanker', 'liner'];
   const DECOY = { seconds: 45, wait: 20 };
   const SYSTEMS = ['engine', 'battery', 'scope', 'tubes'];
   const FIXED = { engine: 'evFixed_engine', battery: 'evFixed_battery', scope: 'evFixed_scope', tubes: 'evFixed_tubes' };
@@ -164,7 +167,7 @@
         speed: 0, throttle: 1, depth: 0, depthOrder: 0, battery: 1, scopeUp: false, type, hull, maxHull: hull, mods },
       setRange: FUSE.start, ranged: {}, spotting: {},
       waypoint: null, convoy: plan.groups.map((q) => q.start || 0), alarm: plan.groups.map(() => 0), ships: [], contacts: {}, recorded: {}, suspicion: 0,
-      lastKnown: null, aground: false, torpedoes: [], ammo: 0, reload: 0, fired: 0, sunk: 0, lost: [], alerts: 0, visited: 0, lastGoal: 0,
+      lastKnown: null, aground: false, torpedoes: [], ammo: 0, reload: 0, fired: 0, sunk: 0, lost: [], tags: {}, known: {}, sketches: {}, alerts: 0, visited: 0, lastGoal: 0,
       charges: [], blasts: [], shells: [], damage: noDamage(), repair: null, decoys: decoysOf(mods), decoy: null, decoyWait: 0, radio: [], heard: [], machine: { ...CREW, heat: CREW_HEAT },
     };
     s.bay = newBay(craftOf(s.boat)); s.ammo = fullAmmo(s);
@@ -236,6 +239,31 @@
   }
   const defs = Object.fromEntries([...WORLD.ships, WORLD.escort, ...WORLD.more].map((d) => [d.id, d]));
   const isEscort = (id) => defs[id]?.role === 'escort';
+  // --- Schiffe bestimmen ---
+  // Im Einsatz weiß niemand, welches Schiff da fährt. Jedes bekommt beim Entdecken eine Nummer (tags), im Glas entsteht eine Skizze
+  // (sketches), und am Kartentisch trägt der Spieler ein, wofür er es hält (known). Ob das stimmt, sagt ihm niemand. Erst ein gesunkenes Schiff ist sicher bekannt.
+  const hidden = (s) => !s.arcade && (!s.drill || !!drillOf(s).unknown);
+  // Im Erkennungsbuch steht jedes Handelsschiff einzeln, Begleitboote nur als Art
+  const bookOf = (id) => (isEscort(id) ? (defs[id].kind === 'destroyer' ? 'luchs' : WORLD.escort.id) : id);
+  const BOOK = [...new Set(Object.keys(defs).map(bookOf))].sort((a, b) => isEscort(a) - isEscort(b) || LOOKS.indexOf(defs[a].look) - LOOKS.indexOf(defs[b].look));
+  // Wofür die Besatzung ein Schiff hält, null = unbestimmt
+  const knownAs = (s, id) => (!hidden(s) || s.ships.some((x) => x.id === id && x.sunkAt !== undefined) ? id : s.known?.[id] || null);
+  function tag(s, id) { s.tags ||= {}; return s.tags[id] ??= Object.keys(s.tags).length + 1; }
+  // Skizze vom Schiff im Glas: a: Kurs relativ zum Blick, d: Entfernung, q: Güte von 0 bis 1, len: gemessene Länge. Es bleibt immer die beste.
+  // Querab und nah zeigt sie am meisten, spitz von vorn oder hinten fast nichts.
+  function sketch(s, ship, view) {
+    const brg = bearing(s.boat, ship), d = dist(s.boat, ship), zoom = view.zoom || 4, old = s.sketches[ship.id];
+    if (Math.abs(angleDiff(brg, view.bearing)) > 5 || (zoom <= 1 && d > SKETCH.naked)) return;
+    const a = Math.round(angleDiff(ship.heading, brg)), q = Math.abs(Math.sin(a * RAD)) * clamp(1.2 - d / SKETCH.far, 0.15, 1) * (1 - 0.4 * (s.damage?.scope || 0));
+    if (!old || q > old.q + 0.03) s.sketches[ship.id] = { ...old, a, d: Math.round(d), q };
+  }
+  // Trägt ein, wofür der Spieler das Schiff id hält. guess: Schiff aus BOOK oder null. Ohne Skizze geht es nicht.
+  function identify(s, id, guess) {
+    if (!hidden(s) || !s.sketches[id] || (guess !== null && !BOOK.includes(guess))) return false;
+    if (guess && !isEscort(guess)) for (const k of Object.keys(s.known)) if (s.known[k] === guess) delete s.known[k]; // Jedes Handelsschiff gibt es nur einmal
+    if (guess) s.known[id] = guess; else delete s.known[id];
+    return true;
+  }
   const night = (s) => { const p = (s.time % DAY) / DAY; return p > 0.2 && p < 0.62; };
   // Wie weit man selbst sieht: Nebel gilt überall, Dunkelheit stört nur den Blick von der Brücke
   const sight = (s) => (isSurfaced(s) ? RANGE.bridge * (s.plan && !s.arcade && night(s) ? 0.8 : 1) : RANGE.scope) * (s.plan?.sight || 1);
@@ -483,18 +511,20 @@
       const running = moveTorpedo(t, dt), state = fuseState(t);
       let ship = s.ships.find((x) => x.sunkAt === undefined && torpedoHits(t, { ...x, length: defs[x.id].length }));
       if (ship && state === 'early') {
+        tag(s, ship.id);
         if (!t.early) events.push({ type: 'miss', key: 'evEarly', ship: ship.id });
         t.early = true; ship = null;
       }
       if (ship) {
         const hull = s.drill ? 1 : defs[ship.id].hull || 1;
+        tag(s, ship.id);
         ship.hits = (ship.hits || 0) + 1; ship.hurt = Math.min(1, ship.hits / hull);
         if (ship.group !== undefined) s.alarm[ship.group] = s.time + 240;
         if (ship.hits >= hull) {
           ship.sunkAt = s.time;
           if (!isEscort(ship.id)) s.sunk++;
           if (s.contacts[ship.id]) Object.assign(s.contacts[ship.id], { seen: false, heard: false });
-          events.push({ type: 'hit', key: 'evHit', ship: ship.id });
+          events.push({ type: 'hit', key: wanted(s, ship.id) ? 'evHit' : 'evHitWrong', ship: ship.id });
         } else events.push({ type: 'hit', key: 'evHurtShip', ship: ship.id });
         // Der Knall verrät, wo das Boot liegt
         if (s.ships.some((x) => x.sunkAt === undefined && isEscort(x.id))) {
@@ -521,9 +551,9 @@
       if (q.loop !== false) s.convoy[i] %= pathOf(q).length;
     });
     const hunting = s.suspicion > 0.4 && s.lastKnown;
-    // Das nächste Begleitboot sucht zuerst. Die anderen kommen dazu, wenn die Lage klar ist, eines bleibt immer beim Geleitzug.
+    // Das nächste Begleitboot sucht zuerst. Ein zweites kommt dazu, wenn die Lage klar ist. Die übrigen bewachen weiter den Geleitzug.
     const hunters = !hunting ? [] : s.ships.filter((x) => x.sunkAt === undefined && isEscort(x.id)).sort((a, b) => dist(a, s.lastKnown) - dist(b, s.lastKnown));
-    if (hunters.length > 1) hunters.length = s.suspicion > 0.7 ? Math.max(1, hunters.length - 1) : 1;
+    if (hunters.length > 1) hunters.length = s.suspicion > 0.7 && hunters.length > 2 ? 2 : 1;
     for (const ship of s.ships) {
       if (ship.sunkAt !== undefined) { ship.v = 0; continue; }
       const round = s.drill && drillOf(s).ships.find((e) => e.id === ship.id), q = s.plan.groups[ship.group];
@@ -593,7 +623,7 @@
       const hard = impact(me, other);
       shove(b, hit);
       if (s.rammed.includes(ship.id)) continue; // Derselbe Stoß richtet nur einmal Schaden an
-      s.rammed.push(ship.id);
+      s.rammed.push(ship.id); tag(s, ship.id);
       b.speed = 0; b.throttle = 1; s.waypoint = null;
       events.push({ type: 'ram', key: 'evRam', ship: ship.id });
       if (s.drill) continue;
@@ -766,6 +796,7 @@
       if (seen) {
         if (!c || s.time - c.time > 240) fresh = 'evSeen';
         s.contacts[ship.id] = { x: ship.x, y: ship.y, heading: ship.heading, time: s.time, seen, heard: false };
+        tag(s, ship.id); if (view) sketch(s, ship, view);
       } else if (heard && !c) {
         fresh ||= 'evNoise';
         s.contacts[ship.id] = { time: -1e9, seen: false, heard: true, x: 0, y: 0, heading: 0 };
@@ -814,6 +845,8 @@
     const error = Math.min(RANGING.most, (RANGING.part * d / 1000) * (1 + (s.damage?.scope || 0)) * (1 + swell(s) * (isSurfaced(s) ? 0.4 : 0.2))) / 2 ** (n - 1);
     const q = Object.assign(noteRange(s, ship.id, d * (1 + off * error)), { n, off });
     if (canShoot(s)) setRange(s, q.r);
+    // Aus Entfernung und Größe im Glas ergibt sich die Länge, von vorn oder hinten nicht
+    if (s.sketches?.[ship.id] && Math.abs(Math.sin(angleDiff(ship.heading, bearing(s.boat, ship)) * RAD)) > 0.5) s.sketches[ship.id].len = Math.round((defs[ship.id].length * q.r) / d / 5) * 5;
     return { id: ship.id, r: q.r, n, rough: error * d > Math.max(FUSE.least, d * FUSE.part) };
   }
   // Die letzte Messung zu einem Schiff, solange sie noch etwas taugt
@@ -821,12 +854,22 @@
   const targetCount = (s) => s.ships.filter((x) => !isEscort(x.id)).length;
 
   // --- Aufträge ---
+  // identify: die in ids am Kartentisch richtig bestimmen. Sind alle eingetragen und eines ist falsch, fehlt am Stand eins
   // sink: n beliebige Schiffe oder die in ids versenken, scan: die in ids erfassen, visit: im Umkreis von r einige Sekunden (hold) aufgetaucht liegen
   function goalState(s, goal) {
     const down = (id) => s.ships.some((x) => x.id === id && x.sunkAt !== undefined);
     if (goal.type === 'sink') return goal.ids ? { have: goal.ids.filter(down).length, need: goal.ids.length } : { have: Math.min(s.sunk, goal.n), need: goal.n };
+    if (goal.type === 'identify') {
+      const have = goal.ids.filter((id) => s.known?.[id]).length, need = goal.ids.length;
+      return { have: have === need && !goal.ids.every((id) => s.known[id] === id) ? need - 1 : have, need };
+    }
     if (goal.type === 'scan') return { have: goal.ids.filter((id) => s.recorded[id] >= 1).length, need: goal.ids.length };
     return { have: Math.min(goal.hold, Math.floor(s.visited)), need: goal.hold };
+  }
+  // Gehört das Schiff zum Auftrag? Bei Aufträgen ohne bestimmtes Ziel zählt jedes, Begleitboote sind nie falsch
+  function wanted(s, id) {
+    const hunts = [...(s.plan?.goals || []), ...(s.plan?.bonus ? [s.plan.bonus] : [])].filter((q) => q.type === 'sink');
+    return !hidden(s) || isEscort(id) || !hunts.some((q) => q.ids) || hunts.some((q) => !q.ids || q.ids.includes(id));
   }
   const met = (s, goal) => { const g = goalState(s, goal); return g.have >= g.need; };
   const goalsMet = (s) => s.plan.goals.every((q) => met(s, q));
@@ -835,7 +878,7 @@
     const left = s.ships.filter((x) => x.sunkAt === undefined && !isEscort(x.id));
     return s.plan.goals.every((q) => {
       if (met(s, q) || q.type === 'visit') return true;
-      if (q.ids) return q.ids.every((id) => (q.type === 'scan' && s.recorded[id] >= 1) || s.ships.some((x) => x.id === id && (q.type === 'sink' || x.sunkAt === undefined)));
+      if (q.ids) return q.ids.every((id) => (q.type === 'scan' && s.recorded[id] >= 1) || (q.type === 'identify' && s.known?.[id] === id) || s.ships.some((x) => x.id === id && (q.type === 'sink' || x.sunkAt === undefined)));
       return s.sunk + left.length >= q.n;
     });
   }
@@ -914,7 +957,7 @@
     return events;
   }
 
-  const SIM = { MACHINE, CREW, onDiesel, charging, current, revs, heatGoal, racket, setMachine, handRepair, stepMachine, stepRepair, noDamage, CREW_HEAT, approaching, audible, hasEars, THROTTLE, DEPTHS, RANGE, TORPEDO, KINDS, BAY, GUN, FUSE, RANGING, LOOKOUT, fuseFor, fuseState, setRange, targetAt, measure, noteRange, rangeTo, glimpse, newBay, stock, tubeReady, readyTubes, nextKind, work, stepBay, release, din, SINK_SECONDS, SYSTEMS, ATTACK, RAM, DECOY, DAY, defs, isEscort, night, sight, routeLength, makePath, pathPoint, pathOf, classicPlan, clamp, norm, angleDiff, dist, bearing, coastRadius, depthAt, pathClear, lineClear, usable,
+  const SIM = { hidden, BOOK, bookOf, knownAs, identify, wanted, SKETCH, MACHINE, CREW, onDiesel, charging, current, revs, heatGoal, racket, setMachine, handRepair, stepMachine, stepRepair, noDamage, CREW_HEAT, approaching, audible, hasEars, THROTTLE, DEPTHS, RANGE, TORPEDO, KINDS, BAY, GUN, FUSE, RANGING, LOOKOUT, fuseFor, fuseState, setRange, targetAt, measure, noteRange, rangeTo, glimpse, newBay, stock, tubeReady, readyTubes, nextKind, work, stepBay, release, din, SINK_SECONDS, SYSTEMS, ATTACK, RAM, DECOY, DAY, defs, isEscort, night, sight, routeLength, makePath, pathPoint, pathOf, classicPlan, clamp, norm, angleDiff, dist, bearing, coastRadius, depthAt, pathClear, lineClear, usable,
     routePoint, escortStation, goalState, met, goalsMet, bonusMet, repairing, dropDecoy, hullOf, newGame, newDrill, drillOf, nextStep, targetCount, upgrade, canShoot, fire, launch, moveTorpedo, torpedoHits, leadBearing, aimBearing, step, stepBoat, touch, impact, shove, isSurfaced, swell, canLook, snorkeling, noticeRange, listening, hydrophone, onTarget, noteBearing, SECTOR, sectorOf, sectors };
   root.SIM = SIM;
   if (typeof module !== 'undefined') module.exports = SIM;

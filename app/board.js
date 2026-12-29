@@ -17,6 +17,7 @@
 
   function goalText(q) {
     if (q.type === 'visit') return T('goal_visit', { n: q.hold });
+    if (q.type === 'identify') return T('goal_identify', { n: q.ids.length });
     if (q.type === 'scan') return T('goal_scan', { ships: ships(q.ids) });
     if (q.ids) return T('goal_sinkIds', { ships: ships(q.ids) });
     return q.n === 1 ? T('goal_sink1') : T('goal_sink', { n: q.n });
@@ -38,7 +39,7 @@
     const q = game.plan.goals.find((x) => !SIM.met(game, x));
     if (!q) return { name: T('goalHome'), value: T('goalHomeValue') };
     const { have, need } = SIM.goalState(game, q);
-    return { name: T({ sink: 'sunk', scan: 'goalScan', visit: 'goalVisit' }[q.type]), value: `${have}/${need}` };
+    return { name: T({ sink: 'sunk', scan: 'goalScan', identify: 'goalIdentify', visit: 'goalVisit' }[q.type]), value: `${have}/${need}` };
   }
 
   function create(ui) {
