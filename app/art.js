@@ -84,20 +84,23 @@
     w = Math.round(w); const id = `${w}/${seed}/${tones[0]}`, h = Math.ceil(w * 0.4) + 4;
     if (!clouds.has(id)) {
       if (clouds.size > 70) clouds.clear();
-      const c = layer(w, h), k = c.getContext('2d'), base = h - 4, puffs = [], top = shade(tones[0], 0.45);
+      const c = layer(w, h), k = c.getContext('2d'), base = h - 4, puffs = [], top = shade(tones[0], 0.45), form = layer(w, h), fk = root.RELIEF && form.getContext('2d');
       const n = 7 + Math.floor(hash(seed + 3) * 5), peak = 0.3 + hash(seed) * 0.4;
       for (let i = 0; i < n; i++) { const u = (i + 0.5) / n, lift = Math.max(0, 1 - Math.abs(u - peak) * 1.9), r = w * (0.075 + 0.1 * lift + 0.035 * hash(seed * 7 + i)); puffs.push([u * (w - r * 1.4) + r * 0.7, base - r * 0.55 - lift * w * 0.09 * hash(seed * 5 + i), r]); }
       for (let i = 0; i < 4; i++) { const r = w * (0.05 + 0.04 * hash(seed + i * 3)); puffs.push([w * (peak - 0.2 + i * 0.13), base - w * (0.13 + 0.09 * hash(seed + i)), r]); }
       for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
-        let best = -1, light = 0;
-        for (const [px, py, r] of puffs) { const dx = (i - px) / r, dy = (j - py) / r, q = dx * dx + dy * dy; if (q >= 1) continue; const z = Math.sqrt(1 - q), front = z * r + py * 0.5; if (front > best) { best = front; light = -dx * 0.45 - dy * 0.72 + z * 0.35; } }
+        let best = -1, light = 0, nx = 0, ny = 0;
+        for (const [px, py, r] of puffs) { const dx = (i - px) / r, dy = (j - py) / r, q = dx * dx + dy * dy; if (q >= 1) continue; const z = Math.sqrt(1 - q), front = z * r + py * 0.5; if (front > best) { best = front; light = -dx * 0.45 - dy * 0.72 + z * 0.35; nx = dx; ny = -dy; } }
         const edge = base + (hash(Math.floor(i / 6) + seed * 9) > 0.5 ? 1 : 0); if (best < 0 || j > edge) continue;
         const v = light * 0.75 + 0.2 - Math.pow(j / base, 3) * 0.55 + (BAYER[(j & 3) * 4 + (i & 3)] / 16 - 0.5) * 0.28;
         rect(k, i, j, 1, 1, v > 0.72 ? top : tones[v > 0.46 ? 0 : v > 0.2 ? 1 : v > -0.08 ? 2 : 3]);
+        if (fk) { fk.fillStyle = root.RELIEF.tone(nx, ny); fk.fillRect(i, j, 1, 1); }
       }
-      clouds.set(id, c);
+      c.form = form; clouds.set(id, c);
     }
-    g.drawImage(clouds.get(id), Math.round(x - w / 2), Math.round(y - h / 2));
+    const c = clouds.get(id), left = Math.round(x - w / 2), high = Math.round(y - h / 2);
+    g.drawImage(c, left, high);
+    root.RELIEF?.stamp(g, 'cloud' + id, c, left, high, undefined, { map: c.form, ambient: 0.43, gain: 0.26 }); // nur wo ein Licht gesetzt ist
   }
   // Schleierwolke: lange, dünne Streifen
   function streak(g, x, y, w, seed, color) {
@@ -217,6 +220,7 @@
   // Ein Bauteil mit Licht oben, Schatten hinten und Einzelheiten je nach Größe. px: Pixel pro Meter
   function part(g, x, y, w, h, c, style, px, dir) {
     const light = shade(c, 0.35), dark = shade(c, -0.3);
+    root.RELIEF?.part(x, y, w, h, style);
     if (style === 'r') {
       if (px < 0.8) return;
       const gap = Math.max(3, Math.round(2 * px));
@@ -249,10 +253,20 @@
       const left = x + Math.round((w - n * gap + gap - size) / 2);
       for (let i = 0; i < n; i++) {
         const lit = hash(i * 3 + rgb(c)[2]) > 0.45;
-        rect(g, left + i * gap, y + h * 0.3, size, size * 1.2, lit ? C.lamp : '#33505a');
+        rect(g, left + i * gap, y + h * 0.3, size, size * 1.2, lit ? C.lamp : '#33505a'); if (lit) root.RELIEF?.hole(left + i * gap, y + h * 0.3, size, size * 1.2); // leuchtet selbst
         if (size > 2) rect(g, left + i * gap, y + h * 0.3, size, 1, lit ? '#fff0bf' : '#5f8a90');
       }
     }
+  }
+
+  // Normale einer Zeile Bordwand: vorn läuft sie zum Bug hin herum, hinten zum Heck, unten zieht sie ein. Von nahem kommen Plattenstöße dazu.
+  function hullFace(relief, left, y, wide, up, top, dir, side, m, scale) {
+    if (top) return relief.face(left, y, wide, 1, 0, 0.8);
+    if (!side) return relief.round(left, y, wide, 1);
+    const tilt = m.sub ? up * 1.5 - 0.55 : 0.1 - (1 - up) * 0.45, seam = scale > 1.2 && Math.floor(up * m.deck / 2.2) !== Math.floor((up + 1 / (m.deck * scale)) * m.deck / 2.2) ? 0.45 : 0;
+    relief.face(left, y, wide, 1, 0, tilt + seam);
+    for (const [end, part, bend] of [[dir, 0.2, 0.75], [-dir, 0.12, 0.6]]) { const n = Math.min(6, Math.ceil(wide * part)); for (let i = 0; i < n; i++) { const step = wide * part / n; relief.face(end > 0 ? left + wide - (i + 1) * step : left + i * step, y, step, 1, end * bend * (1 - i / n), tilt + seam); } }
+    if (scale > 1.2 && !m.sub) for (let i = 1, gap = 7 * scale, row = Math.floor(up * m.deck / 2.2); i * gap < wide * 0.8; i++) { const at = left + wide * 0.1 + i * gap - (row % 2) * gap / 2; relief.face(at, y, 1, 1, 0.55, tilt); relief.face(at + 1, y, 1, 1, -0.55, tilt); }
   }
 
   // x: Mitte, y: Wasserlinie, scale: Pixel pro Meter, aspect: Kurs relativ zur Blickrichtung, still: ohne Rauch, für Tafeln
@@ -268,6 +282,9 @@
     }
     if (side && scale > 0.35) { g.globalAlpha = 0.55; for (const [a, ha, b, hb] of m.rig) line(g, x + dir * a * w, y - ha * scale, x + dir * b * w, y - hb * scale, '#3a3f45'); }
     g.globalAlpha = 1;
+    // Nebenher entsteht die Normal Map. Die Bordwand zeigt je nach Kurs etwas nach links oder rechts, das übernimmt das gedrehte Licht.
+    const relief = root.RELIEF, tall = Math.ceil(36 * scale) + 4, turn = side ? Math.round(Math.asin(Math.max(-0.95, Math.min(0.95, dir * Math.cos(aspect * Math.PI / 180)))) * 18 / Math.PI) * 10 : 0;
+    relief?.begin(g, ['ship', kind, length, w, deck, scale.toFixed(2), dir, side].join(), x - Math.ceil(w / 2) - 2, y - tall, w + 4, tall, relief.turned(relief.given || relief.DAYLIGHT, turn));
     for (const [px, pw, py, ph, c, style] of m.parts) {
       const cw = Math.max(1, Math.round((side ? pw : Math.min(0.8, pw * 4)) * w)), ch = Math.max(1, Math.round(ph * scale));
       part(g, x + Math.round((side ? dir * px : 0) * w - cw / 2), y - Math.round(py * scale) - ch, cw, ch, c, side || style !== 'g' ? style : '', scale, dir);
@@ -275,7 +292,7 @@
     // Vor- und Achterschiff liegen etwas höher als das Deck
     if (side && !m.sub && !m.fast && m.deck > 2) for (const [at, wide, high] of [[1, 0.14, 2.6], [-1, 0.1, 1.6]]) {
       const cw = Math.round(w * wide), h = Math.max(1, Math.round(high * scale)), left = dir * at > 0 ? x + Math.round(w / 2) - cw : x - Math.round(w / 2);
-      rect(g, left, y - deck - h, cw, h + 1, m.side); rect(g, left, y - deck - h, cw, 1, shade(m.side, 0.35));
+      rect(g, left, y - deck - h, cw, h + 1, m.side); rect(g, left, y - deck - h, cw, 1, shade(m.side, 0.35)); relief?.face(left, y - deck - h, cw, h + 1, dir * at * 0.35, -0.1); relief?.face(left, y - deck - h, cw, 1, 0, 0.8);
     }
     const lighter = shade(m.side, 0.18), darker = shade(m.side, -0.25), keel = m.sub ? darker : shade(C.redDark, -0.1);
     for (let r = 0; r < deck; r++) {
@@ -287,6 +304,7 @@
       } else { const cut = Math.round(w * 0.16 * (m.sub ? up * up : (1 - up) * (1 - up))); left = x - Math.round(w / 2) + cut; wide = w - cut * 2; }
       const top = r === deck - 1 && deck > 2;
       rect(g, left, y - 1 - r, wide, 1, top ? m.trim : deck > 4 && up < 0.2 ? keel : up > 0.72 ? lighter : m.side);
+      if (relief) hullFace(relief, left, y - 1 - r, wide, up, top, dir, side, m, scale);
       // Schatten zum Heck hin, gerastert
       if (!top && deck > 5 && up >= 0.2) for (let i = 0; i < wide * 0.16; i++) if (BAYER[(r % 4) * 4 + (i % 4)] / 16 > i / (wide * 0.16)) rect(g, dir > 0 ? left + i : left + wide - 1 - i, y - 1 - r, 1, 1, darker);
     }
@@ -301,6 +319,7 @@
         if (m.rust) for (let i = 0; i < 9; i++) rect(g, x + (hash(i + 3) - 0.5) * w * 0.8, y - deck * 0.85, 1, deck * (0.15 + 0.35 * hash(i + 40)), '#8a4b34');
       }
     }
+    relief?.end();
     if (side && m.deck > 2 && !m.sub && scale > 0.5) { // Flagge am Heck
       const fx = x - dir * w * 0.485, fy = y - deck - 7 * scale, fw = Math.max(3, Math.round(4.5 * scale)), fh = Math.max(2, Math.round(2.6 * scale));
       rect(g, fx, fy, 1, 6 * scale, WOOD);

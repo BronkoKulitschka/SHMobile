@@ -98,6 +98,7 @@ Texte und Bilder für den Store liegen in `store/`, die Datenschutzerklärung in
 | `app/career.js` | Sterne, Ansehen, Ränge und Ausbauten |
 | `app/board.js` | Tafeln für Karriere, Werft, Besprechung und Ergebnis |
 | `app/art.js` | Palette und im Code gezeichnete Pixelgrafik |
+| `app/relief.js` | Normal Maps und Licht für Schiffe, Boote, Wolken, Küste, Räume, Tisch und Menü (WebGL 2) |
 | `app/fleet.js` | Schnittbilder und Modelle aller spielbaren Boote und Schiffe |
 | `app/scenes.js` | Szenenbilder, Porträts, Abzeichen und Symbole |
 | `app/normals.js` | Wasser mit Normal Maps auf der Grafikkarte (WebGL 2) |

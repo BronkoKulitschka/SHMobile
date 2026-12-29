@@ -248,7 +248,9 @@
   function bow(g, x, sea, t) {
     const y = Math.round(sea - BOW.water + Math.sin(t * 1.2) * 1.6), base = y + BOW.water - Math.round(sheer(96)) + 2; x = Math.round(x);
     for (const [at, cap] of [[103, C.bone], [110, C.ink]]) { const nod = Math.sin(t * 0.8 + at) > 0.8 ? 1 : 0; rect(g, x + at, base - 55 + nod, 4, 3, '#e8b48c'); rect(g, x + at - 1, base - 57 + nod, 6, 2, cap); rect(g, x + at - 1, base - 52 + nod, 6, 4, '#e8b23c'); }
-    g.drawImage(still('bow', BOW.w, BOW.h, (k) => { bowTower(k); bowHull(k); }), x, y);
+    g.drawImage(still('bow', BOW.w, BOW.h, (k) => { bowTower(k); bowHull(k); root.RELIEF?.bake(k, [{ x: -0.8, y: 0.3, z: 0.52, color: '#f8c48c', power: 0.9 }, { x: 0.35, y: 0.85, z: 0.4, color: '#8f98c4', power: 0.35 }], { ambient: 0.4, gain: 0.32, gloss: 0.1 }); }), x, y);
+    // Der Leuchtturm streift bei jeder Runde kurz das Boot
+    const flash = Math.round(Math.max(0, -Math.sin(t * 0.45)) ** 3 * 8) / 8; if (flash) root.RELIEF?.stamp(g, 'bow', still('bow', BOW.w, BOW.h), x, y, [{ x: 290, y: -70, z: 60, r: 120, color: C.lamp, power: flash }], { ambient: 0.5, gain: 0.28 });
     for (let i = 0; i < 9; i++) rect(g, x + 78 - i, base - 65 + Math.sin(i * 0.8 - t * 5) * 0.8, 1, 5, i > 2 && i < 6 ? C.bone : C.redLight); // Flagge am Funkmast
     // Spiegelung, Gischt am Bug und Schaum die Bordwand entlang
     for (let j = 0; j < 13; j++) for (let i = 6; i < 304; i += 2) if ((13 - j) / 13 * (0.25 + 0.5 * i / 304) > BAYER[(j & 3) * 4 + ((i >> 1) & 3)] / 16) rect(g, x + i + Math.sin(j * 1.1 + t * 1.6) * 2, sea + 2 + j, 2, 1, C.sea4);

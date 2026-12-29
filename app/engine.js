@@ -5,7 +5,7 @@
 (function (root) {
   const RAD = Math.PI / 180;
   const { C, BAYER, rect, disc, line, text, shade, hash } = ART;
-  const { clamp } = SIM, { plate, kept, cageLamp, notice, extinguisher, wrenches } = RADIO.kit;
+  const { clamp } = SIM, { lamplight, plate, kept, cageLamp, notice, extinguisher, wrenches } = RADIO.kit;
   const WALL = '#5a4640', STEEL = '#8d9a94', IRON = '#3f4d4b', GREEN = '#4c6354', BRASS = '#c08a3e', COPPER = '#a85f38', DARK = '#1b2426';
   const [TRIM0, TRIM1] = SIM.MACHINE.trim;
   // Wechselt nur das Bild: laufende Phasen, träge Zeiger, Reihenfolge der Lecks und Sicherungen
@@ -353,6 +353,7 @@
     const air = SIM.canLook(s), diesel = SIM.onDiesel(s), loads = SIM.charging(s);
     lever(g, q.drive, diesel ? 0 : 1, !air); label((q.drive.x0 + q.drive.x1) / 2, Math.min(q.drive.cy + 21, q.drive.y + q.drive.h - 4), T(diesel ? 'engDiesel' : 'engMotor'), 'steel lit');
     lever(g, q.mix, m.mix, !loads); label((q.mix.x0 + q.mix.x1) / 2, Math.min(q.mix.cy + 21, q.mix.y + q.mix.h - 4), T(!loads ? 'engNoLoad' : m.mix < 0.5 ? 'engToDrive' : m.mix > 0.5 ? 'engToLoad' : 'engBoth'), loads ? 'steel lit' : 'steel');
+    lamplight(g, W, H, kept('engine', W, H), t);
   }
 
   VIEWS.engine = draw;

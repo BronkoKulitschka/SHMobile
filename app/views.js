@@ -32,7 +32,7 @@
     if (now.rain) now.clouds = now.clouds.map((c) => mix(c, '#4a5568', now.rain * 0.4));
     return now;
   }
-  // Sonne und Mond als Lichtquellen für Wasser und Strahlen. Sie stehen so hoch, wie look() sie zeichnet. Bei Regen bleibt nur wenig Glanz.
+  // Sonne und Mond als Lichtquellen für Wasser, Strahlen und Normal Maps. Sie stehen so hoch, wie look() sie zeichnet. Bei Regen bleibt nur wenig Glanz.
   // f: Brennweite in Bildpunkten. Ergebnis: [Sonne, Mond] mit Peilung und Höhe in Grad
   function skylights(day, H, f) {
     const lamp = (bearing, high, color, power) => ({ bearing, up: Math.atan(high / f) / RAD, color, power: power * (1 - 0.85 * day.rain) });
@@ -185,7 +185,8 @@
     if (SIM.snorkeling(s)) ART.snorkel(g, x0, y0, b.type, water, t);
     // Auf Sehrohrtiefe fährt das Sehrohr so weit aus, dass es über die Wellen schaut
     const mast = b.depth > 13 ? 0 : Math.max(ART.SCOPE_OUT, ART.SCOPE_OUT + y0 + plan.water + 12 - water - (plan.scope || 0));
-    ART.boat(g, x0, y0, t, moving, mast, b.battery, b.type, b.color, s.suspicion || 0, b.maxHull ? 1 - b.hull / b.maxHull : 0, s.planeReady);
+    const paintBoat = () => ART.boat(g, x0, y0, t, moving, mast, b.battery, b.type, b.color, s.suspicion || 0, b.maxHull ? 1 - b.hull / b.maxHull : 0, s.planeReady);
+    if (root.RELIEF) RELIEF.lit(boatLights(plan, day, b.depth, W, sunX, (s.suspicion || 0) >= 0.4 && Math.floor(t * 3) % 2 === 1), paintBoat); else paintBoat();
     if (!top && moving) for (let i = 0; i < 18; i++) {
       const k = (t * 0.6 + i / 18) % 1, r = 1 + (i % 3) * 0.7, x = x0 + 8 - k * 56, y = y0 + plan.cy - k * 18 + Math.sin(i * 5) * 9;
       g.globalAlpha = 1 - k; disc(g, x, y, r, '#8fc0b2'); rect(g, x, y - r / 2, 1, 1, C.bone);
@@ -208,6 +209,13 @@
     }
     rain(g, W, water, t, day.rain);
     if (day.rain) for (let i = 0; i < 30 * day.rain; i++) { const n = Math.floor(t * 6 + i * 0.37), x = hash(n * 13 + i) * W; rect(g, x - 1, water - 1, 3, 1, C.bone); }
+  }
+  // Licht auf dem Schnittbild: oben Sonne oder Mond, mit der Tiefe schwächer, dazu in jedem Raum eine Lampe, bei Alarm rot
+  function boatLights(plan, day, depth, W, sunX, alarm) {
+    const reach = Math.round(Math.max(0.15, 1 - depth / 45) * (1 - 0.7 * day.rain) * 5) / 5, list = [];
+    if (day.sun > -0.3) list.push({ x: (sunX - W / 2) / W * 1.6, y: 0.7, z: 0.45, color: C.sun, power: Math.min(1, day.sun + 0.6) * reach }); else if (day.moon) list.push({ x: -0.5, y: 0.7, z: 0.45, color: '#b9c6e8', power: 0.6 * reach });
+    for (const [, x, w, dy = 0] of plan.rooms) list.push({ x: plan.cx + x + w / 2, y: plan.cy + dy - 8, z: 9, r: Math.round(w * 0.55), color: alarm ? '#ff5a3c' : C.lamp, power: alarm ? 0.9 : 0.6 });
+    return list;
   }
   const ridges = new Map();
   function ridgeStrip(color) {
@@ -337,6 +345,7 @@
       // Steg
       const px = Math.round(towerX - isle) - 12;
       rect(k, px, water - 5, 40, 2, '#8a6a4c'); rect(k, px, water - 5, 40, 1, '#b08a62'); for (let x = 2; x < 40; x += 9) rect(k, px + x, water - 7, 2, 11, '#4a3628');
+      root.RELIEF?.bake(k, [{ x: -0.8, y: 0.35, z: 0.5, color: '#f8c48c', power: 0.8 }, { x: towerX, y: lampY, z: 30, r: 60, color: C.lamp, power: 0.6 }], { ambient: 0.4, gain: 0.32 });
     }, water), 0, 0);
     for (let i = 0; i < 7; i++) { // Rauch aus den Schornsteinen
       const k = (t * 0.12 + i / 7) % 1, x = towerX + (i % 2 ? -36 : -68), y = water - land(x) - 24;
@@ -600,6 +609,7 @@
     line(g, b.x, b.y, b.x + Math.sin(a) * 34, b.y - Math.cos(a) * 34, C.ink, 2, 2);
     marker(g, b.x, b.y, s.boat.heading, C.paper, 12); marker(g, b.x, b.y, s.boat.heading, C.ink, 10, C.lamp);
     if (!fast) TABLE.tools(g, W, H);
+    { const sway = SIM.isSurfaced(s) ? 1 : 0.4; root.RELIEF?.room(g, W, H, [{ x: W * 0.47 + Math.sin(t * 0.7) * 24 * sway, y: H * 0.42 + Math.sin(t * 0.53 + 1) * 16 * sway, z: 70, r: Math.max(W, H) * 0.7, color: C.lamp, power: 0.8 }], { strength: 0.55, ambient: 0.37, gain: 0.18, gloss: 0 }); }
     TABLE.light(g, W, H, t, SIM.isSurfaced(s) ? 1 : 0.4);
     if (!fast) { TABLE.zoom(g, W, H, top); TABLE.lens(g, W, top); }
   }
@@ -644,6 +654,7 @@
     if (haze < 2 && p.foam) rect(g, x, horizon + 1, 1, haze ? 1 : 2, L.foam);
     // Nadelbäume auf dem Kamm
     if (p.tree >= 1 && haze < 2) rect(g, x, y - p.tree, 1, p.tree + 1, L.low);
+    if (ground) landForm(x, y, horizon, haze, p);
     rect(g, x, y, 1, h + 1, L.color); rect(g, x, y, 1, Math.max(1, h * 0.05), L.edge);
     if (h < 6) return;
     const fade = Math.ceil(h * 0.3); g.drawImage(fadeStrip(L.edge, fade), x & 3, 0, 1, fade, x, y, 1, fade);
@@ -657,6 +668,22 @@
     if (face > 2) { const c = L.rock; rect(g, x, horizon - face + 1, 1, face, p.crack > 0.75 ? shade(c, -0.3) : p.crack < 0.25 ? shade(c, 0.2) : c); rect(g, x, horizon - face + 1, 1, 1, shade(c, 0.4)); for (let j = 1; j < 4 && face > 10; j++) if (p.chips[j] !== null) rect(g, x, horizon - face * j / 4 + p.chips[j], 1, 1, shade(c, -0.25)); }
     rect(g, x, horizon - Math.max(1, h * 0.05) + 1, 1, Math.max(1, h * 0.05), L.shore);
   }
+  // Normal Map für dieselbe Spalte. Steigt der Kamm nach rechts an, zeigt der Hang nach links. Von nahem wölben sich darauf Baumkronen, 9 m breit.
+  // p.cell: Ort quer zum Blick in Kronenbreiten, p.crown: Kronenhöhe in Bildpunkten
+  let ground = null, slopes = [];
+  function landForm(x, y, horizon, haze, p) {
+    const q = slopes[haze] ||= { x: -9, h: 0, s: 0 }, near = q.x === x - 1, put = (top, high, nx, ny) => { if (high < 1) return; ground.fillStyle = RELIEF.tone(nx, ny); ground.fillRect(x, Math.round(top), 1, Math.round(high)); };
+    q.s = near ? q.s * 0.75 + SIM.clamp(p.h - q.h, -3, 3) * 0.25 : 0; q.x = x; q.h = p.h;
+    const lean = -q.s * 1.1, y2 = horizon - p.h2 + 1;
+    if (p.tree >= 1) put(y - p.tree, p.tree, lean, 0.25);
+    put(y, p.h * 0.25 + 1, lean, 0.65); put(y + p.h * 0.25, p.h * 0.75 + 1, lean, 0.4);
+    if (p.h2 > 2) { put(y2, p.h2 * 0.2 + 1, lean, 0.7); put(y2 + p.h2 * 0.2, p.h2 * 0.8 + 1, lean * 0.6, 0.3); }
+    if (p.crown >= 4) for (let j = 0, high = p.crown * 0.7; j * high < p.h; j++) {
+      const at = p.cell + (j % 2) / 2, u = at - Math.floor(at) - 0.5, r = hash(Math.floor(at) * 3 + j * 17), top = y + j * high + r * high * 0.4;
+      if (r > 0.25) { put(top, high * 0.45, lean + u * 0.5, 0.6); put(top + high * 0.45, high * 0.45, lean + u * 0.45, 0.2); }
+    }
+    if (p.face > 2) put(horizon - p.face + 1, p.face, (p.crack - 0.5) * 1.2, 0);
+  }
   const shores = {};
   function island(g, W, horizon, i, away, brg, half, f, low3, day) {
     const toX = (a) => W / 2 + Math.tan(SIM.clamp(SIM.angleDiff(a, scope.bearing), -80, 80) * RAD) * f;
@@ -669,7 +696,7 @@
       const h = Math.round(dome * (0.75 + 0.2 * Math.sin(u * 6 + i.seed) + 0.07 * Math.sin(u * 23 + i.seed * 3) + fine)), h2 = Math.round(dome * (0.42 + 0.14 * Math.sin(u * 9 + i.seed * 2) + 0.05 * Math.sin(u * 31 + i.seed) + fine));
       if (h < 1) continue;
       const cell = (u + 1) * cells, id = Math.floor(cell), v = hash(id + i.seed * 50), slim = 1 - Math.abs(cell - id - 0.5) * 1.8, rock = Math.sin(u * 11 + i.seed * 4) + 0.4 * Math.sin(u * 47 + i.seed);
-      landColumn(g, x, horizon, haze, low3, { h, h2, wet, foam: hash(Math.floor((u + 1) * cells * 0.7)) > 0.35,
+      landColumn(g, x, horizon, haze, low3, { h, h2, cell, crown: 9 * px, wet, foam: hash(Math.floor((u + 1) * cells * 0.7)) > 0.35,
         tree: v > 0.45 ? (5 + v * 8) * px * slim : 0, bush: hash(id + i.seed * 90) > 0.5 ? (3 + v * 5) * px * slim : 0,
         roll: 0.55 + 0.1 * Math.sin(u * 37 + i.seed) + 0.1 * hash(Math.floor(cell * 2)), face: Math.round(Math.min(h2, h) * SIM.clamp((rock - 0.35) * 0.9, 0, 0.62)), crack: hash(id * 3 + i.seed),
         chips: [0, 1, 2, 3].map((j) => (hash(id + j * 9) > 0.4 ? Math.sin(cell * 0.6 + j) * 2 : null)) });
@@ -708,7 +735,7 @@
         const { s, X, Y, top, hill, tx, ty } = spans[n], haze = hazeAt(s), px = f / Math.max(60, s), h = Math.max(1, Math.round(top * f)), h2 = Math.min(h, Math.round(hill * f * 0.8));
         // Bäume und Felsen hängen am Ort, nicht am Blick. Gezählt wird quer zur Blickrichtung, sonst würden sie breitgezogen.
         const cell = (Math.abs(dy) > Math.abs(dx) ? tx : ty) / 9, id = Math.floor(cell), v = hash(id), slim = 1 - Math.abs(cell - id - 0.5) * 1.8, foot = Math.floor(X / 12) + Math.floor(Y / 12) * 7, rock = Math.sin(X / 90 + Y / 130) + 0.4 * Math.sin(X / 31 - Y / 27);
-        landColumn(g, x, horizon, haze, low3, { h, h2, wet: n ? null : mix(LAND[haze].color, day.sea[1], 0.45), foam: !n && hash(foot) > 0.35,
+        landColumn(g, x, horizon, haze, low3, { h, h2, cell, crown: 9 * px, wet: n ? null : mix(LAND[haze].color, day.sea[1], 0.45), foam: !n && hash(foot) > 0.35,
           tree: v > 0.45 ? (5 + v * 8) * px * slim : 0, bush: hash(id + 90) > 0.5 ? (3 + v * 5) * px * slim : 0,
           roll: 0.55 + 0.1 * Math.sin(X / 25 + Y / 31) + 0.1 * hash(foot), face: Math.round(h2 * SIM.clamp((rock - 0.35) * 0.9, 0, 0.62)), crack: hash(foot * 3),
           chips: [0, 1, 2, 3].map((j) => (hash(foot + j * 9) > 0.4 ? Math.sin(cell * 0.6 + j) * 2 : null)) });
@@ -724,7 +751,10 @@
       shore.id = id; shore.top = Math.round(H / 2) + 8; shore.low = Math.round(H * 0.1);
       if (shore.c.width !== W || shore.c.height !== shore.top + 2 + shore.low) { shore.c.width = W; shore.c.height = shore.top + 2 + shore.low; }
       const k = shore.c.getContext('2d'); k.clearRect(0, 0, W, shore.c.height);
-      paint(k, shore);
+      const high = shore.c.height, lights = root.RELIEF?.ready() ? RELIEF.toward(skylights(day, H, f / scope.zoom), scope.bearing) : [];
+      if (lights.length) { shore.form = RELIEF.mold(W, high, shore.form); ground = shore.form.getContext('2d'); slopes = []; }
+      paint(k, shore); ground = null;
+      if (lights.length) RELIEF.bake(k, lights, { map: shore.form, ambient: 0.4, gain: 0.3 });
     }
     for (const q of [g, mask]) q?.drawImage(shore.c, 0, 0, W, shore.top + 2, 0, horizon - shore.top, W, shore.top + 2);
     for (let j = 0; j < shore.low; j += 3) g.drawImage(shore.c, 0, shore.top + 2 + j, W, 3, Math.round(Math.sin(t * 1.6 + j * 0.7) * (1 + j * 0.06)), horizon + 2 + j, W, 3);
@@ -762,9 +792,10 @@
     for (let i = from; i < to; i += wide) g.drawImage(tilt, i, top, wide, high, i, top + Math.round(drop - (i - x) * slope), wide, high);
   }
   // Gemeinsame Teile für Vor- und Achterschiff von der Brücke aus. half(v): halbe Deckbreite, v läuft vom Ende des Schiffs (0) zum Betrachter (1)
-  function deckLook(b, H) {
+  function deckLook(b, H, brg, lamps) {
     const ship = ART.planOf(b.type).surface, c = ship ? '#a08a5b' : '#7d958b';
-    return { ship, c, high: Math.min(110, Math.round(H * 0.22)), wide: ship ? 100 : 72, light: shade(c, 0.25), dark: shade(c, -0.22), deep: shade(c, -0.45), flank: ship ? '#5d6f72' : C.hullDark };
+    const lights = root.RELIEF?.ready() ? RELIEF.toward(lamps, brg, { floor: true, step: 15 }) : null;
+    return { lights, sign: lights ? lights.map((q) => q.x.toFixed(2) + q.y.toFixed(2) + q.power).join() : '', ship, c, high: Math.min(110, Math.round(H * 0.22)), wide: ship ? 100 : 72, light: shade(c, 0.25), dark: shade(c, -0.22), deep: shade(c, -0.45), flank: ship ? '#5d6f72' : C.hullDark };
   }
   function deckHull(g, key, d, x, top, half, variant) {
     const { ship, high, wide, c, light, dark, deep, flank } = d, span = wide + 14, hull = cached(key, span * 2, high + 6, (g) => {
@@ -780,7 +811,8 @@
         for (let i = Math.round(w * 0.3); i < w; i++) if (BAYER[(at & 3) * 4 + ((x + i) & 3)] / 16 < (i / w - 0.4) * 0.8) rect(g, x + i, at, 1, 1, dark); // Schatten rechts
         rect(g, x - w, at, 2, 1, light); rect(g, x + w - 2, at, 2, 1, deep);
       }
-    }, variant);
+      if (d.lights) RELIEF.bake(g, d.lights, { ambient: 0.4, gain: 0.3, strength: 0.7, gloss: 0.15 });
+    }, variant + d.sign);
     g.drawImage(hull, x - span, top);
   }
   // Relingstützen mit Draht, zum Betrachter hin höher
@@ -800,9 +832,9 @@
   }
   // Blick über das eigene Vorschiff, sobald man Richtung Bug schaut
   // tone: Kennung der Einfärbung, bei jeder Änderung wird das feste Bild neu gezeichnet
-  function foredeck(g, W, H, toX, inFront, b, t, tone) {
+  function foredeck(g, W, H, toX, inFront, b, t, tone, lamps) {
     if (!inFront(b.heading)) return;
-    const d = deckLook(b, H), { high, wide, deep } = d, x = Math.round(toX(b.heading)), top = H - high + Math.round(Math.sin(t * 0.9) * 3), speed = SIM.clamp(Math.abs(b.speed) / 8, 0, 1);
+    const d = deckLook(b, H, b.heading, lamps), { high, wide, deep } = d, x = Math.round(toX(b.heading)), top = H - high + Math.round(Math.sin(t * 0.9) * 3), speed = SIM.clamp(Math.abs(b.speed) / 8, 0, 1);
     const half = (v) => Math.round(wide * Math.pow(Math.max(0, v), 0.62));
     // Bugwelle: Schaum läuft beiderseits nach hinten auseinander
     for (let i = 0; i < 46; i++) {
@@ -822,10 +854,10 @@
     if (b.type === 'speedboat') for (const side of [-1, 1]) { const q = x + side * 40, y = top + high * 0.45; rect(g, q - 7, y, 14, high * 0.6, '#3d5550'); rect(g, q - 6, y, 11, high * 0.6, '#4d6863'); rect(g, q - 6, y, 3, high * 0.6, C.hullLight); for (const o of [0.2, 0.42]) rect(g, q - 7, y + high * o, 14, 2, C.ink); disc(g, q, y, 6, C.ink); disc(g, q, y, 5, C.redDark); disc(g, q - 1, y - 1, 3, C.red); rect(g, q - 2, y - 3, 2, 1, C.redLight); }
   }
   // Blick zurück über das eigene Achterschiff. U-Boote laufen hinten spitz zu, Schiffe enden mit einem breiten Heckspiegel
-  function afterdeck(g, W, H, toX, inFront, b, t, tone, aircraft) {
+  function afterdeck(g, W, H, toX, inFront, b, t, tone, aircraft, lamps) {
     const back = (b.heading + 180) % 360;
     if (!inFront(back)) return;
-    const d = deckLook(b, H), { ship, high, wide, deep } = d, x = Math.round(toX(back)), top = H - high + Math.round(Math.sin(t * 0.9 + 2) * 3), speed = SIM.clamp(Math.abs(b.speed) / 8, 0, 1);
+    const d = deckLook(b, H, back, lamps), { ship, high, wide, deep } = d, x = Math.round(toX(back)), top = H - high + Math.round(Math.sin(t * 0.9 + 2) * 3), speed = SIM.clamp(Math.abs(b.speed) / 8, 0, 1);
     const blunt = { speedboat: 0.62, corvette: 0.5, trawler: 0.56 }[b.type], half = (v) => Math.round(wide * (blunt ? blunt + (1 - blunt) * Math.pow(Math.max(0, v), 0.8) : 0.05 + 0.95 * Math.pow(Math.max(0, v), 0.72)));
     const at = (v) => Math.round(top + high * v), box = (cx, y, w, h, c) => { rect(g, cx - w / 2, y - h, w, h, c); rect(g, cx - w / 2, y - h, w, 1, shade(c, 0.35)); rect(g, cx + w / 2 - 2, y - h + 1, 2, h - 1, shade(c, -0.3)); };
     const barrel = (cx, y, c) => { rect(g, cx - 5, y - 13, 10, 13, C.ink); rect(g, cx - 4, y - 12, 8, 11, c); rect(g, cx - 4, y - 12, 2, 11, shade(c, 0.35)); rect(g, cx + 2, y - 12, 2, 11, shade(c, -0.3)); rect(g, cx - 4, y - 9, 8, 1, C.ink); rect(g, cx - 4, y - 4, 8, 1, C.ink); };
@@ -913,7 +945,9 @@
     if (!canvas || canvas.width !== W || canvas.height !== high) canvas = layer(W, high);
     g = canvas.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, over.y);
     const mask = BEAMS.open('look', W, high, over.y); // was Sonne und Mond verdeckt
-    const cover = (...q) => { cloud(g, ...q); if (mask) { mask.globalAlpha = 0.85; cloud(mask, ...q); mask.globalAlpha = 1; } };
+    // Für die Normal Maps zählt die Höhe ohne Vergrößerung, sonst änderte sich das Licht auf Schiffen beim Zoomen
+    const daylight = skylights(day, H, f / scope.zoom), litAt = (brg, draw) => (root.RELIEF ? RELIEF.lit(RELIEF.toward(daylight, brg), draw) : draw());
+    const cover = (brg, ...q) => { litAt(brg, () => cloud(g, ...q)); if (mask) { mask.globalAlpha = 0.85; cloud(mask, ...q); mask.globalAlpha = 1; } };
     const middle = W / 2, toX = (brg) => middle + Math.tan(SIM.clamp(SIM.angleDiff(brg, scope.bearing), -80, 80) * RAD) * f;
     const inFront = (brg, margin = 0) => Math.abs(SIM.angleDiff(brg, scope.bearing)) < 40 + margin;
     rect(g, 0, -over.y, W, over.y, day.sky[0]);
@@ -929,12 +963,12 @@
     const far = day.clouds.map((c, i) => mix(c, day.sky[4], 0.45 + i * 0.06)); // Wolkenbank am Horizont, im Dunst blasser
     for (let i = 0; i < 30; i++) {
       const brg = i * 12 + hash(i + 40) * 9 + s.time * 0.002; if (!inFront(brg)) continue;
-      const wide = (26 + hash(i + 50) * 46) * Math.sqrt(scope.zoom); cover(toX(brg), horizon - wide * 0.17 - H * 0.03 * hash(i + 60), wide, 30 + i % 7, far);
+      const wide = (26 + hash(i + 50) * 46) * Math.sqrt(scope.zoom); cover(i * 12, toX(brg), horizon - wide * 0.17 - H * 0.03 * hash(i + 60), wide, 30 + i % 7, far);
     }
     for (let i = 0; i < 18; i++) {
       const brg = i * 20 + Math.sin(i * 9) * 8 + s.time * 0.004;
       if (!inFront(brg)) continue;
-      cover(toX(brg), horizon - H * (0.14 + 0.2 * Math.abs(Math.sin(i * 4))), (44 + (i % 4) * 22) * Math.sqrt(scope.zoom), i, day.clouds);
+      cover(i * 20, toX(brg), horizon - H * (0.14 + 0.2 * Math.abs(Math.sin(i * 4))), (44 + (i % 4) * 22) * Math.sqrt(scope.zoom), i, day.clouds);
     }
     for (let i = 0; i < 9; i++) { // Schleierwolken dicht über dem Horizont
       const brg = i * 40 + 13 + hash(i) * 20; if (inFront(brg, 10)) streak(g, toX(brg), horizon - H * (0.045 + 0.05 * hash(i + 4)), (70 + hash(i + 8) * 90) * Math.sqrt(scope.zoom), i, day.clouds[i % 2 + 1]);
@@ -1005,11 +1039,11 @@
         if (age > SIM.SINK_SECONDS) continue;
         const aspect = SIM.angleDiff(x.heading, brg), sx = toX(brg);
         if (hit && !clear(hit, th.d, sx, d.length * k * 0.6)) continue;
-        const steps = veil(day, SIM.clamp(th.d / 4500, 0, 1), !!s.arcade), show = age ? null : afloat(g, W, d, x.low, sx, base, k, aspect, t, steps);
+        const steps = veil(day, SIM.clamp(th.d / 4500, 0, 1), !!s.arcade), show = age ? null : litAt(brg, () => afloat(g, W, d, x.low, sx, base, k, aspect, t, steps));
         g.save(); g.beginPath();
         if (hit) open(g, hit, th.d, Math.round(base), -over.y); else g.rect(0, -over.y, W, Math.round(base) + over.y);
         g.clip();
-        if (age) sinkingShip(g, W, H, d, sx, base, k, aspect, t, age / SIM.SINK_SECONDS, steps); else { show(); if (mask && !hit) show(mask); }
+        if (age) litAt(brg, () => sinkingShip(g, W, H, d, sx, base, k, aspect, t, age / SIM.SINK_SECONDS, steps)); else { show(); if (mask && !hit) show(mask); }
         // Sucht ein Begleitboot im Dunkeln nach dir, leuchtet sein Scheinwerfer dorthin, wo es dich vermutet
         if (!age && !x.low && !s.arcade && day.stars > 0.3 && SIM.isEscort(x.id) && s.suspicion > 0.4 && s.lastKnown) searchlight(x.x, x.y, 17, SIM.bearing(x, s.lastKnown) + 13 * Math.sin(t * 0.55 + d.length + x.id.length * 2), Math.min(900, SIM.dist(x, s.lastKnown) + 120), 3.2, day.stars);
         g.restore();
@@ -1085,11 +1119,11 @@
     for (let x = 0, from = 0; x < W; x++) if (x + 1 === W || drop(x + 1) !== drop(from)) { g.drawImage(canvas, over.x + Math.round(swing) + from, over.y - drop(from), x + 1 - from, H, from, 0, x + 1 - from, H); from = x + 1; }
     const aboard = (brg) => toX(brg) - over.x, onScale = (brg) => aboard(brg) - swing; // Das eigene Deck schwankt mit dem Blick, die Peilskala zeigt die Außenwelt
     rain(g, W, H, t, day.rain);
-    if (glass) g.drawImage(cached('glasses', W, H, binoculars), 0, 0);
+    if (glass) g.drawImage(cached('glasses', W, H, (k, w, h) => { binoculars(k, w, h); root.RELIEF?.bake(k, RELIEF.DAYLIGHT, { ambient: 0.34, gloss: 0.12 }); }), 0, 0);
     else if (surfaced) {
       tinted(veil(day, 0, !!s.arcade), () => {
-        foredeck(g, W, H, aboard, inFront, b, t, day.step + (s.arcade ? 'a' : ''));
-        afterdeck(g, W, H, aboard, inFront, b, t, day.step + (s.arcade ? 'a' : ''), s.planeReady);
+        foredeck(g, W, H, aboard, inFront, b, t, day.step + (s.arcade ? 'a' : ''), daylight);
+        afterdeck(g, W, H, aboard, inFront, b, t, day.step + (s.arcade ? 'a' : ''), s.planeReady, daylight);
         // Reling, Rettungsring und Deck
         const y = H - 40 + Math.round(Math.sin(t * 0.9) * 4);
         for (let x = 16; x < W; x += 52) { rect(g, x, y - 2, 4, 40, C.boneDark); rect(g, x, y - 2, 1, 40, C.bone); rect(g, x + 3, y - 2, 1, 40, '#8f8569'); rect(g, x - 1, y - 3, 6, 3, C.bone); }
@@ -1102,6 +1136,7 @@
       g.drawImage(cached('mask', W, H, (k) => {
         const r = Math.min(W, H) / 2 - 6, ry = Math.min(H / 2 - 6, r * 1.25), rx = Math.min(W / 2 - 6, r * 1.25);
         housing(k, W, H, (x, y) => { const v = Math.hypot((x - W / 2) / rx, (y - H / 2) / ry); return [(v - 1) * rx, v >= 1 ? 9 : (v - 0.955) / 0.06, x - W / 2, y - H / 2]; }, [C.red, C.redDark, C.redLight]);
+        root.RELIEF?.bake(k, RELIEF.DAYLIGHT, { ambient: 0.34, gloss: 0.12 });
       }), 0, 0);
     }
     const mx = Math.round(W / 2), my = Math.round(H / 2), aim = s.aim, ok = aim && aim.close;
@@ -1172,6 +1207,7 @@
       for (let a = 0; a < 360; a += 5) { const r = a % 45 ? (a % 15 ? 48 : 46) : 43; line(k, x(a * RAD, r), y(a * RAD, r), x(a * RAD, 51), y(a * RAD, 51), a % 15 ? C.boneDark : C.ink, 0, a % 45 ? 1 : 2); }
       ring(k, c, c, 25, C.paper2, 6);
       text(k, 'N', c, 23, C.red, 2); text(k, 'S', c, 92, C.ink, 2); text(k, 'W', 26, 57, C.ink, 2); text(k, I18N.lang === 'de' ? 'O' : 'E', 99, 57, C.ink, 2);
+      root.RELIEF?.bake(k, [{ x: 30, y: 20, z: 50, r: 110, color: C.lamp, power: 0.8 }], { gain: 0.32, gloss: 0.15, strength: 1.3 });
     }), 0, 0);
     const o = b.targetHeading * RAD;
     line(g, c, c, x(o, 46), y(o, 46), C.redLight, 3, 2);

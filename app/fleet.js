@@ -266,6 +266,7 @@
       for (let i = 13; i >= 0; i--) { const age = time * (spinning ? 4.2 : 2.1), k = (i + age % 1) / 14, n = Math.floor(age) - i; puff(g, cx + fx - k * 52, cy + p.deck - fy - 2 - k * 30 + Math.sin(n + k * 5) * 2, 3 + k * 7, k, ART.SMOKE, n); }
     }
     g.drawImage(drawn(type, color), ox, oy);
+    root.RELIEF?.stamp(g, 'hull' + type + color, drawn(type, color), ox, oy, undefined, { ambient: 0.43, gain: 0.3, strength: 0.8, gloss: 0.08 });
     p.rooms.forEach(([kind, x, w, dy = 0], n) => {
       const r = ROOMS[kind], l = cx + x + 2, y = cy + dy, iw = w - 4;
       if (r.live) r.live(g, l, y, iw, time + n * 1.7, spinning, battery);
