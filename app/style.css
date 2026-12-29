@@ -15,7 +15,7 @@ button:active { box-shadow: inset 0 4px 0 #0003; }
 canvas { display: block; image-rendering: pixelated; touch-action: none; }
 #sheet canvas { touch-action: auto; } /* Bilder auf Tafeln dürfen das Scrollen nicht aufhalten */
 
-#game { position: relative; height: 100dvh; max-width: 560px; margin: auto; display: grid; grid-template-rows: auto minmax(0, 1fr) auto auto; background: var(--red); }
+#game { position: relative; height: calc(100dvh / var(--ui, 1)); max-width: 560px; margin: auto; display: grid; grid-template-rows: auto minmax(0, 1fr) auto auto; background: var(--red); }
 header { display: flex; gap: 10px; align-items: center; padding: 6px 8px; }
 .stat { font-size: 17px; }
 .stat b { display: block; font-size: 22px; line-height: .8; font-weight: 400; }
@@ -314,3 +314,40 @@ button { box-shadow: inset 0 -4px 0 #0003, inset 0 2px 0 #fff3, inset 2px 0 0 #f
 .sketch { position: sticky; top: 0; z-index: 1; padding: 6px; margin-bottom: 8px; background: #f3e8cf; color: #2b2a22; box-shadow: 0 4px 0 #0005; }
 .sketch p { font-size: .84em; }
 .book #sheetTitle { font-size: clamp(26px, 9vw, 40px); }
+
+/* Große Bildschirme: app/screen.js setzt --ui und die Klassen. scaled vergrößert die ganze Oberfläche */
+.scaled { overflow: hidden; }
+.scaled body { width: calc(100vw / var(--ui)); height: calc(100dvh / var(--ui)); transform: scale(var(--ui)); transform-origin: 0 0; }
+/* Desktop: links das Bild, rechts die Bedienung mit großem Kompass */
+.desktop #game { max-width: none; grid-template: auto auto minmax(0, 1fr) / minmax(0, 1fr) 340px; }
+.desktop header { grid-area: 1 / 2; }
+.desktop #stage { grid-area: 1 / 1 / 4 / 2; }
+.desktop #overview { grid-area: 2 / 2; }
+.desktop #controls { grid-area: 3 / 2; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 20px; padding: 16px 14px; }
+.desktop .dial { display: grid; justify-items: center; }
+.desktop .fast .dial { display: none; }
+.desktop #dial { width: 248px; height: 248px; }
+.desktop .dial p { font-size: 24px; }
+.desktop .orders { gap: 8px; font-size: 22px; }
+.desktop #depth button { min-height: 52px; }
+.desktop #bottom { max-width: 640px; }
+.desktop .table #bottom, .desktop .bay.low #bottom { max-width: none; }
+.desktop #message { font-size: 21px; }
+/* Die wichtigsten Tasten unten in der Leiste, nur wo es eine Maus gibt */
+#keys { display: none; }
+@media (hover: hover) and (pointer: fine) {
+  .desktop #controls { grid-template-rows: auto auto minmax(0, 1fr); align-content: stretch; }
+  .desktop #keys { display: block; align-self: end; font-size: 18px; line-height: 1.2; white-space: pre-line; color: #e8c9a8; }
+}
+/* Tafeln stehen als Fenster in der Mitte */
+.desktop #sheet { place-items: center; background: #0b181b99; }
+.desktop #sheet > div { width: min(640px, 100% - 48px); max-height: calc(100% - 48px); }
+.desktop #menu { padding: 36px 24px 24px; }
+.desktop #menuPanel { max-width: 800px; }
+.desktop #menuButtons { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.desktop #menuTitle { font-size: 88px; }
+@media (hover: hover) {
+  button:not(:disabled):hover { filter: brightness(1.14); }
+  .desktop [data-station=look] #view, .desktop [data-station=sea].fast #view { cursor: grab; }
+  .desktop [data-station=look] #view:active { cursor: grabbing; }
+}
