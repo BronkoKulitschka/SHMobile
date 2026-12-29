@@ -746,19 +746,13 @@
     const wide = Math.min(8, Math.max(1, Math.floor(1 / Math.max(0.01, Math.abs(slope))))), top = Math.max(0, Math.floor(base - 75 * k)), high = Math.min(H, Math.ceil(base) + 2) - top;
     for (let i = from; i < to; i += wide) g.drawImage(tilt, i, top, wide, high, i, top + Math.round(drop - (i - x) * slope), wide, high);
   }
-  // Blick über das eigene Vorschiff, sobald man Richtung Bug schaut
-  // tone: Kennung der Einfärbung, bei jeder Änderung wird das feste Bild neu gezeichnet
-  function foredeck(g, W, H, toX, inFront, b, t, tone) {
-    if (!inFront(b.heading)) return;
-    const p = ART.planOf(b.type), ship = p.surface, x = Math.round(toX(b.heading)), high = Math.min(110, Math.round(H * 0.22)), top = H - high + Math.round(Math.sin(t * 0.9) * 3), wide = ship ? 100 : 72, half = (v) => Math.round(wide * Math.pow(Math.max(0, v), 0.62));
-    const c = ship ? '#a08a5b' : '#7d958b', light = shade(c, 0.25), dark = shade(c, -0.22), deep = shade(c, -0.45), flank = ship ? '#5d6f72' : C.hullDark, speed = SIM.clamp(Math.abs(b.speed) / 8, 0, 1);
-    // Bugwelle: Schaum läuft beiderseits nach hinten auseinander
-    for (let i = 0; i < 46; i++) {
-      const side = i % 2 ? 1 : -1, q = (t * (0.35 + speed * 0.5) + hash(i)) % 1, out = 6 + q * (10 + 30 * speed) * hash(i + 7);
-      rect(g, x + side * (half(q) + out), top + 4 + q * high, 3 + 9 * q, 1, i % 3 ? C.foam : C.bone);
-    }
-    if (speed > 0.15) for (let i = 0; i < 16; i++) { const side = i % 2 ? 1 : -1, q = (t * 1.1 + i / 16) % 1; puff(g, x + side * (4 + half(q * 0.6)), top + 6 + q * high * 0.55 - Math.sin(q * 3.1) * 16 * speed, 3 + 7 * q * speed, 0.15 + q * 0.85, ART.SPRAY, i); }
-    const span = wide + 14, hull = cached('foredeck', span * 2, high + 6, (g) => {
+  // Gemeinsame Teile für Vor- und Achterschiff von der Brücke aus. half(v): halbe Deckbreite, v läuft vom Ende des Schiffs (0) zum Betrachter (1)
+  function deckLook(b, H) {
+    const ship = ART.planOf(b.type).surface, c = ship ? '#a08a5b' : '#7d958b';
+    return { ship, c, high: Math.min(110, Math.round(H * 0.22)), wide: ship ? 100 : 72, light: shade(c, 0.25), dark: shade(c, -0.22), deep: shade(c, -0.45), flank: ship ? '#5d6f72' : C.hullDark };
+  }
+  function deckHull(g, key, d, x, top, half, variant) {
+    const { ship, high, wide, c, light, dark, deep, flank } = d, span = wide + 14, hull = cached(key, span * 2, high + 6, (g) => {
       const x = span, top = 0;
       for (let y = 0; y < high + 6; y++) {
         const v = y / high, w = half(v), wall = Math.round(9 * v), at = top + y, near = 1 / Math.max(0.05, v);
@@ -771,27 +765,108 @@
         for (let i = Math.round(w * 0.3); i < w; i++) if (BAYER[(at & 3) * 4 + ((x + i) & 3)] / 16 < (i / w - 0.4) * 0.8) rect(g, x + i, at, 1, 1, dark); // Schatten rechts
         rect(g, x - w, at, 2, 1, light); rect(g, x + w - 2, at, 2, 1, deep);
       }
-    }, b.type + tone);
+    }, variant);
     g.drawImage(hull, x - span, top);
-    // Relingstützen mit Draht, nach hinten höher
+  }
+  // Relingstützen mit Draht, zum Betrachter hin höher
+  function deckRails(g, d, x, top, half, steps) {
     let last = null;
-    for (const v of [0.06, 0.16, 0.3, 0.48, 0.7, 0.95]) {
-      const w = half(v) - 1, y = top + v * high, tall = 5 + 15 * v;
+    for (const v of steps) {
+      const w = half(v) - 1, y = top + v * d.high, tall = 5 + 15 * v;
       for (const side of [-1, 1]) { rect(g, x + side * w, y - tall, v > 0.4 ? 2 : 1, tall, C.boneDark); if (last) line(g, x + side * last[0], last[1], x + side * w, y - tall, side < 0 ? C.bone : C.boneDark); }
       last = [w, y - tall];
     }
+  }
+  function deckGun(g, x, y, deep) {
+    disc(g, x, y + 7, 17, deep); disc(g, x, y + 5, 16, C.hullDark); disc(g, x, y + 4, 13, C.hull);
+    for (let i = 0; i < 34; i++) { const w = 1 + Math.round(i / 12); rect(g, x - w, y - 34 + i, w * 2 + 1, 1, C.ink); rect(g, x - w + 1, y - 34 + i, 1, 1, C.hullLight); } rect(g, x - 3, y - 36, 7, 4, C.ink); rect(g, x - 2, y - 35, 2, 1, C.hullLight);
+    rect(g, x - 13, y - 8, 27, 15, C.ink); rect(g, x - 12, y - 7, 25, 13, C.hullDark); rect(g, x - 12, y - 7, 25, 2, C.hullLight); rect(g, x + 8, y - 5, 5, 11, shade(C.hullDark, -0.3)); rect(g, x - 4, y - 5, 9, 9, C.ink); rect(g, x - 3, y - 4, 7, 7, '#8a6226'); rect(g, x - 3, y - 4, 7, 1, C.lamp);
+    for (const side of [-1, 1]) { disc(g, x + side * 17, y + 1, 4, C.ink); disc(g, x + side * 17, y + 1, 3, C.red); rect(g, x + side * 17, y + 1, 1, 1, C.lamp); }
+  }
+  // Blick über das eigene Vorschiff, sobald man Richtung Bug schaut
+  // tone: Kennung der Einfärbung, bei jeder Änderung wird das feste Bild neu gezeichnet
+  function foredeck(g, W, H, toX, inFront, b, t, tone) {
+    if (!inFront(b.heading)) return;
+    const d = deckLook(b, H), { high, wide, deep } = d, x = Math.round(toX(b.heading)), top = H - high + Math.round(Math.sin(t * 0.9) * 3), speed = SIM.clamp(Math.abs(b.speed) / 8, 0, 1);
+    const half = (v) => Math.round(wide * Math.pow(Math.max(0, v), 0.62));
+    // Bugwelle: Schaum läuft beiderseits nach hinten auseinander
+    for (let i = 0; i < 46; i++) {
+      const side = i % 2 ? 1 : -1, q = (t * (0.35 + speed * 0.5) + hash(i)) % 1, out = 6 + q * (10 + 30 * speed) * hash(i + 7);
+      rect(g, x + side * (half(q) + out), top + 4 + q * high, 3 + 9 * q, 1, i % 3 ? C.foam : C.bone);
+    }
+    if (speed > 0.15) for (let i = 0; i < 16; i++) { const side = i % 2 ? 1 : -1, q = (t * 1.1 + i / 16) % 1; puff(g, x + side * (4 + half(q * 0.6)), top + 6 + q * high * 0.55 - Math.sin(q * 3.1) * 16 * speed, 3 + 7 * q * speed, 0.15 + q * 0.85, ART.SPRAY, i); }
+    deckHull(g, 'foredeck', d, x, top, half, b.type + tone);
+    deckRails(g, d, x, top, half, [0.06, 0.16, 0.3, 0.48, 0.7, 0.95]);
     // Bugflagge, Poller und Luke
     rect(g, x - 1, top - 15, 1, 18, C.bone); rect(g, x, top - 15, 1, 18, C.boneDark); for (let i = 0; i < 10; i++) rect(g, x + 1 + i, top - 15 + Math.sin(i * 0.7 - t * 5) * (i * 0.12), 1, 6, i % 6 < 4 ? b.color || C.red : shade(b.color || C.red, 0.2));
     for (const side of [-1, 1]) { const y = top + high * 0.24, q = x + side * half(0.24) * 0.66; rect(g, q - 2, y - 4, 4, 5, C.ink); rect(g, q - 2, y - 4, 4, 1, C.hullLight); }
     disc(g, x, top + high * 0.3, 5, deep); disc(g, x, top + high * 0.3 - 1, 5, C.hullDark); disc(g, x, top + high * 0.3 - 1, 3, C.hull); rect(g, x - 2, top + high * 0.3 - 2, 3, 1, C.hullLight);
     if (b.type !== 'small' && b.type !== 'speedboat') { // Deckgeschütz von hinten
-      const y = Math.round(top + high * 0.62);
-      disc(g, x, y + 7, 17, deep); disc(g, x, y + 5, 16, C.hullDark); disc(g, x, y + 4, 13, C.hull);
-      for (let i = 0; i < 34; i++) { const w = 1 + Math.round(i / 12); rect(g, x - w, y - 34 + i, w * 2 + 1, 1, C.ink); rect(g, x - w + 1, y - 34 + i, 1, 1, C.hullLight); } rect(g, x - 3, y - 36, 7, 4, C.ink); rect(g, x - 2, y - 35, 2, 1, C.hullLight);
-      rect(g, x - 13, y - 8, 27, 15, C.ink); rect(g, x - 12, y - 7, 25, 13, C.hullDark); rect(g, x - 12, y - 7, 25, 2, C.hullLight); rect(g, x + 8, y - 5, 5, 11, shade(C.hullDark, -0.3)); rect(g, x - 4, y - 5, 9, 9, C.ink); rect(g, x - 3, y - 4, 7, 7, '#8a6226'); rect(g, x - 3, y - 4, 7, 1, C.lamp);
-      for (const side of [-1, 1]) { disc(g, x + side * 17, y + 1, 4, C.ink); disc(g, x + side * 17, y + 1, 3, C.red); rect(g, x + side * 17, y + 1, 1, 1, C.lamp); }
+      deckGun(g, x, Math.round(top + high * 0.62), deep);
     }
     if (b.type === 'speedboat') for (const side of [-1, 1]) { const q = x + side * 40, y = top + high * 0.45; rect(g, q - 7, y, 14, high * 0.6, '#3d5550'); rect(g, q - 6, y, 11, high * 0.6, '#4d6863'); rect(g, q - 6, y, 3, high * 0.6, C.hullLight); for (const o of [0.2, 0.42]) rect(g, q - 7, y + high * o, 14, 2, C.ink); disc(g, q, y, 6, C.ink); disc(g, q, y, 5, C.redDark); disc(g, q - 1, y - 1, 3, C.red); rect(g, q - 2, y - 3, 2, 1, C.redLight); }
+  }
+  // Blick zurück über das eigene Achterschiff. U-Boote laufen hinten spitz zu, Schiffe enden mit einem breiten Heckspiegel
+  function afterdeck(g, W, H, toX, inFront, b, t, tone, aircraft) {
+    const back = (b.heading + 180) % 360;
+    if (!inFront(back)) return;
+    const d = deckLook(b, H), { ship, high, wide, deep } = d, x = Math.round(toX(back)), top = H - high + Math.round(Math.sin(t * 0.9 + 2) * 3), speed = SIM.clamp(Math.abs(b.speed) / 8, 0, 1);
+    const blunt = { speedboat: 0.62, corvette: 0.5, trawler: 0.56 }[b.type], half = (v) => Math.round(wide * (blunt ? blunt + (1 - blunt) * Math.pow(Math.max(0, v), 0.8) : 0.05 + 0.95 * Math.pow(Math.max(0, v), 0.72)));
+    const at = (v) => Math.round(top + high * v), box = (cx, y, w, h, c) => { rect(g, cx - w / 2, y - h, w, h, c); rect(g, cx - w / 2, y - h, w, 1, shade(c, 0.35)); rect(g, cx + w / 2 - 2, y - h + 1, 2, h - 1, shade(c, -0.3)); };
+    const barrel = (cx, y, c) => { rect(g, cx - 5, y - 13, 10, 13, C.ink); rect(g, cx - 4, y - 12, 8, 11, c); rect(g, cx - 4, y - 12, 2, 11, shade(c, 0.35)); rect(g, cx + 2, y - 12, 2, 11, shade(c, -0.3)); rect(g, cx - 4, y - 9, 8, 1, C.ink); rect(g, cx - 4, y - 4, 8, 1, C.ink); };
+    // Schraubenwasser quillt hinter dem Heck hoch, an den Seiten läuft Schaum mit
+    if (speed > 0.05) for (let i = 0; i < 22; i++) { const q = (t * 0.9 + i / 22) % 1, w = half(0) + 8; puff(g, x + (hash(i) - 0.5) * 2 * w, top + 1 - q * 7 * speed, (2 + 5 * hash(i + 9)) * (0.4 + speed * 0.6), 0.2 + q * 0.8, ART.SPRAY, i); }
+    for (let i = 0; i < 46; i++) { const side = i % 2 ? 1 : -1, q = 1 - (t * (0.35 + speed * 0.5) + hash(i)) % 1; rect(g, x + side * (half(q) + 11 * q + 3 + 12 * speed * hash(i + 7)), top + 4 + q * high, 3 + 9 * q, 1, i % 3 ? C.foam : C.bone); }
+    deckHull(g, 'afterdeck', d, x, top, half, b.type + tone);
+    if (ship) { const w = half(0); rect(g, x - w, top - 2, w * 2, 3, shade(d.flank, 0.3)); rect(g, x - w, top - 2, w * 2, 1, C.bone); } // Schanzkleid am Heckspiegel
+    deckRails(g, d, x, top, half, ship ? [0, 0.14, 0.3, 0.48, 0.7, 0.95] : [0.1, 0.2, 0.34, 0.5, 0.7, 0.95]);
+    if (ship) { const w = half(0) - 1; rect(g, x - w, top - 5, w * 2, 1, C.bone); for (const q of [-0.5, 0.5]) rect(g, x + q * w, top - 5, 1, 5, C.boneDark); }
+    // Heckflagge weht nach achtern, also vom Betrachter weg, und wird dabei vom Seitenwind ausgestellt
+    rect(g, x - 1, top - 24, 1, 25, C.bone); rect(g, x, top - 24, 1, 25, C.boneDark);
+    for (let i = 0; i < 15; i++) rect(g, x + 1 + i, top - 24 + Math.sin(i * 0.6 - t * 5) * i * 0.12, 1, 9, i % 6 < 4 ? b.color || C.red : shade(b.color || C.red, 0.2));
+    for (const side of [-1, 1]) { const y = at(0.2), q = x + side * half(0.2) * (ship ? 0.8 : 0.6); rect(g, q - 2, y - 4, 4, 5, C.ink); rect(g, q - 2, y - 4, 4, 1, C.hullLight); } // Poller
+    if (!ship) {
+      rect(g, x - 2, at(0.07) - 7, 5, 8, C.hullDark); rect(g, x - 2, at(0.07) - 7, 1, 8, C.hullLight); // Oberkante des Seitenruders
+      const hatch = (v, r) => { disc(g, x, at(v), r, deep); disc(g, x, at(v) - 1, r, C.hullDark); disc(g, x, at(v) - 1, r - 2, C.hull); rect(g, x - 2, at(v) - 2, 3, 1, C.hullLight); };
+      hatch(0.32, 5);
+      if (b.type === 'cruiser') deckGun(g, x, at(0.66), deep); // Der Kreuzer trägt auch achtern ein Geschütz
+      else { box(x, at(0.5), 26, 9, C.hullDark); for (let i = -9; i <= 9; i += 3) rect(g, x + i, at(0.5) - 6, 1, 4, C.ink); } // Lüftergehäuse des Diesels
+    } else if (b.type === 'corvette') {
+      for (const side of [-1, 1]) { // Ablaufbahnen mit Wasserbomben
+        for (const o of [-5, 5]) line(g, x + side * half(0) * 0.62 + o * 0.7, top, x + side * wide * 0.62 + o * 1.5, top + high, C.ink, 0, 2);
+        for (const v of [0.1, 0.27, 0.44, 0.61]) barrel(x + side * half(v) * 0.63, at(v) + 3, '#6f8180');
+      }
+      if (!aircraft) { box(x, at(0.36), 24, 8, '#8a9b98'); rect(g, x - 8, at(0.36) - 5, 16, 1, C.ink); }
+      else { const y = at(0.66); rect(g, x - 16, y - 4, 32, 3, '#39484b'); for (const q of [-13, 11]) rect(g, x + q, y - 2, 2, 10, '#39484b'); ART.plane(g, x, y - 16, 5, 0, t, true, false); }
+    } else if (b.type === 'speedboat') {
+      for (const side of [-1, 1]) { // Torpedorohre achtern und Nebelfässer
+        const q = x + side * 44, y = at(0.42); rect(g, q - 7, y, 14, high * 0.6, '#3d5550'); rect(g, q - 6, y, 11, high * 0.6, '#4d6863'); rect(g, q - 6, y, 3, high * 0.6, C.hullLight); for (const o of [0.12, 0.3]) rect(g, q - 7, y + high * o, 14, 2, C.ink); disc(g, q, y, 6, C.ink); disc(g, q, y, 5, C.hullDark); disc(g, q, y, 2, C.lamp);
+        barrel(x + side * half(0.1) * 0.75, at(0.12) + 2, '#6f8180');
+      }
+      box(x, at(0.34), 30, 6, '#b6c4ba'); for (let i = -11; i <= 9; i += 5) rect(g, x + i, at(0.34) - 4, 3, 2, C.ink); // Maschinenluke
+      const y = at(0.6); disc(g, x, y + 2, 11, deep); disc(g, x, y, 10, C.hull); for (const q of [-4, 2]) { rect(g, x + q, y - 22, 3, 18, C.ink); rect(g, x + q, y - 22, 1, 18, C.hullLight); } rect(g, x - 8, y - 6, 17, 9, C.ink); rect(g, x - 7, y - 5, 15, 7, C.hullDark); rect(g, x - 7, y - 5, 15, 1, C.hullLight);
+    } else {
+      // Kutter: Galgen am Heck, Netztrommel, Fischkisten und Bojen
+      const w = half(0.12) * 0.72, y = at(0.12); for (const side of [-1, 1]) { rect(g, x + side * w - 2, y - 30, 4, 31, '#6b5236'); rect(g, x + side * w - 2, y - 30, 1, 31, '#a08a5b'); } rect(g, x - w - 4, y - 33, w * 2 + 8, 4, '#6b5236'); rect(g, x - w - 4, y - 33, w * 2 + 8, 1, '#a08a5b');
+      for (const side of [-1, 1]) { rect(g, x + side * w * 0.5, y - 29, 1, 9, '#4b4b4f'); disc(g, x + side * w * 0.5, y - 19, 2, C.ink); }
+      const n = at(0.46); rect(g, x - 28, n - 13, 56, 15, C.ink); rect(g, x - 24, n - 12, 48, 13, '#c08a3e'); for (let i = 0; i < 48; i++) for (let j = 0; j < 13; j++) if ((i + j) % 4 === 0 || (i - j + 40) % 4 === 0) rect(g, x - 24 + i, n - 12 + j, 1, 1, '#7a5230'); for (const q of [-28, 24]) { rect(g, x + q, n - 16, 4, 20, '#8a9b98'); rect(g, x + q, n - 16, 1, 20, C.bone); }
+      for (let i = 0; i < 3; i++) disc(g, x - 14 + i * 13, n - 12, 3, i % 2 ? C.lamp : C.redLight);
+      for (const [q, v, c] of [[-0.68, 0.5, '#a08a5b'], [-0.64, 0.66, '#8fb0a8'], [0.68, 0.6, '#a08a5b']]) { box(x + q * half(v), at(v), 22, 10, c); rect(g, x + q * half(v) - 9, at(v) - 5, 18, 1, '#6b5236'); }
+    }
+  }
+  // Kielwasser hinter dem eigenen Boot: perspektivisch bis zum Horizont, zerfällt nach hinten
+  function ownWake(g, H, horizon, f, toX, inFront, b, t) {
+    const back = (b.heading + 180) % 360, speed = SIM.clamp(b.speed / 8, 0, 1);
+    if (speed < 0.05 || !inFront(back, 10)) return;
+    const x = toX(back), reach = 150 + 900 * speed;
+    for (let y = horizon + 2; y < H; y++) {
+      const d = (5 * f) / (y - horizon), fade = 1 - d / reach; if (fade <= 0) continue;
+      const px = f / d, half = (3 + d * 0.035) * px * 0.55, run = Math.log(d) * 9 - t * (1 + speed * 2), row = Math.floor(run * 3);
+      if (half < 1) { rect(g, x - 1, y, 2, 1, C.foam); continue; }
+      g.globalAlpha = 0.3 * fade; rect(g, x - half, y, half * 2, 1, '#8fc0b2'); g.globalAlpha = 1; // glattes, helles Band
+      for (let i = 0, n = Math.min(10, 2 + half / 5); i < n; i++) { const r = hash(i * 7 + row * 13); if (r < fade * (0.12 + speed * 0.26)) { const u = hash(i + row * 5) * 2 - 1, w = Math.max(1, half * 0.3 * hash(i * 3 + row)); rect(g, x + u * half * 0.9 - w / 2, y, w, 1, r < 0.05 ? C.bone : C.foam); } }
+      for (const side of [-1, 1]) if (hash(row * 3 + side) < 0.3 + fade * 0.5) rect(g, x + side * half * (1 + 0.05 * Math.sin(run)), y, Math.max(1, half * 0.08), 1, C.foam); // Schaumkanten
+    }
   }
 
   // --- Periskop und Brücke ---------------------------------------------------
@@ -848,6 +923,7 @@
     WATER.sea(g, 'look', W, Math.ceil(H / 2) + 8, horizon, t, day.sea, day.step, scope.zoom, -scope.bearing * RAD * f);
     if (day.sun > -0.3 && inFront(70)) glitter(g, toX(70), horizon + 2, horizon + H * 0.24, t, C.sun, 46);
     if (day.moon && inFront(110)) glitter(g, toX(110), horizon + 2, horizon + H * 0.24, t, '#dfe6f0', 34);
+    if (surfaced) ownWake(g, H, horizon, f, toX, inFront, b, t);
     // Delfine springen ab und zu vorbei
     { const n = Math.floor(t / 26), u = (t % 26) / 7, home = hash(n) * 360;
       if (u < 1 && inFront(home)) for (let i = 0; i < 3; i++) {
@@ -967,6 +1043,7 @@
     else if (surfaced) {
       tinted(veil(day, 0, !!s.arcade), () => {
         foredeck(g, W, H, toX, inFront, b, t, day.step + (s.arcade ? 'a' : ''));
+        afterdeck(g, W, H, toX, inFront, b, t, day.step + (s.arcade ? 'a' : ''), s.planeReady);
         // Reling, Rettungsring und Deck
         const y = H - 40 + Math.round(Math.sin(t * 0.9) * 4);
         for (let x = 16; x < W; x += 52) { rect(g, x, y - 2, 4, 40, C.boneDark); rect(g, x, y - 2, 1, 40, C.bone); rect(g, x + 3, y - 2, 1, 40, '#8f8569'); rect(g, x - 1, y - 3, 6, 3, C.bone); }

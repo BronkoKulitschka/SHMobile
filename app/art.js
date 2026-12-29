@@ -287,6 +287,16 @@
       rect(g, fx, fy, 1, 6 * scale, WOOD);
       for (let i = 0; i < fw; i++) rect(g, fx - dir * (i + 1), fy + Math.sin(i * 0.9 - time * 5) * 0.35 * scale, 1, fh, i > fw * 0.35 && i < fw * 0.65 ? C.bone : C.redLight);
     }
+    if (!side && Math.cos(aspect * Math.PI / 180) > 0 && m.deck > 2 && scale > 0.3) { // Genau von achtern: Heckspiegel, Ruder, Flagge und Kielwasser
+      const px = Math.max(1, Math.round(scale)), fw = Math.max(3, Math.round(4.5 * scale)), fh = Math.max(2, Math.round(2.6 * scale)), fy = y - deck - Math.round(7 * scale);
+      if (!m.sub) {
+        const tw = Math.round(w * 0.76), th = Math.max(2, Math.round(deck * 0.62)); rect(g, x - tw / 2, y - deck + 1, tw, th, darker); rect(g, x - tw / 2, y - deck + 1, tw, 1, lighter);
+        if (tw > 9) rect(g, x - tw * 0.25, y - deck + 1 + th * 0.4, tw * 0.5, Math.max(1, 0.5 * scale), C.bone); // Name am Heck
+      }
+      rect(g, x - px / 2, y - Math.max(2, deck * 0.4), px, Math.max(2, deck * 0.4), C.redDark);
+      rect(g, x, fy, 1, 7 * scale, WOOD); for (let i = 0; i < fw; i++) rect(g, x + 1 + i, fy + Math.sin(i * 0.9 - time * 5) * 0.35 * scale, 1, fh, i > fw * 0.35 && i < fw * 0.65 ? C.bone : C.redLight);
+      for (let i = 0, n = 10 + 4 * scale; i < n; i++) { const u = hash(i + Math.floor(time * 6)) - 0.5; rect(g, x + u * w * 0.9, y - 1 - hash(i + 5) * 1.2 * scale, Math.max(1, scale), 1, i % 3 ? C.foam : C.bone); }
+    }
     // Bugwelle und Schaum an der Wasserlinie
     rect(g, x - w / 2 - 2 * scale, y - 1, w + 4 * scale, 1, C.foam);
     if (side && scale > 0.4 && m.deck > 2) {

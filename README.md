@@ -37,7 +37,7 @@ Vorbild für den Spielablauf. Name, Grafik, Schiffe, Texte und Regeln sind neu, 
   Spitzen, Winkelmesser und Stift rasten an Punkten und Peillinien ein und halten dort etwas fester, die Linie wird dabei grün. Entlang einer Linie rastet der Zirkel alle 50 m, im Freien rastet seine Öffnung. Der Bleistift setzt dann ein Kreuz mit Uhrzeit an seine Spitze. Zwei Kreuze zeigen Kurs und Fahrt eines Schiffs.
   Im schnellen Arcade-Stil trägt die Besatzung alles selbst ein: Dort setzt Tippen einen Wegpunkt.
 - **Rasten:** Alle Regler rasten spürbar ein (`app/detent.js`), auf Handys mit kurzer Vibration: Kompass, Lineal und Horchgerät je Grad, Entfernungstrommel je 50 m, Räder, Ventile und Hebel in festen Stufen.
-- **Periskop oder Brücke:** Wischen dreht den Blick. Schiffe entdeckt man selbst: Vergrößert reicht der Blick weiter, zeigt aber nur einen schmalen Ausschnitt.
+- **Periskop oder Brücke:** Wischen dreht den Blick, voraus über das Vorschiff, zurück über das eigene Heck mit Kielwasser. Schiffe entdeckt man selbst: Vergrößert reicht der Blick weiter, zeigt aber nur einen schmalen Ausschnitt.
   Auf der Brücke meldet der Ausguck nur, was schon nah ist (`LOOKOUT` in `app/sim.js`). Verfolgt wird ein Schiff im Fadenkreuz bis 1.800 m.
   „Messen“ gibt die Entfernung zum Schiff im Fadenkreuz: Die Mannschaft liest ab, schreibt sie auf den Zettel am Kartentisch und stellt den Torpedo ein.
   Weit weg und mit beschädigtem Sehrohr ist die Messung ungenauer. Jede weitere halbiert den Fehler (`RANGING` in `app/sim.js`).
