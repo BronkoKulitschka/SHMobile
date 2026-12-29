@@ -36,7 +36,7 @@
   const FUSE = { min: 300, max: TORPEDO.range, step: 50, start: 1000, part: 0.15, least: 150 };
   // Ausguck und Blick durchs Glas. watch: So nah, als Anteil der Sichtweite, meldet der Ausguck auf der Brücke Schiffe von selbst.
   // naked: So weit sieht man ohne Vergrößerung. half: halber Blickwinkel in Grad. hold: So viele Sekunden muss ein Schiff im Blick sein
-  const LOOKOUT = { watch: 0.5, naked: 0.6, half: 21, hold: 0.8 };
+  const LOOKOUT = { watch: 0.5, naked: 0.6, low: 0.8, full: 4, half: 21, hold: 0.8 };
   // Wasserbomben und Geschütz der Begleitboote. blast: [Abstand, Schaden], deaf: So nah hören sie vor eigenem Lärm nichts
   const ATTACK = { fuse: 7, pattern: 3, gap: 3, wait: 60, out: 600, reach: 70, deaf: 85, blast: [[28, 4], [55, 2], [90, 1]], gunRange: 1500, gunWait: 7, gunAt: 0.6, shell: 2 };
   // Zusammenstöße: Höchstens so viel Tiefenunterschied, auf „Tief“ passt das Boot unter jedem Schiff durch.
@@ -741,10 +741,10 @@
   }
 
   // Reicht der Blick, um ein Schiff zu entdecken? off: Abstand zur Blickmitte in Grad, see: Sichtweite bei voller Vergrößerung.
-  // Durch das Glas sieht man weiter, aber nur einen schmalen Ausschnitt.
+  // Durch das Glas sieht man weiter, aber nur einen schmalen Ausschnitt. Ab LOOKOUT.full reicht der Blick bis zur Sichtweite.
   function glimpse(view, off, d, see) {
     const zoom = view.zoom || 4;
-    return Math.abs(off) < Math.atan(Math.tan(LOOKOUT.half * RAD) / zoom) / RAD && d < see * (zoom > 1 ? 1 : LOOKOUT.naked);
+    return Math.abs(off) < Math.atan(Math.tan(LOOKOUT.half * RAD) / zoom) / RAD && d < see * (zoom >= LOOKOUT.full ? 1 : zoom > 1 ? LOOKOUT.low : LOOKOUT.naked);
   }
   // Schiffe entdeckt der Spieler selbst mit Periskop oder Fernglas. Auf der Brücke meldet der Ausguck nur, was schon nah ist.
   // Ein entdecktes Schiff behält die Besatzung im Auge, solange es in Sicht bleibt.
