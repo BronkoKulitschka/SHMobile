@@ -110,12 +110,13 @@
   // Lampenlicht für einen ganzen Raum. room: das feste Hintergrundbild mit seinen Lampen, more: weitere Lichter
   function lamplight(g, W, H, room, t, more = []) {
     const lamps = room.lamps || [{ x: W * 0.4, y: H * 0.08 }], reach = Math.max(W, H) * 0.42;
-    root.RELIEF?.room(g, W, H, [...lamps.map((q, i) => ({ x: q.x + Math.sin(t * 0.8 + i) * 5, y: q.y, z: 46, r: reach, color: C.lamp, power: (0.75 + 0.05 * Math.sin(t * 7 + i * 3)) / Math.sqrt(lamps.length) })), ...more]);
+    root.RELIEF?.room(g, W, H, [...lamps.map((q, i) => ({ x: q.x + Math.sin(t * 0.8 + i) * 5, y: q.y, z: 46, r: reach, color: C.lamp, power: (0.75 + 0.05 * Math.sin(t * 7 + i * 3)) / Math.sqrt(lamps.length) })), ...more], { marks: room.marks });
   }
   const WALL = '#4a4f5e', STEEL = '#8d9a94', CASE = '#2f3b3c', BRASS = '#c08a3e';
   const screw = (g, x, y) => { disc(g, x, y, 2, '#1b2426'); rect(g, x - 1, y - 1, 2, 2, STEEL); rect(g, x, y, 1, 1, '#1b2426'); };
   function plate(g, x, y, w, h, color) {
     rect(g, x + 3, y + 4, w, h, '#1d212b'); rect(g, x, y, w, h, '#1b2426'); rect(g, x + 1, y + 1, w - 2, h - 2, color);
+    root.RELIEF?.flat(g, x + 4, y + 4, w - 8, h - 8);
     // Hammerschlaglack: Licht von links oben, zum Rand hin gerastert dunkler, dazu Schrammen und blanke Kanten
     const light = shade(color, 0.09), dark = shade(color, -0.16), bare = shade(color, 0.3);
     for (let j = 2; j < h - 3; j++) for (let i = 2; i < w - 2; i++) {
@@ -138,7 +139,7 @@
   function books(g, x, y, w) { for (let i = 0, at = x; at < x + w - 4; i++) { const wide = 4 + Math.floor(hash(i + 3) * 4), high = 13 + Math.floor(hash(i + 11) * 8), c = ['#7f2b22', '#2f6a6c', '#8a5f28', '#d9cba6', '#3a4668'][Math.floor(hash(i + 5) * 5)]; rect(g, at, y - high, wide, high, '#1b2426'); rect(g, at, y - high, wide - 1, high, c); rect(g, at, y - high, 1, high, shade(c, 0.3)); rect(g, at + 1, y - high + 3, wide - 3, 2, C.lamp); at += wide; } }
   // Gerahmter Aushang: Tafel mit Zeilen oder Bild der Heimat
   function notice(g, x, y, w, h, kind) {
-    rect(g, x + 2, y + 3, w, h, '#1d212b'); rect(g, x, y, w, h, '#4a2f1c'); rect(g, x, y, w, 1, '#8a5f3a'); rect(g, x + 2, y + 2, w - 4, h - 4, kind ? '#e59d86' : C.bone);
+    rect(g, x + 2, y + 3, w, h, '#1d212b'); rect(g, x, y, w, h, '#4a2f1c'); rect(g, x, y, w, 1, '#8a5f3a'); rect(g, x + 2, y + 2, w - 4, h - 4, kind ? '#e59d86' : C.bone); root.RELIEF?.flat(g, x + 2, y + 2, w - 4, h - 4);
     if (kind) { rect(g, x + 2, y + h * 0.58, w - 4, h * 0.42 - 2, C.sea1); disc(g, x + w * 0.7, y + h * 0.42, 3, C.sun); for (let i = 0; i < w * 0.5; i++) rect(g, x + 2 + i, y + h * 0.58 - Math.sin(i / (w * 0.5) * 3.1) * h * 0.22, 1, Math.max(1, Math.sin(i / (w * 0.5) * 3.1) * h * 0.22), '#4c5a3c'); rect(g, x + 6, y + h * 0.3, 2, h * 0.2, C.bone); rect(g, x + 6, y + h * 0.27, 2, 2, C.red); }
     else { rect(g, x + 4, y + 5, w - 8, 2, C.red); for (let j = 9; j < h - 5; j += 3) rect(g, x + 4, y + j, (w - 8) * (0.6 + 0.4 * hash(j)), 1, '#8c7f58'); }
   }
@@ -181,6 +182,21 @@
     const ky = b.y + b.h - 15; for (const u of [0.12, 0.5, 0.88]) knob(g, d.x + d.w * u, ky, 7);
     const mx = b.x + b.w - 28, my = b.y + 26; disc(g, mx, my, 15, '#1b2426'); disc(g, mx, my, 14, BRASS); disc(g, mx, my, 12, C.bone); for (let a = -50; a <= 50; a += 20) line(g, mx + Math.sin(a * RAD) * 8, my + 5 - Math.cos(a * RAD) * 12, mx + Math.sin(a * RAD) * 10, my + 5 - Math.cos(a * RAD) * 14, a > 20 ? C.red : C.ink);
   }
+  // Was am Empfänger und am Horchgerät aus der Tafel ragt und welche Anzeigen darin flach sind
+  function shapes(g, q, b) {
+    const R = root.RELIEF; if (!R) return;
+    const d = tuner(b), r = Math.min(Math.floor(b.h / 2) - 12, Math.floor(b.w * 0.14)), mx = b.x + b.w - 28;
+    R.raised(g, b.x + 16 + r, b.y + (b.h >> 1), r + 3); R.raised(g, d.x - 2, d.y - 2, d.w + 4, d.h + 4); R.flat(g, d.x, d.y, d.w, d.h);
+    for (const u of [0.12, 0.5, 0.88]) R.raised(g, d.x + d.w * u, b.y + b.h - 15, 8);
+    R.raised(g, mx, b.y + 26, 15); R.flat(g, mx, b.y + 26, 12); R.raised(g, mx, b.y + b.h - 18, 6);
+    // Peilscheibe: Messingrand und Handrad ragen heraus, Skala und Zählwerk sind flach
+    const big = q.r > 60 ? 3 : 2, w = 11 * big + 12, h = 5 * big + 10, { x: ex, y: ey, r: er } = eyeAt(q);
+    R.raised(g, q.x, q.y, q.r + 2); R.flat(g, q.x, q.y, q.r - 5); R.raised(g, q.x, q.y, q.r * 0.68); R.flat(g, q.x - w / 2, q.y - h / 2, w, h);
+    R.raised(g, ex, ey, er + 4); R.flat(g, ex, ey, er);
+    if (!q.wide && q.r > 60) R.raised(g, q.area.x + 10, q.area.y + q.area.h - 57, 46, 40);
+    if (!q.wide && q.r > 90) R.raised(g, q.area.x + 18, q.area.y + 45, 34, 14);
+  }
+  const eyeAt = ({ wide, area }) => { const r = wide ? 13 : 18; return { r, x: wide ? area.x + r + 13 : area.x + area.w - r - 14, y: wide ? r + 14 : area.y + area.h - r - 16 }; }; // quer liegt rechts oben der Menüknopf
   const tuner = (b) => ({ x: Math.round(b.x + b.w * 0.36), y: b.y + 12, w: Math.round(b.w * 0.42), h: Math.max(18, b.h - 46) });
   // Kippschalter mit Kontrolllampen in der freien oberen Ecke des Horchgeräts
   function switches(g, x, y) {
@@ -235,7 +251,7 @@
   function draw(g, W, H, s, t, label) {
     follow(s);
     const q = layout(W, H), b = cabinet(q), live = unread(s), d = tuner(b);
-    g.drawImage(kept('room', W, H, (k) => { wall(k, W, H, q); receiver(k, b); plate(k, q.area.x + 4, q.area.y + 4, q.area.w - 8, q.area.h - 8, '#3d5a52'); if (!q.wide && q.r > 90) { switches(k, q.area.x + 16, q.area.y + 34); badge(k, q.area.x + q.area.w - 57, q.area.y + 36); } }), 0, 0);
+    g.drawImage(kept('room', W, H, (k) => { wall(k, W, H, q); receiver(k, b); plate(k, q.area.x + 4, q.area.y + 4, q.area.w - 8, q.area.h - 8, '#3d5a52'); if (!q.wide && q.r > 90) { switches(k, q.area.x + 16, q.area.y + 34); badge(k, q.area.x + q.area.w - 57, q.area.y + 36); } shapes(k, q, b); }), 0, 0);
     // Funkgerät: Zeiger, Aussteuerung, Rufleuchte
     const key = live && hash(Math.floor(t * 9)) > 0.4, tune = d.x + d.w * (0.62 + 0.004 * Math.sin(t * 2)), mx = b.x + b.w - 28, my = b.y + 26;
     rect(g, tune, d.y + 1, 2, d.h - 2, C.red);
@@ -249,8 +265,7 @@
     for (const [n, c] of [[7, C.ink], [5, C.redLight]]) for (let i = -n; i <= n; i++) line(g, ...at(s.boat.heading, q.r - 6 - n), ...at(s.boat.heading + i * 57 / q.r, q.r + (n > 5 ? 2 : 1)), c);
     for (const n of s.heard || []) if (s.time - n.t < 900) { const p = at(n.a, q.r * 0.74); disc(g, ...p, 3, C.ink); disc(g, ...p, 2, n.fast ? C.redLight : C.lamp); }
     wheel(g, q.x, q.y, q.r, hand.a);
-    const er = q.wide ? 13 : 18, ex = q.wide ? q.area.x + er + 13 : q.area.x + q.area.w - er - 14, ey = q.wide ? er + 14 : q.area.y + q.area.h - er - 16; // quer liegt rechts oben der Menüknopf
-    eye(g, ex, ey, er, glow(s, t));
+    const e = eyeAt(q); eye(g, e.x, e.y, e.r, glow(s, t));
     if (!q.wide && q.r > 60) phones(g, q.area.x + 33, q.area.y + q.area.h - 34);
     label(q.x, q.wide ? H - 13 : q.area.y + 15, I18N.T(status(s)), 'hydro');
     lamplight(g, W, H, kept('room', W, H), t, key ? [{ x: lx, y: ly, z: 14, r: 26, color: '#ff7a5c', power: 0.8 }] : []);

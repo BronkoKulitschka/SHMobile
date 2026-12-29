@@ -21,10 +21,12 @@
     g.fillStyle = '#f3e8cf'; g.fillRect(0, 0, WIDE, HIGH); g.fillStyle = '#cbb98d'; g.fillRect(0, HIGH - 5, WIDE, 1);
     return c;
   }
+  // Gedruckt oder gezeichnet, also flach: ohne das Licht aus relief.js
+  const printed = (draw) => (root.RELIEF ? root.RELIEF.lit([], draw) : draw());
   // Schiff aus der Liste, von der Seite. Alle Tafeln haben denselben Maßstab, damit man Längen vergleichen kann
   function plate(id) {
     const c = canvas(bookName(id)), d = SIM.defs[id];
-    root.ART.ship(c.getContext('2d'), d.kind, d.length, WIDE / 2, HIGH - 5, WIDE / METRES, 90, 0, true);
+    printed(() => root.ART.ship(c.getContext('2d'), d.kind, d.length, WIDE / 2, HIGH - 5, WIDE / METRES, 90, 0, true));
     return c;
   }
   const PENCIL = [[43, 42, 34], [93, 86, 70], [142, 133, 106], [188, 176, 140]];
@@ -33,7 +35,7 @@
     const q = s.sketches[id], d = SIM.defs[id], c = canvas(T('sketchAria', { name: nameOf(s, id) })), g = c.getContext('2d');
     const size = q.len ? (WIDE / METRES) * (q.len / d.length) : Math.min(1.25, (WIDE * 0.82) / d.length), fine = SIM.clamp(1.25 - q.d / SIM.SKETCH.far, 0.35, 1);
     const w = Math.ceil(WIDE * fine), h = Math.ceil(HIGH * fine), k = root.ART.layer(w, h), kg = k.getContext('2d');
-    root.ART.ship(kg, d.kind, d.length, w / 2, h - 5 * fine, size * fine, q.a, 0, true);
+    printed(() => root.ART.ship(kg, d.kind, d.length, w / 2, h - 5 * fine, size * fine, q.a, 0, true));
     const img = kg.getImageData(0, 0, w, h);
     for (let i = 0; i < img.data.length; i += 4) {
       if (img.data[i + 3] < 90) { img.data[i + 3] = 0; continue; }

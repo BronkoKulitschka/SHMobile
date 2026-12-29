@@ -191,6 +191,9 @@
     const d = q.desk; plate(g, d.x + 3, d.y + 1, d.w - 6, d.h - 3, '#374442');
     const { x, y, r } = q.wheel; disc(g, x + 2, y + 3, r + 6, '#1d2324'); disc(g, x, y, r + 6, DARK); disc(g, x, y, r + 5, C.boneDark); disc(g, x, y, r + 4, C.bone); disc(g, x, y, r, '#20282a');
     const l = q.lever; rect(g, l.x - 8, l.y0 - 5, 17, l.y1 - l.y0 + 11, DARK); rect(g, l.x - 7, l.y0 - 4, 15, l.y1 - l.y0 + 9, '#566461'); rect(g, l.x - 2, l.y0, 5, l.y1 - l.y0 + 1, '#0e1719');
+    // Aus den Tafeln ragen Rohre, Lampen, Handrad und Hebel
+    const R = root.RELIEF;
+    if (R) { for (const o of q.tubes) { R.raised(g, o.x, o.y, o.r + 5); R.raised(g, o.x, q.wall.y + 8, 6); } R.raised(g, x, y, r); R.raised(g, l.x - 10, l.y0 - 10, 21, l.y1 - l.y0 + 21); }
     // Wellen neben dem unteren Anschlag: Dort läuft das Wasser ein
     for (let n = 0; n < 2; n++) for (let i = 0; i < 12; i++) rect(g, l.x + 14 + i, l.y1 - 6 + n * 5 + (Math.floor(i / 2) % 2), 1, 2, '#7fb0a4');
   }

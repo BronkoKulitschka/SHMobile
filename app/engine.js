@@ -242,6 +242,15 @@
     for (let a = 0; a < 360; a += 120) disc(g, ex + Math.sin(a * RAD) * er, ey - Math.cos(a * RAD) * er, er * 0.72, C.boneDark);
     disc(g, ex, ey, er * 0.4, '#8f8569');
   }
+  // Was aus den Tafeln ragt. Zifferblätter und Skalen bleiben flach
+  function shapes(g, q) {
+    const R = root.RELIEF; if (!R) return;
+    for (const f of q.fuses) R.raised(g, f.x - 6, f.y - 9, 12, 19);
+    for (let i = 0; i < 4; i++) { const d = dial(q, i); R.raised(g, d.x, d.y, d.r + 2); R.flat(g, d.x, d.y, d.r - 3); }
+    for (const { cx, cy, r } of [q.trim, q.pump]) { const big = r > 27 ? 2 : 1, w = 11 * big + 6, h = 5 * big + 6; R.raised(g, cx, cy, r - 2); R.flat(g, cx - w / 2, cy - h / 2, w, h); }
+    for (const { x0, x1, cy } of [q.drive, q.mix]) R.raised(g, x0 - 10, cy - 10, x1 - x0 + 21, 21);
+    const { cx, cy, r } = q.tele; R.raised(g, cx, cy, r + 1); R.flat(g, cx, cy, r - 6); R.raised(g, cx, cy, 7);
+  }
   function wheelBed(g, q, rest) {
     const at = (a, r) => [q.cx + Math.sin(a * RAD) * r, q.cy - Math.cos(a * RAD) * r];
     disc(g, q.cx, q.cy, q.r + 5, DARK); disc(g, q.cx, q.cy, q.r + 4, C.boneDark); disc(g, q.cx, q.cy, q.r + 3, C.bone); disc(g, q.cx, q.cy, q.r - 3, '#20282a');
@@ -342,7 +351,7 @@
     look.shaft = (look.shaft + s.boat.speed * dt * 0.35) % 1000;
     const want = gauges(s), soft = dt ? Math.min(1, dt * 4) : 1; look.needles = look.needles.map((v, i) => v + (want[i] - v) * soft);
     look.reply = look.reply === undefined || !dt ? s.boat.throttle : look.reply + (s.boat.throttle - look.reply) * Math.min(1, dt * 2.5);
-    g.drawImage(kept('engine', W, H, (k) => { wall(k, W, H, q); engines(k, q); plate(k, q.dials.x + 3, q.dials.y - 3, q.dials.w - 6, q.dials.h + 3, '#4a3c38'); const z = ZONES(); for (let i = 0; i < 4; i++) { const d = dial(q, i); face(k, d.x, d.y, d.r, z[i], i === 2); } deskPlate(k, q); }), 0, 0);
+    g.drawImage(kept('engine', W, H, (k) => { wall(k, W, H, q); engines(k, q); plate(k, q.dials.x + 3, q.dials.y - 3, q.dials.w - 6, q.dials.h + 3, '#4a3c38'); const z = ZONES(); for (let i = 0; i < 4; i++) { const d = dial(q, i); face(k, d.x, d.y, d.r, z[i], i === 2); } deskPlate(k, q); shapes(k, q); }), 0, 0);
     machinery(g, q, s, t);
     const names = ['engRevs', 'engHeat', 'engCurrent', 'engNoise'];
     for (let i = 0; i < 4; i++) { const d = dial(q, i), shiver = look.needles[i] > 0.02 && dt ? (hash(Math.floor(t * 12) + i) - 0.5) * 0.008 : 0; needle(g, d.x, d.y, d.r, clamp(look.needles[i] + shiver, 0, 1), i === 1 && m.heat >= SIM.MACHINE.hot ? C.red : C.ink); label(d.x, q.dials.y + q.dials.h - 6, T(names[i]), 'steel'); }

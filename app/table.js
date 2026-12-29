@@ -248,6 +248,11 @@
     mug(g, x + 34, low + 40, t); watch(g, x + size - 40, low + 38, time); stub(g, x + size * 0.42, low + 26, 1); stub(g, x + size * 0.36, y - 40, -1);
     mug(g, right + 40, y + size - 40, t); watch(g, right + 40, y + 90, time); book(g, x - 78, y + 40); book(g, x + size - 96, y - 62);
   }
+  // Für relief.js: Kartenbogen, Zifferblätter und Buchdeckel sind flach, die Bleigewichte darauf nicht
+  function flats(x, y, size) {
+    const right = x + size + 14, corner = [-6, size + 6];
+    return [[x + size - 40, y + size + 52, 18, 0], [right + 40, y + 90, 18, 0], [x - 78, y + 40, 58, 42], [x + size - 96, y - 62, 58, 42], [x - 14, y - 14, size + 28, size + 28], ...corner.flatMap((i) => corner.map((j) => [x + i, y + j, -10, 0]))];
+  }
   function shadow(g, x, y, r) { g.globalAlpha = 0.35; ART.disc(g, x + 4, y + 5, r, '#1a0c0c'); g.globalAlpha = 1; }
   function mug(g, x, y, t) {
     const { disc, rect } = ART; shadow(g, x, y, 21); shadow(g, x + 21, y, 8);
@@ -433,6 +438,6 @@
     const board = layer(384, 54); board.getContext('2d').drawImage(wood(), 0, 0); document.documentElement.style.setProperty('--wood', `url(${board.toDataURL()})`);
   }
 
-  root.TABLE = { caught, hand, sheetOf, follow, notes, meet, hinge, edge, snap, take, down, move, up, tap, reading, covers, aim, zoom, zoomAt, desk, weights, light, marks, tools, lens, icons };
+  root.TABLE = { caught, hand, sheetOf, follow, notes, meet, hinge, edge, snap, take, down, move, up, tap, reading, covers, aim, zoom, zoomAt, desk, flats, weights, light, marks, tools, lens, icons };
   if (typeof module !== 'undefined') module.exports = root.TABLE;
 })(globalThis);

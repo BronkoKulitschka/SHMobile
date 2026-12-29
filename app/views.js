@@ -609,7 +609,7 @@
     line(g, b.x, b.y, b.x + Math.sin(a) * 34, b.y - Math.cos(a) * 34, C.ink, 2, 2);
     marker(g, b.x, b.y, s.boat.heading, C.paper, 12); marker(g, b.x, b.y, s.boat.heading, C.ink, 10, C.lamp);
     if (!fast) TABLE.tools(g, W, H);
-    { const sway = SIM.isSurfaced(s) ? 1 : 0.4; root.RELIEF?.room(g, W, H, [{ x: W * 0.47 + Math.sin(t * 0.7) * 24 * sway, y: H * 0.42 + Math.sin(t * 0.53 + 1) * 16 * sway, z: 70, r: Math.max(W, H) * 0.7, color: C.lamp, power: 0.8 }], { strength: 0.55, ambient: 0.37, gain: 0.18, gloss: 0 }); }
+    { const sway = SIM.isSurfaced(s) ? 1 : 0.4; root.RELIEF?.room(g, W, H, [{ x: W * 0.47 + Math.sin(t * 0.7) * 24 * sway, y: H * 0.42 + Math.sin(t * 0.53 + 1) * 16 * sway, z: 70, r: Math.max(W, H) * 0.7, color: C.lamp, power: 0.8 }], { strength: 0.55, ambient: 0.37, gain: 0.18, gloss: 0, calm: 0, marks: TABLE.flats(Math.round(W / 2 - map.x * k), Math.round(H / 2 - map.y * k), Math.round(WORLD.size * k)) }); } // die Karte selbst bekommt nur TABLE.light
     TABLE.light(g, W, H, t, SIM.isSurfaced(s) ? 1 : 0.4);
     if (!fast) { TABLE.zoom(g, W, H, top); TABLE.lens(g, W, top); }
   }
@@ -811,7 +811,7 @@
         for (let i = Math.round(w * 0.3); i < w; i++) if (BAYER[(at & 3) * 4 + ((x + i) & 3)] / 16 < (i / w - 0.4) * 0.8) rect(g, x + i, at, 1, 1, dark); // Schatten rechts
         rect(g, x - w, at, 2, 1, light); rect(g, x + w - 2, at, 2, 1, deep);
       }
-      if (d.lights) RELIEF.bake(g, d.lights, { ambient: 0.4, gain: 0.3, strength: 0.7, gloss: 0.15 });
+      if (d.lights) RELIEF.bake(g, d.lights, { ambient: 0.4, gain: 0.3, strength: 0.45, gloss: 0.08 });
     }, variant + d.sign);
     g.drawImage(hull, x - span, top);
   }
@@ -1193,6 +1193,7 @@
       for (let a = 0; a < 360; a += 5) { const r = a % 45 ? (a % 15 ? 48 : 46) : 43; line(k, x(a * RAD, r), y(a * RAD, r), x(a * RAD, 51), y(a * RAD, 51), a % 15 ? C.boneDark : C.ink, 0, a % 45 ? 1 : 2); }
       ring(k, c, c, 25, C.paper2, 6);
       text(k, 'N', c, 23, C.red, 2); text(k, 'S', c, 92, C.ink, 2); text(k, 'W', 26, 57, C.ink, 2); text(k, I18N.lang === 'de' ? 'O' : 'E', 99, 57, C.ink, 2);
+      root.RELIEF?.flat(k, c, c, 54); // nur der Rand ist gewölbt
       root.RELIEF?.bake(k, [{ x: 30, y: 20, z: 50, r: 110, color: C.lamp, power: 0.8 }], { gain: 0.32, gloss: 0.15, strength: 1.3 });
     }), 0, 0);
     const o = b.targetHeading * RAD;
