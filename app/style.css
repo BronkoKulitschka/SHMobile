@@ -286,3 +286,12 @@ button { box-shadow: inset 0 -4px 0 #0003, inset 0 2px 0 #fff3, inset 2px 0 0 #f
 .help .textSize { margin-top: 10px; padding-inline: 14px; background: var(--petrol); }
 .help .missionList button { min-height: 48px; }
 .bay.low #bottom { grid-template-columns: minmax(0, 1fr) auto; align-items: end; }
+/* Tafeln: Messingleiste oben, Nieten in den Ecken, eingelassene Knöpfe */
+#sheet > div { box-shadow: 0 -6px 0 var(--red-dark), 0 -8px 0 var(--ink), inset 0 2px 0 #c08a3e, inset 0 3px 0 #ecc57a, inset 0 5px 0 #5f1f19; background-image: linear-gradient(#e88a6c, #e88a6c), linear-gradient(#5f1f19, #5f1f19), linear-gradient(#e88a6c, #e88a6c), linear-gradient(#5f1f19, #5f1f19), conic-gradient(#7f2b2230 25%, #0000 0 50%, #7f2b2230 0 75%, #0000 0); background-size: 2px 2px, 6px 6px, 2px 2px, 6px 6px, 4px 4px; background-position: left 9px top 13px, left 8px top 12px, right 11px top 13px, right 8px top 12px, 0 0; background-repeat: no-repeat, no-repeat, no-repeat, no-repeat, repeat; }
+#sheet h1 { text-shadow: 0 3px 0 var(--red-dark); }
+#sheetButtons button:not(:first-child), .missionList button, .craftGrid button { outline: 1px solid #5f1f1999; }
+.scene { outline: 2px solid var(--ink); }
+/* Feines Korn auf allen dunklen Knöpfen über dem Bild */
+#tools button:not([aria-pressed=true], [data-value=take]), #pause { background-image: conic-gradient(#0002 25%, #0000 0 50%, #0002 0 75%, #0000 0); background-size: 4px 4px; }
+#readout { box-shadow: inset 0 0 0 1px #2f6a6c66; }
+#message { box-shadow: inset 0 -3px 0 #c3b795; padding-bottom: 7px; }

@@ -111,9 +111,35 @@
   const screw = (g, x, y) => { disc(g, x, y, 2, '#1b2426'); rect(g, x - 1, y - 1, 2, 2, STEEL); rect(g, x, y, 1, 1, '#1b2426'); };
   function plate(g, x, y, w, h, color) {
     rect(g, x + 3, y + 4, w, h, '#1d212b'); rect(g, x, y, w, h, '#1b2426'); rect(g, x + 1, y + 1, w - 2, h - 2, color);
-    rect(g, x + 1, y + 1, w - 2, 1, shade(color, 0.35)); rect(g, x + 1, y + 1, 1, h - 2, shade(color, 0.2)); rect(g, x + 1, y + h - 3, w - 2, 2, shade(color, -0.4));
+    // Hammerschlaglack: Licht von links oben, zum Rand hin gerastert dunkler, dazu Schrammen und blanke Kanten
+    const light = shade(color, 0.09), dark = shade(color, -0.16), bare = shade(color, 0.3);
+    for (let j = 2; j < h - 3; j++) for (let i = 2; i < w - 2; i++) {
+      const v = 0.5 * i / w + 0.7 * j / h, b = BAYER[((y + j) & 3) * 4 + ((x + i) & 3)] / 16, n = hash(i * 3.7 + j * 71.3 + w);
+      if (v < 0.42 - b * 0.4 || n > 0.985) rect(g, x + i, y + j, 1, 1, light); else if (v > 0.72 + b * 0.5 || n < 0.02) rect(g, x + i, y + j, 1, 1, dark);
+    }
+    for (let i = 0; i < w * h / 2600; i++) { const px = x + 10 + hash(i + w) * (w - 30), py = y + 6 + hash(i + h) * (h - 16), long = 3 + hash(i + 7) * 8; line(g, px, py, px + long, py + (hash(i) - 0.5) * 4, i % 2 ? dark : light); }
+    rect(g, x + 1, y + 1, w - 2, 1, shade(color, 0.35)); for (let i = 0; i < w / 24; i++) rect(g, x + 3 + hash(i + h) * (w - 14), y + 1, 2 + hash(i) * 6, 1, bare); rect(g, x + 1, y + 1, 1, h - 2, shade(color, 0.2)); rect(g, x + 1, y + h - 3, w - 2, 2, shade(color, -0.4));
     for (const [i, j] of [[6, 6], [w - 7, 6], [6, h - 8], [w - 7, h - 8]]) screw(g, x + i, y + j);
   }
+  // --- Einrichtung für alle Räume, steht nur im festen Hintergrund
+  // Gitterlampe an einem Rohr oder der Decke, x, y: Aufhängung
+  function cageLamp(g, x, y, r = 34) {
+    ART.halo(g, x, y + 11, 6, r, '#e8b768', 0.42);
+    rect(g, x - 1, y, 3, 4, '#1b2426'); rect(g, x - 6, y + 4, 13, 4, '#1b2426'); rect(g, x - 5, y + 4, 11, 1, STEEL);
+    disc(g, x, y + 11, 6, '#1b2426'); disc(g, x, y + 11, 5, C.lamp); disc(g, x - 1, y + 10, 3, '#fff8e2'); for (const i of [-3, 0, 3]) rect(g, x + i, y + 7, 1, 9, '#5a4a30'); rect(g, x - 5, y + 11, 11, 1, '#5a4a30');
+  }
+  // Bücher und Kladden nebeneinander, y: Standfläche
+  function books(g, x, y, w) { for (let i = 0, at = x; at < x + w - 4; i++) { const wide = 4 + Math.floor(hash(i + 3) * 4), high = 13 + Math.floor(hash(i + 11) * 8), c = ['#7f2b22', '#2f6a6c', '#8a5f28', '#d9cba6', '#3a4668'][Math.floor(hash(i + 5) * 5)]; rect(g, at, y - high, wide, high, '#1b2426'); rect(g, at, y - high, wide - 1, high, c); rect(g, at, y - high, 1, high, shade(c, 0.3)); rect(g, at + 1, y - high + 3, wide - 3, 2, C.lamp); at += wide; } }
+  // Gerahmter Aushang: Tafel mit Zeilen oder Bild der Heimat
+  function notice(g, x, y, w, h, kind) {
+    rect(g, x + 2, y + 3, w, h, '#1d212b'); rect(g, x, y, w, h, '#4a2f1c'); rect(g, x, y, w, 1, '#8a5f3a'); rect(g, x + 2, y + 2, w - 4, h - 4, kind ? '#e59d86' : C.bone);
+    if (kind) { rect(g, x + 2, y + h * 0.58, w - 4, h * 0.42 - 2, C.sea1); disc(g, x + w * 0.7, y + h * 0.42, 3, C.sun); for (let i = 0; i < w * 0.5; i++) rect(g, x + 2 + i, y + h * 0.58 - Math.sin(i / (w * 0.5) * 3.1) * h * 0.22, 1, Math.max(1, Math.sin(i / (w * 0.5) * 3.1) * h * 0.22), '#4c5a3c'); rect(g, x + 6, y + h * 0.3, 2, h * 0.2, C.bone); rect(g, x + 6, y + h * 0.27, 2, 2, C.red); }
+    else { rect(g, x + 4, y + 5, w - 8, 2, C.red); for (let j = 9; j < h - 5; j += 3) rect(g, x + 4, y + j, (w - 8) * (0.6 + 0.4 * hash(j)), 1, '#8c7f58'); }
+  }
+  function extinguisher(g, x, y) { rect(g, x + 2, y + 3, 9, 24, '#1d1719'); rect(g, x, y, 9, 24, '#1b2426'); rect(g, x + 1, y + 1, 7, 22, C.red); rect(g, x + 1, y + 1, 2, 22, C.redLight); rect(g, x + 6, y + 1, 2, 22, C.redDark); rect(g, x + 2, y + 9, 5, 5, C.bone); rect(g, x + 3, y - 4, 3, 4, '#1b2426'); rect(g, x + 1, y - 5, 8, 2, BRASS); line(g, x + 8, y - 3, x + 12, y + 9, '#1b2426', 0, 2); rect(g, x - 2, y + 7, 13, 1, STEEL); rect(g, x - 2, y + 18, 13, 1, STEEL); }
+  function rope(g, x, y) { rect(g, x - 1, y - 11, 3, 4, STEEL); for (const [r, c] of [[10, '#3b2a1c'], [9, '#a08a5b'], [7, '#6b5236'], [6, '#a08a5b'], [4, '#3b2a1c']]) disc(g, x, y, r, c); for (let a = 0; a < 360; a += 24) rect(g, x + Math.sin(a * RAD) * 8, y - Math.cos(a * RAD) * 8, 1, 1, '#d9c691'); disc(g, x, y, 3, '#2a2022'); }
+  // Schraubenschlüssel der Größe nach an einer Leiste
+  function wrenches(g, x, y, n) { rect(g, x - 3, y, n * 9 + 3, 3, '#4a2f1c'); rect(g, x - 3, y, n * 9 + 3, 1, '#8a5f3a'); for (let i = 0; i < n; i++) { const long = 22 - i * 3, at = x + i * 9; rect(g, at + 2, y + 4, 3, long, '#1d1719'); rect(g, at, y + 3, 3, long, STEEL); rect(g, at, y + 3, 1, long, '#c9d2cc'); for (const q of [y + 2, y + 1 + long]) { rect(g, at - 1, q, 5, 4, STEEL); rect(g, at + 1, q === y + 2 ? q : q + 2, 1, 2, '#1d1719'); } } }
   // Gerundete Bordwand mit Spanten, Rohren und Lampenschein
   function wall(g, W, H, q) {
     const deep = shade(WALL, -0.32), warm = shade(WALL, 0.18);
@@ -124,6 +150,13 @@
     }
     for (let x = 26; x < W; x += 76) { rect(g, x, 0, 6, H, shade(WALL, -0.18)); rect(g, x, 0, 1, H, shade(WALL, 0.25)); rect(g, x + 6, 0, 1, H, '#262b38'); for (let y = 10; y < H; y += 18) rect(g, x + 2, y, 2, 2, shade(WALL, 0.3)); }
     for (const [y, c, h] of [[3, '#7d5a3c', 5], [12, STEEL, 3], [18, '#6d4038', 4]]) { rect(g, 0, y, W, h, c); rect(g, 0, y, W, 1, shade(c, 0.35)); rect(g, 0, y + h - 1, W, 1, shade(c, -0.45)); for (let x = 48; x < W; x += 76) { rect(g, x, y - 1, 4, h + 2, '#2b3238'); rect(g, x, y - 1, 1, h + 2, STEEL); } }
+    // Bücherbord, Uhr und Aushang über dem Empfänger, soweit dort Platz ist
+    const b = cabinet(q), free = b.y - 26, x0 = b.x + 8;
+    if (free > 34) {
+      const wide = Math.min(96, b.w * 0.3); books(g, x0 + 4, b.y, wide); rect(g, x0 + wide + 8, b.y - 9, 12, 9, '#1b2426'); rect(g, x0 + wide + 9, b.y - 8, 9, 8, C.bone); rect(g, x0 + wide + 9, b.y - 8, 2, 8, '#fff8e2'); rect(g, x0 + wide + 10, b.y - 5, 7, 1, C.red); rect(g, x0 + wide + 18, b.y - 7, 4, 5, '#1b2426'); rect(g, x0 + wide + 18, b.y - 6, 2, 3, C.bone);
+      cageLamp(g, Math.round(b.x + b.w * 0.55), 22 + Math.max(0, free - 60), 46);
+      notice(g, b.x + b.w - 44, b.y - 34, 36, 27, true); if (b.w > 300) notice(g, b.x + b.w - 78, b.y - 36, 24, 30, false);
+    }
     // Kabel vom Funkgerät zum Horchgerät
     const from = [q.set.x + q.set.w - 24, q.set.y + q.set.h - 14], to = [q.area.x + q.area.w - 20, q.area.y + q.area.h * 0.5];
     for (let i = 0; i <= 80; i++) { const u = i / 80, x = from[0] + (to[0] - from[0]) * u, y = from[1] + (to[1] - from[1]) * u + Math.sin(u * 3.14) * 14; rect(g, x, y, 3, 3, '#1b2426'); rect(g, x, y, 1, 1, '#5b6270'); }
@@ -143,6 +176,12 @@
     const mx = b.x + b.w - 28, my = b.y + 26; disc(g, mx, my, 15, '#1b2426'); disc(g, mx, my, 14, BRASS); disc(g, mx, my, 12, C.bone); for (let a = -50; a <= 50; a += 20) line(g, mx + Math.sin(a * RAD) * 8, my + 5 - Math.cos(a * RAD) * 12, mx + Math.sin(a * RAD) * 10, my + 5 - Math.cos(a * RAD) * 14, a > 20 ? C.red : C.ink);
   }
   const tuner = (b) => ({ x: Math.round(b.x + b.w * 0.36), y: b.y + 12, w: Math.round(b.w * 0.42), h: Math.max(18, b.h - 46) });
+  // Kippschalter mit Kontrolllampen in der freien oberen Ecke des Horchgeräts
+  function switches(g, x, y) {
+    rect(g, x, y, 38, 27, '#1b2426'); rect(g, x + 1, y + 1, 36, 25, shade('#3d5a52', -0.3)); rect(g, x + 1, y + 1, 36, 1, shade('#3d5a52', 0.2));
+    for (let i = 0; i < 3; i++) { const at = x + 8 + i * 11; disc(g, at, y + 6, 2, '#1b2426'); disc(g, at, y + 6, 1, i === 1 ? '#ff9a5c' : '#7fe0a4'); disc(g, at, y + 17, 4, '#1b2426'); disc(g, at, y + 17, 3, STEEL); rect(g, at, i === 1 ? y + 17 : y + 11, 2, 7, C.bone); disc(g, at, i === 1 ? y + 23 : y + 11, 1, '#fff8e2'); }
+  }
+  function badge(g, x, y) { rect(g, x, y, 40, 17, '#1b2426'); rect(g, x + 1, y + 1, 38, 15, BRASS); rect(g, x + 1, y + 1, 38, 1, '#ecc57a'); rect(g, x + 3, y + 3, 34, 11, '#5f4020'); text(g, 'H 08', x + 20, y + 6, C.lamp); for (const i of [2, 37]) rect(g, x + i, y + 8, 1, 1, '#5f4020'); }
   function knob(g, x, y, r) { disc(g, x + 1, y + 2, r, '#20282a'); disc(g, x, y, r, '#1b2426'); disc(g, x, y, r - 1, '#3a4442'); disc(g, x - 1, y - 1, r - 3, '#56625e'); rect(g, x, y - r + 1, 1, r - 2, C.bone); }
 
   // Peilscheibe mit fester Gradskala, Nord bleibt oben wie auf der Karte
@@ -190,7 +229,7 @@
   function draw(g, W, H, s, t, label) {
     follow(s);
     const q = layout(W, H), b = cabinet(q), live = unread(s), d = tuner(b);
-    g.drawImage(kept('room', W, H, (k) => { wall(k, W, H, q); receiver(k, b); plate(k, q.area.x + 4, q.area.y + 4, q.area.w - 8, q.area.h - 8, '#3d5a52'); }), 0, 0);
+    g.drawImage(kept('room', W, H, (k) => { wall(k, W, H, q); receiver(k, b); plate(k, q.area.x + 4, q.area.y + 4, q.area.w - 8, q.area.h - 8, '#3d5a52'); if (!q.wide && q.r > 90) { switches(k, q.area.x + 16, q.area.y + 34); badge(k, q.area.x + q.area.w - 57, q.area.y + 36); } }), 0, 0);
     // Funkgerät: Zeiger, Aussteuerung, Rufleuchte
     const key = live && hash(Math.floor(t * 9)) > 0.4, tune = d.x + d.w * (0.62 + 0.004 * Math.sin(t * 2)), mx = b.x + b.w - 28, my = b.y + 26;
     rect(g, tune, d.y + 1, 2, d.h - 2, C.red);
@@ -211,6 +250,6 @@
   }
 
   VIEWS.radio = draw;
-  root.RADIO = { kit: { plate, kept }, hand, follow, unread, receive, form, wording, leaf, status, glow, layout, down, move, up, tap, turn };
+  root.RADIO = { kit: { plate, kept, cageLamp, books, notice, extinguisher, rope, wrenches }, hand, follow, unread, receive, form, wording, leaf, status, glow, layout, down, move, up, tap, turn };
   if (typeof module !== 'undefined') module.exports = root.RADIO;
 })(globalThis);

@@ -268,9 +268,9 @@
     const c = kept('light', W + 28, H + 28, (k, w, h) => {
       const img = k.createImageData(w, h), cx = w * 0.47, cy = h * 0.42, r = Math.hypot(w, h) * 0.5;
       for (let y = 0, o = 0; y < h; y++) for (let x = 0; x < w; x++, o += 4) {
-        const v = Math.hypot((x - cx) * 1.06, y - cy) / r, level = Math.floor(SIM.clamp((v - 0.42) / 0.58, 0, 1) * 5 + ART.BAYER[(y & 3) * 4 + (x & 3)] / 16);
+        const v = Math.hypot((x - cx) * 1.06, y - cy) / r, dither = ART.BAYER[(y & 3) * 4 + (x & 3)] / 16, level = Math.floor(SIM.clamp((v - 0.3) / 0.7, 0, 1) ** 1.25 * 5 + dither);
         if (level) { img.data[o] = 28; img.data[o + 1] = 12; img.data[o + 2] = 20; img.data[o + 3] = Math.min(5, level) * 33; }
-        else { img.data[o] = 255; img.data[o + 1] = 196; img.data[o + 2] = 96; img.data[o + 3] = 20; }
+        else if (v < 0.12 + dither * 0.5) { img.data[o] = 255; img.data[o + 1] = 204; img.data[o + 2] = 112; img.data[o + 3] = 24; } // Lichtkegel läuft weich aus
       }
       k.putImageData(img, 0, 0);
     });
