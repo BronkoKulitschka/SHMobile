@@ -7,9 +7,9 @@
 #arcade .actions { display: grid; gap: 6px; margin-top: 4px; }
 #arcade .actions button { min-height: 50px; font-size: 24px; }
 #arcade .actions button:first-child:not(:only-child) { background: var(--bone); color: var(--ink); }
-#arcade .qr { width: 100%; max-width: min(320px, 40vh); margin-inline: auto; touch-action: auto; }
-#arcade video { display: block; width: 100%; max-height: 18vh; object-fit: cover; background: var(--ink); }
-#arcade video.big { max-height: 55vh; }
+#arcade .qr { width: 100%; max-width: min(320px, 40vh / var(--ui, 1)); margin-inline: auto; touch-action: auto; }
+#arcade video { display: block; width: 100%; max-height: calc(18vh / var(--ui, 1)); object-fit: cover; background: var(--ink); }
+#arcade video.big { max-height: calc(55vh / var(--ui, 1)); }
 .crew { list-style: none; padding: 0; display: grid; gap: 4px; }
 .crew li { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 12px; background: var(--ink); font-size: 24px; }
 .crew i { width: 14px; height: 14px; }
@@ -38,3 +38,4 @@
 @media (orientation: portrait) and (min-height: 800px) {
   #arcade > div:not(:has(.qr, video, input, .crew, .missionList))::before { content: ''; aspect-ratio: 360 / 104; background: var(--duel) center / 100% 100% no-repeat; image-rendering: pixelated; outline: 2px solid var(--ink); }
 }
+.fast #keys { display: none !important; }

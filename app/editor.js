@@ -168,7 +168,7 @@
 
     // --- Tippen und Ziehen ---
     // Nur das Ausgewählte lässt sich ziehen, sonst verschiebt Wischen die Karte.
-    const place = (e) => { const box = canvas.getBoundingClientRect(); return VIEWS.unproject((e.clientX - box.left) / scale, (e.clientY - box.top) / scale, W, H); };
+    const place = (e) => { const box = SCREEN.box(canvas), q = SCREEN.at(e); return VIEWS.unproject((q.x - box.left) / scale, (q.y - box.top) / scale, W, H); };
     const reach = () => TOUCH / scale / VIEWS.mapScale(W, H);
     function hit(p) {
       const ship = chart.ships.map((s) => ({ id: s.id, d: SIM.dist(s, p) })).sort((a, b) => a.d - b.d)[0];
@@ -208,12 +208,12 @@
       if (drag) return;
       canvas.setPointerCapture(e.pointerId);
       const p = place(e), o = thing();
-      drag = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: 0, grab: o && !routing && same(hit(p), selected) ? { x: o.x - p.x, y: o.y - p.y } : null };
+      drag = { id: e.pointerId, ...SCREEN.at(e), moved: 0, grab: o && !routing && same(hit(p), selected) ? { x: o.x - p.x, y: o.y - p.y } : null };
     });
     canvas.addEventListener('pointermove', (e) => {
       if (!drag || e.pointerId !== drag.id) return;
-      const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
-      drag.moved += Math.hypot(dx, dy); drag.x = e.clientX; drag.y = e.clientY;
+      const q = SCREEN.at(e), dx = q.x - drag.x, dy = q.y - drag.y;
+      drag.moved += Math.hypot(dx, dy); drag.x = q.x; drag.y = q.y;
       if (drag.moved <= 8) return;
       if (drag.grab) { const p = place(e); ghost = { x: CHARTS.inside(p.x + drag.grab.x), y: CHARTS.inside(p.y + drag.grab.y) }; return; }
       const k = VIEWS.mapScale(W, H) * scale; VIEWS.map.x -= dx / k; VIEWS.map.y -= dy / k;
@@ -232,11 +232,11 @@
 
     // --- Zeichnen ---
     function resize() {
-      const box = stage.getBoundingClientRect(); if (!box.width) return;
-      scale = ui.pixelSize(box, 180); W = Math.max(1, Math.ceil(box.width / scale)); H = Math.max(1, Math.ceil(box.height / scale));
+      const box = SCREEN.box(stage); if (!box.width) return;
+      scale = SCREEN.pixelSize(box, 180); W = Math.max(1, Math.ceil(box.width / scale)); H = Math.max(1, Math.ceil(box.height / scale));
       canvas.width = W; canvas.height = H; canvas.style.width = W * scale + 'px'; canvas.style.height = H * scale + 'px';
     }
-    new ResizeObserver(resize).observe(stage);
+    new ResizeObserver(resize).observe(stage); SCREEN.onChange(resize);
     let used = 0;
     function label(x, y, text, cls) {
       const s = labels.children[used++] || labels.appendChild(el('span'));

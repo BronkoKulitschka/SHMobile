@@ -231,37 +231,39 @@
     refresh();
   }
   const measuring = () => atTable() && TABLE.hand.tool === 'angle';
-  const spot = (e) => { const box = view.getBoundingClientRect(); return { x: (e.clientX - box.left) / scale, y: (e.clientY - box.top) / scale }; };
+  const spot = (e) => { const box = SCREEN.box(view), p = SCREEN.at(e); return { x: (p.x - box.left) / scale, y: (p.y - box.top) / scale }; };
   // Zwei Finger auseinander oder zusammen: Zoomstufe an Periskop und Fernglas
   let pinch = null;
   const spread = () => Math.max(20, Math.hypot(pinch.a.x - pinch.b.x, pinch.a.y - pinch.b.y));
   function startPinch(e) {
     if (pinch || station !== 'look' || fast() || !SIM.canLook(game)) return;
     OPTICS.up(); drag.tool = false; // Der erste Finger kann auf der Trommel gelandet sein
-    pinch = { a: { id: drag.id, x: drag.x, y: drag.y }, b: { id: e.pointerId, x: e.clientX, y: e.clientY }, zoom: VIEWS.scope.zoom };
+    pinch = { a: { id: drag.id, x: drag.x, y: drag.y }, b: { id: e.pointerId, ...SCREEN.at(e) }, zoom: VIEWS.scope.zoom };
     pinch.from = spread(); drag.moved = 99; view.setPointerCapture(e.pointerId);
   }
   function movePinch(e) {
     const f = [pinch.a, pinch.b].find((q) => q.id === e.pointerId);
     if (!f) return;
-    f.x = e.clientX; f.y = e.clientY;
+    Object.assign(f, SCREEN.at(e));
     if (setZoom(OPTICS.pinch(VIEWS.scope.zoom, pinch.zoom * spread() / pinch.from, SIM.isSurfaced(game)))) { click(e.timeStamp); refresh(); }
   }
   // Hebt ein Finger ab, ist die Geste vorbei. Der andere dreht den Blick danach nicht weiter
   const endPinch = (e) => { if (!pinch || ![pinch.a.id, pinch.b.id].includes(e.pointerId)) return false; pinch = null; drag = null; return true; };
   view.addEventListener('wheel', (e) => {
-    if (!running || station !== 'look' || fast() || !SIM.canLook(game)) return;
+    if (!running || !(station === 'sea' || (station === 'look' && !fast() && SIM.canLook(game)))) return;
     e.preventDefault();
     if (e.timeStamp - wheeled < 160 || !e.deltaY) return;
-    wheeled = e.timeStamp; setZoom(OPTICS.closer(VIEWS.scope.zoom, e.deltaY < 0 ? 1 : -1, SIM.isSurfaced(game))); refresh();
+    wheeled = e.timeStamp;
+    if (station === 'sea') return tool(e.deltaY < 0 ? 'in' : 'out');
+    setZoom(OPTICS.closer(VIEWS.scope.zoom, e.deltaY < 0 ? 1 : -1, SIM.isSurfaced(game))); refresh();
   }, { passive: false });
   let wheeled = 0;
-  view.addEventListener('pointerdown', (e) => { if (drag) return startPinch(e); DETENT.felt(); view.setPointerCapture(e.pointerId); drag = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: 0, tool: atTable() ? TABLE.down(game, spot(e), W, deskHeight(), e.timeStamp) : atRadio() ? RADIO.down(game, spot(e), W, deskHeight()) : station === 'look' ? !fast() && OPTICS.down(game, spot(e), H) : !!desk()?.down(game, spot(e), W, deskHeight()) }; });
+  view.addEventListener('pointerdown', (e) => { if (drag) return startPinch(e); DETENT.felt(); view.setPointerCapture(e.pointerId); drag = { id: e.pointerId, ...SCREEN.at(e), moved: 0, tool: atTable() ? TABLE.down(game, spot(e), W, deskHeight(), e.timeStamp) : atRadio() ? RADIO.down(game, spot(e), W, deskHeight()) : station === 'look' ? !fast() && OPTICS.down(game, spot(e), H) : !!desk()?.down(game, spot(e), W, deskHeight()) }; });
   view.addEventListener('pointermove', (e) => {
     if (pinch) return movePinch(e);
     if (!drag || e.pointerId !== drag.id) return;
-    const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
-    drag.moved += Math.hypot(dx, dy); drag.x = e.clientX; drag.y = e.clientY;
+    const at = SCREEN.at(e), dx = at.x - drag.x, dy = at.y - drag.y;
+    drag.moved += Math.hypot(dx, dy); drag.x = at.x; drag.y = at.y;
     if (station === 'look' && drag.tool) { OPTICS.move(game, spot(e)); feel(e); }
     if (station === 'look' && !OPTICS.holds()) VIEWS.scope.bearing = SIM.norm(VIEWS.scope.bearing - (dx / scale / VIEWS.focal(W)) * 57.3);
     if (atRadio() && drag.tool && drag.moved > 8) { RADIO.move(game, spot(e), W, deskHeight()); feel(e); }
@@ -288,9 +290,9 @@
     if (station === 'control') { const p = spot(e), id = STATIONS.hit(rooms(), p.x, p.y, 10 / scale); if (id) { open(id); refresh(); } return; }
     if (desk()) return roomSays(desk().tap(game, spot(e), W, deskHeight()));
     if (atRadio()) return RADIO.tap(game, spot(e), W, deskHeight());
-    const box = view.getBoundingClientRect();
-    if (station === 'look') return courseTo(VIEWS.bearingAt((e.clientX - box.left) / scale, W));
-    const p = VIEWS.unproject((e.clientX - box.left) / scale, (e.clientY - box.top) / scale, W, deskHeight());
+    const at = spot(e);
+    if (station === 'look') return courseTo(VIEWS.bearingAt(at.x, W));
+    const p = VIEWS.unproject(at.x, at.y, W, deskHeight());
     if (planeAim) { planeAim = false; ARCADE.plane(p); return refresh(); }
     if (!fast()) { const hint = TABLE.tap(game, spot(e), W, deskHeight()); return hint && say(T(hint)); }
     if (game.zone) Object.assign(p, ARENA.inZone(p, game.zone, 60));
@@ -306,7 +308,7 @@
   // Der erste Druck stellt den Kurs dorthin, Ziehen rastet wie am Lineal bei jedem Grad
   let dialGrab = null;
   function turnDial(e, first) {
-    const box = $('dial').getBoundingClientRect(), dx = e.clientX - box.left - box.width / 2, dy = e.clientY - box.top - box.height / 2;
+    const box = SCREEN.box($('dial')), at = SCREEN.at(e), dx = at.x - box.left - box.width / 2, dy = at.y - box.top - box.height / 2;
     if (Math.hypot(dx, dy) <= 8) return;
     const finger = SIM.norm(Math.atan2(dx, -dy) * 57.2958);
     if (first || !dialGrab) { dialGrab = { finger, free: finger, time: e.timeStamp }; return steer(Math.round(finger)); }
@@ -316,10 +318,34 @@
   }
   $('dial').addEventListener('pointerdown', (e) => { $('dial').setPointerCapture(e.pointerId); dialGrab = null; DETENT.felt(); turnDial(e, true); });
   $('dial').addEventListener('pointermove', (e) => { if ($('dial').hasPointerCapture(e.pointerId)) turnDial(e); });
+  // Drückt den Knopf der Ansicht, falls es ihn gerade gibt und er nicht gesperrt ist
+  function tool(value) { const el = $('tools').querySelector(`[data-value=${value}]`); el?.click(); return !!el; }
+  // Tasten, die überall gelten. Beschrieben in der Hilfe, Thema „Tastatur und Maus“
+  const depthKey = (n) => { const list = [...$('depth').children]; if (onSurface()) return; list[SIM.clamp(game.boat.depthOrder + n, 0, list.length - 1)].click(); };
+  const KEYS = {
+    a: () => steer(game.boat.targetHeading - 5), d: () => steer(game.boat.targetHeading + 5),
+    w: () => depthKey(-1), s: () => depthKey(1),
+    m: () => tool('measure'), t: () => tool('target'),
+    b: () => onSurface() && $('depth').firstChild.click(),
+    r: () => { if (!game.arcade) { const list = [...$('time').children]; list[(list.findIndex((el) => el.dataset.value === String(rate)) + 1) % list.length].click(); } },
+    h: () => $('help').click(),
+  };
+  const ROOMS = ['control', 'sea', 'look', 'radio', 'engine', 'torpedo'];
+  function enter(name) {
+    if (!name || name === station || (fast() ? !['sea', 'look'].includes(name) : name !== 'control' && !rooms().some((d) => d.id === name))) return;
+    open(name); refresh();
+  }
+  // Nach einem Klick mit der Maus gehört die Tastatur wieder dem Spiel, sonst drückt die Leertaste den Knopf noch einmal
+  $('game').addEventListener('click', (e) => { if (running && e.detail && document.activeElement?.tagName === 'BUTTON') document.activeElement.blur(); });
   addEventListener('keydown', (e) => {
+    if (e.ctrlKey || e.metaKey || e.altKey || e.target.tagName === 'INPUT') return;
+    if (e.key === 'Escape') { if (!e.repeat && goBack()) e.preventDefault(); return; }
     if (!running) return;
-    const b = game.boat;
-    if (atRadio() && /^Arrow(Left|Right)$/.test(e.key)) RADIO.turn(e.key === 'ArrowLeft' ? -1 : 1);
+    const b = game.boat, key = e.key.toLowerCase();
+    if (KEYS[key]) { if (!e.repeat || key === 'a' || key === 'd') KEYS[key](); }
+    else if (/^[1-6]$/.test(key)) enter(ROOMS[key - 1]);
+    else if (station === 'sea' && /^[+-]$/.test(key)) tool(key === '+' ? 'in' : 'out');
+    else if (atRadio() && /^Arrow(Left|Right)$/.test(e.key)) RADIO.turn(e.key === 'ArrowLeft' ? -1 : 1);
     else if (atTubes() && /^Arrow/.test(e.key)) roomSays(TUBES.key(game, e.key));
     else if (atEngine() && /^Arrow(Left|Right)$/.test(e.key)) ENGINE.nudge(game, 'trim', e.key === 'ArrowLeft' ? -1 : 1);
     else if (e.key === 'ArrowLeft') station === 'look' ? (VIEWS.scope.bearing -= 2 / Math.max(1, VIEWS.scope.zoom / 2)) : steer(b.targetHeading - 5);
@@ -428,12 +454,12 @@
   // Der gelbe Pfeil zeigt auf das hervorgehobene Element. Er steht dort, wo er nichts anderes verdeckt, sonst reicht der blinkende Rahmen
   const ARROW = 28, BLOCKS = '#doors button, #tools button, #bottom > *, #pause, #help, #readout, #overview, #depth button';
   function point() {
-    const arrow = $('pointer'), box = marked?.offsetWidth && running ? marked.getBoundingClientRect() : null;
+    const arrow = $('pointer'), box = marked?.offsetWidth && running ? SCREEN.box(marked) : null;
     arrow.hidden = !box;
     if (!box) return;
-    const home = $('game').getBoundingClientRect(), x = box.left + box.width / 2 - ARROW / 2, y = box.top + box.height / 2 - ARROW / 2;
+    const home = SCREEN.box($('game')), x = box.left + box.width / 2 - ARROW / 2, y = box.top + box.height / 2 - ARROW / 2;
     const spots = [['down', x, box.top - ARROW - 14], ['right', box.left - ARROW - 14, y], ['left', box.right + 14, y], ['up', x, box.bottom + 14]];
-    const blocks = [...document.querySelectorAll(BLOCKS)].filter((el) => el !== marked && el.offsetWidth).map((el) => el.getBoundingClientRect());
+    const blocks = [...document.querySelectorAll(BLOCKS)].filter((el) => el !== marked && el.offsetWidth).map(SCREEN.box);
     const free = ([, l, t]) => l >= home.left && l + ARROW <= home.right && t >= home.top && t + ARROW <= home.bottom && !blocks.some((q) => l < q.right && l + ARROW > q.left && t < q.bottom && t + ARROW > q.top);
     const spot = marked.closest('header') ? spots[3] : spots.find(free);
     arrow.hidden = !spot;
@@ -535,19 +561,14 @@
   // --- Anzeige ---
   const menuView = $('menuView'), menuG = menuView.getContext('2d');
   let menuW = 360, menuH = 640;
-  // Größe eines Bildpixels in CSS-Pixeln: etwa 360 Bildpixel in der Breite, aber immer eine ganze Zahl echter Bildschirmpixel
-  function pixelSize(box, minHeight) {
-    const dpr = window.devicePixelRatio || 1;
-    return Math.max(1, Math.min(Math.round((box.width * dpr) / 360), Math.floor((box.height * dpr) / minHeight))) / dpr;
-  }
   function resizeMenu() {
-    const box = $('game').getBoundingClientRect(), k = pixelSize(box, 320);
+    const box = SCREEN.box($('game')), k = SCREEN.pixelSize(box, 320);
     menuW = Math.max(1, Math.ceil(box.width / k)); menuH = Math.max(1, Math.ceil(box.height / k));
     menuView.width = menuW; menuView.height = menuH; menuView.style.width = menuW * k + 'px'; menuView.style.height = menuH * k + 'px';
   }
   function resize() {
-    const box = $('stage').getBoundingClientRect();
-    scale = pixelSize(box, 180);
+    const box = SCREEN.box($('stage'));
+    scale = SCREEN.pixelSize(box, 180);
     W = Math.max(1, Math.ceil(box.width / scale)); H = Math.max(1, Math.ceil(box.height / scale));
     if (view.width === W && view.height === H && view.style.width === W * scale + 'px') return; // sonst würde das Bild kurz leer
     view.width = W; view.height = H; view.style.width = W * scale + 'px'; view.style.height = H * scale + 'px';
@@ -720,6 +741,7 @@
 
   new ResizeObserver(resize).observe($('stage'));
   new ResizeObserver(resizeMenu).observe($('game'));
+  SCREEN.onChange(() => { resize(); resizeMenu(); });
   setInterval(() => { if (running) save(); }, 5000);
   // Anruf, gesperrter Bildschirm oder andere App: Die Fahrt hält an und wartet im Pausenmenü
   addEventListener('visibilitychange', () => { if (document.hidden && running && !game.arcade) pause(); });
@@ -729,7 +751,7 @@
     hides,
     stop() { running = false; $('sheet').hidden = true; if (game.arcade) game = SIM.newGame(); },
   };
-  const MAPS = EDITOR.create({ sheet, showMenu, guarded, chooseBoat, pixelSize });
+  const MAPS = EDITOR.create({ sheet, showMenu, guarded, chooseBoat });
   const BOOK = SHIPBOOK.create({ sheet, resume, say, game: () => game });
   const BOARD = MISSIONBOARD.create({ sheet, afterChart: MAPS.after, chooseBoat, guarded, showMenu, readCareer, writeCareer: (c) => write(PATH, c), readLevel: () => { try { return JSON.parse(localStorage.getItem(LEVEL)); } catch { return null; } }, writeLevel: (n) => write(LEVEL, n) });
   TABLE.icons(); $('sheet').hidden = true; resize(); resizeMenu(); open('control'); setLanguage(I18N.pick(savedLanguage(), navigator.language)); setBig(savedBig()); showMenu(); ARCADE.init(arcadeHooks); refresh();

@@ -1,6 +1,6 @@
 # Nebelsund (Arbeitstitel)
 
-Ein eigenes Pixelart-U-Boot-Spiel fürs Handy. Klassische U-Boot-Simulationen der 90er sind das
+Ein eigenes Pixelart-U-Boot-Spiel für Handy und Desktop. Klassische U-Boot-Simulationen der 90er sind das
 Vorbild für den Spielablauf. Name, Grafik, Schiffe, Texte und Regeln sind neu, die Küsten der meisten Karten echt.
 
 ## Spielen
@@ -80,6 +80,7 @@ Texte und Bilder für den Store liegen in `store/`, die Datenschutzerklärung in
 
 | Datei | Inhalt |
 | --- | --- |
+| `app/screen.js` | Anordnung und Vergrößerung für Desktop-Größen |
 | `app/i18n.js` | Alle Texte auf Deutsch und Englisch |
 | `app/world.js` | Alle Schiffe, die erfundene Inselwelt und ihre Route |
 | `app/regions.js` | Seegebiete mit echter Küste: Häfen, Ortsnamen, Rundkurse |
@@ -148,7 +149,10 @@ Zum Lesen und Zeichnen der QR-Codes dienen [jsQR](https://github.com/cozmo/jsQR)
 [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) 2.0.4 (MIT, `vendor/LICENSE-qrcode.txt`).
 
 Die Ansichten sind etwa 360 Bildpunkte breit. Jeder Bildpunkt ist eine ganze Zahl echter Bildschirmpixel groß,
-damit alle Kanten scharf bleiben (`pixelSize` in `app/main.js`).
+damit alle Kanten scharf bleiben (`pixelSize` in `app/screen.js`).
+
+Ab 800 × 561 Pixeln im Querformat gilt die Desktop-Anordnung: Bild links, Bedienung rechts, Tafeln als Fenster in der Mitte. Die ganze Oberfläche
+wächst mit dem Fenster. Mausposition und Maße in `#game` deshalb immer über `SCREEN.at` und `SCREEN.box` holen. Die Tasten stehen in der Hilfe unter „Tastatur und Maus“.
 
 Alle Zahlen sind erfundene Spielwerte. Die Küstenlinien stammen aus [Natural Earth](https://www.naturalearthdata.com) 1:10 Mio. und sind gemeinfrei.
 
