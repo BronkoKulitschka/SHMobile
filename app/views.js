@@ -901,20 +901,6 @@
       for (const [q, v, c] of [[-0.68, 0.5, '#a08a5b'], [-0.64, 0.66, '#8fb0a8'], [0.68, 0.6, '#a08a5b']]) { box(x + q * half(v), at(v), 22, 10, c); rect(g, x + q * half(v) - 9, at(v) - 5, 18, 1, '#6b5236'); }
     }
   }
-  // Kielwasser hinter dem eigenen Boot: perspektivisch bis zum Horizont, zerfällt nach hinten
-  function ownWake(g, H, horizon, f, toX, inFront, b, t) {
-    const back = (b.heading + 180) % 360, speed = SIM.clamp(b.speed / 8, 0, 1);
-    if (speed < 0.05 || !inFront(back, 10)) return;
-    const x = toX(back), reach = 150 + 900 * speed;
-    for (let y = horizon + 2; y < H; y++) {
-      const d = (5 * f) / (y - horizon), fade = 1 - d / reach; if (fade <= 0) continue;
-      const px = f / d, half = (3 + d * 0.035) * px * 0.55, run = Math.log(d) * 9 - t * (1 + speed * 2), row = Math.floor(run * 3);
-      if (half < 1) { rect(g, x - 1, y, 2, 1, C.foam); continue; }
-      g.globalAlpha = 0.3 * fade; rect(g, x - half, y, half * 2, 1, '#8fc0b2'); g.globalAlpha = 1; // glattes, helles Band
-      for (let i = 0, n = Math.min(10, 2 + half / 5); i < n; i++) { const r = hash(i * 7 + row * 13); if (r < fade * (0.12 + speed * 0.26)) { const u = hash(i + row * 5) * 2 - 1, w = Math.max(1, half * 0.3 * hash(i * 3 + row)); rect(g, x + u * half * 0.9 - w / 2, y, w, 1, r < 0.05 ? C.bone : C.foam); } }
-      for (const side of [-1, 1]) if (hash(row * 3 + side) < 0.3 + fade * 0.5) rect(g, x + side * half * (1 + 0.05 * Math.sin(run)), y, Math.max(1, half * 0.08), 1, C.foam); // Schaumkanten
-    }
-  }
 
   // --- Periskop und Brücke ---------------------------------------------------
   const scope = { bearing: 0, zoom: 1, sway: SWELL.STILL }; // sway: Schwanken im Seegang, setzt main.js in jedem Bild
@@ -986,7 +972,7 @@
       lights: lamps });
     if (!shining && day.sun > -0.3 && inFront(70)) glitter(g, toX(70), horizon + 2, horizon + H * 0.24, t, C.sun, 46);
     if (!shining && day.moon && inFront(110)) glitter(g, toX(110), horizon + 2, horizon + H * 0.24, t, '#dfe6f0', 34);
-    if (surfaced) ownWake(g, H, horizon, f, toX, inFront, b, t);
+    if (surfaced) root.WAKE?.draw(g, s, { W, bottom: H + over.y, horizon, middle, f, bearing: scope.bearing });
     // Delfine springen ab und zu vorbei
     { const n = Math.floor(t / 26), u = (t % 26) / 7, home = hash(n) * 360;
       if (u < 1 && inFront(home)) for (let i = 0; i < 3; i++) {
