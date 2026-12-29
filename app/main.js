@@ -193,14 +193,16 @@
   // Entfernung messen: Der Spieler zielt nur, die Mannschaft liest ab, schreibt sie auf den Zettel am Kartentisch und stellt den Torpedo ein
   let reported = 0;
   function takeRange() {
-    const q = SIM.measure(game, VIEWS.scope.bearing);
+    const q = SIM.measure(game, aimed());
     if (!q) return say(T('measureNone'));
     SOUND.play('lock');
     const key = !OPTICS.hasDrum(game) ? 'rangeNoted' : q.r > SIM.FUSE.max ? 'rangeFar' : q.rough ? 'rangeRough' : 'rangeTaken';
     say(T(key, { ship: I18N.pickText(SIM.defs[q.id].short), r: I18N.number(q.r) })); reported = performance.now() + 500;
     refresh();
   }
-  function shoot() { if (station === 'look') game.arcade ? ARCADE.fire(VIEWS.scope.bearing) : SIM.fire(game, VIEWS.scope.bearing); }
+  // Dorthin zeigt das Fadenkreuz gerade, mitsamt dem Schwanken im Seegang
+  const aimed = () => VIEWS.bearingAt(W / 2, W);
+  function shoot() { if (station === 'look') game.arcade ? ARCADE.fire(aimed()) : SIM.fire(game, aimed()); }
 
   // --- Wischen und Tippen in der Ansicht ---
   let drag = null;
@@ -277,7 +279,7 @@
     if (desk()) return roomSays(desk().tap(game, spot(e), W, deskHeight()));
     if (atRadio()) return RADIO.tap(game, spot(e), W, deskHeight());
     const box = view.getBoundingClientRect();
-    if (station === 'look') return courseTo(VIEWS.scope.bearing + Math.atan(((e.clientX - box.left) / scale - W / 2) / VIEWS.focal(W)) * 57.2958);
+    if (station === 'look') return courseTo(VIEWS.bearingAt((e.clientX - box.left) / scale, W));
     const p = VIEWS.unproject((e.clientX - box.left) / scale, (e.clientY - box.top) / scale, W, deskHeight());
     if (planeAim) { planeAim = false; ARCADE.plane(p); return refresh(); }
     if (!fast()) { const hint = TABLE.tap(game, spot(e), W, deskHeight()); return hint && say(T(hint)); }
@@ -618,7 +620,7 @@
     set('speedText', T('speed', { order: T('throttle' + b.throttle), v: I18N.number(Math.abs(b.speed), 1) }));
     set('depthText', ordersFor ? `${T('bombs')}: ${game.bombs}` : T('depth', { d: Math.round(b.depth) }) + (b.maxHull ? `, ${T('hull')} ${b.hull}/${b.maxHull}` : ''));
     let text = '';
-    if (station === 'control') text = fixing ? T('fixing', { name: T('sys_' + fixing) }) : (SIM.snorkeling(game) ? T('snorkel') + '. ' : '') + T('underKeel', { d: Math.max(0, Math.round(SIM.depthAt(b.x, b.y) - b.depth)) });
+    if (station === 'control') text = fixing ? T('fixing', { name: T('sys_' + fixing) }) : (SIM.snorkeling(game) ? T('snorkel') + '. ' : '') + T('underKeel', { d: Math.max(0, Math.round(SIM.depthAt(b.x, b.y) - b.depth)) }) + (game.arcade || game.drill ? '' : '. ' + T('swell', { text: T('swell' + SIM.swell(game)) }));
     if (atTable()) text = TABLE.notes(game).slice(0, H < 260 ? 2 : 5).join('\n') || T(game.drill ? 'noteNone' : 'tableHint');
     else if (station === 'sea' && !game.waypoint) text = T('tapHint');
     if (atRadio()) text = game.drill && wide ? '' : RADIO.form(game); // Im schmalen Feld braucht die Übung den Platz
@@ -658,11 +660,12 @@
   let receiving = false; // läuft im Funkraum gerade ein Spruch ein?
   function advance(real) {
     clock += real;
+    VIEWS.scope.sway = reduced.matches ? SWELL.STILL : SWELL.at(SIM.swell(game), SIM.isSurfaced(game), VIEWS.scope.zoom, clock);
     if (!running && !game.arcade) return;
     const looking = station === 'look' && SIM.canLook(game);
     game.boat.scopeUp = looking && !SIM.isSurfaced(game);
     receiving = atRadio() && RADIO.receive(game, real);
-    if (game.arcade) return ARCADE.tick(real, looking ? VIEWS.scope.bearing : null, VIEWS.scope.zoom);
+    if (game.arcade) return ARCADE.tick(real, looking ? aimed() : null, VIEWS.scope.zoom);
     // Mit Schiffen in Sicht läuft der Blick durchs Periskop immer in Echtzeit
     if (looking && rate > 1 && game.ships.some((x) => game.contacts[x.id]?.seen)) rate = 1;
     if (game.drill) { game.drill.view = station; game.drill.zoom = VIEWS.scope.zoom; game.drill.bearing = VIEWS.scope.bearing; game.drill.hydro = RADIO.hand.a; game.drill.tool = TABLE.hand.tool; }
@@ -673,7 +676,7 @@
     while (left > 0 && running) {
       const dt = Math.min(0.25, left); left -= dt;
       const hadWaypoint = !!game.waypoint;
-      for (const ev of SIM.step(game, dt, looking ? { bearing: VIEWS.scope.bearing, zoom: VIEWS.scope.zoom } : null)) {
+      for (const ev of SIM.step(game, dt, looking ? { bearing: aimed(), zoom: VIEWS.scope.zoom } : null)) {
         if (ev.type === 'end') { finish(); break; }
         SOUND.news(ev.key, ev.ship);
         if (!hides(ev.key)) told.add(T(ev.key, { ship: ev.ship && I18N.pickText(SIM.defs[ev.ship].name), harbour: WORLD.harbour.name }));

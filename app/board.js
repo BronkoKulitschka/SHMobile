@@ -77,7 +77,7 @@
     }
     function briefing(m, back) {
       const again = () => briefing(m, back);
-      sheet(name(m.id), [scene('briefing'), T(`mis_${m.id}_text`), areaOf(m), ...m.goals.map((q) => line(goalText(q))), line(T('bonusLine', { text: bonusText(m.bonus) })), line(T('starHull'))],
+      sheet(name(m.id), [scene('briefing'), T(`mis_${m.id}_text`), areaOf(m), T('swell', { text: T('swell' + m.swell) }), ...m.goals.map((q) => line(goalText(q))), line(T('bonusLine', { text: bonusText(m.bonus) })), line(T('starHull'))],
         [[T('toBoat'), () => guarded(() => chooseBoat(m, again), again)], [T('back'), back]]);
     }
     // Bild und Name des Seegebiets
