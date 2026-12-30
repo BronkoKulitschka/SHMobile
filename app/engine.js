@@ -340,7 +340,7 @@
     const done = 1 - (((damage * 4 - 1e-6) % 1) + 1) % 1;
     for (let n = 0; n < 40; n++) { const a = n * 9 * RAD, lit = n / 40 < done; if (lit || (n + Math.floor(t * 8)) % 4 < 2) rect(g, p.x + Math.sin(a) * r - 1, p.y - Math.cos(a) * r - 1, 2, 2, lit ? '#7fe0a4' : C.lamp); }
   }
-  const revsNow = (s) => (SIM.onDiesel(s) ? Math.max(0.28, SIM.revs(s)) : 0); // Im Stand läuft der Diesel leer weiter
+  const revsNow = (s) => (SIM.onDiesel(s) && SIM.turning(s) ? Math.max(0.28, SIM.revs(s)) : 0); // Bei „Stopp“ steht der Diesel
 
   // Ansicht des Raums, Aufruf wie alle anderen in views.js
   function draw(g, W, H, s, t, label) {

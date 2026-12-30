@@ -58,8 +58,9 @@ test('Ein neues Boot im Arcade-Modus löst keine Bootsgeräusche aus', () => {
   assert.deepEqual(after((g) => { g.arcade.down = 0; g.boat.depth = 0; g.boat.depthOrder = 0; g.ammo = 4; }, (g) => { g.arcade = { down: 1 }; g.boat.depth = 45; g.boat.depthOrder = 2; g.ammo = 1; }), []);
 });
 
-test('Motor: oben und am Schnorchel Diesel, tief elektrisch, dort gestoppt still, je Typ anders', () => {
+test('Motor: oben und am Schnorchel Diesel, tief elektrisch, je Typ anders', () => {
   const g = SIM.newGame(), engine = () => SCAPE.mix(g, { station: 'sea' }).engine;
+  g.boat.throttle = 2;
   assert.equal(engine().loop, 'diesel');
   const slow = engine(); g.boat.speed = 8;
   assert.ok(engine().rate > slow.rate && engine().gain > slow.gain);
@@ -68,8 +69,16 @@ test('Motor: oben und am Schnorchel Diesel, tief elektrisch, dort gestoppt still
   assert.equal(engine().loop, 'diesel');
   g.boat.depth = 45;
   assert.equal(engine().loop, 'electric');
-  g.boat.speed = 0;
-  assert.equal(engine(), null);
+});
+
+test('Bei „Stopp“ ist nirgends ein Motor zu hören, auch nicht beim Auslaufen', () => {
+  for (const drive of ['diesel', 'electric']) for (const depth of [0, 12, 45]) for (const station of ['sea', 'look', 'control', 'radio', 'engine']) for (const speed of [0, 3]) {
+    const g = SIM.newGame(); g.machine.drive = drive; Object.assign(g.boat, { depth, speed, throttle: 1 });
+    assert.equal(SCAPE.mix(g, { station }).engine, null, `${drive} ${depth} m ${station}`);
+    g.boat.throttle = 2; assert.ok(SCAPE.mix(g, { station }).engine);
+  }
+  // Das Raumgeräusch selbst enthält keine Motorschleife, sonst brummt es unabhängig von der Fahrt
+  assert.ok(!/loop: '(electric|diesel|petrol|steam|bulb)'/.test(code));
 });
 
 test('Schrauben: Richtung stimmt, und nur bemerkte Schiffe sind zu hören', () => {

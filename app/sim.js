@@ -296,6 +296,8 @@
   }
   // Drehzahl von 0 bis etwa 1,2. Bei Voll und unverändertem Regler steht sie auf 1
   const revs = (s) => MACHINE.load[s.boat.throttle] * (1 + machineOf(s).trim);
+  // Dreht sich der Motor? Bei „Stopp“ steht er, auch wenn das Boot noch ausläuft
+  const turning = (s) => s.boat.throttle !== 1;
   // Wohin die Temperatur läuft, wenn alles so bleibt
   function heatGoal(s) {
     const m = machineOf(s), load = revs(s) + (charging(s) ? Math.max(0, m.mix - 0.5) * 0.6 : 0);
@@ -952,7 +954,7 @@
     return events;
   }
 
-  const SIM = { hidden, BOOK, bookOf, knownAs, identify, wanted, SKETCH, MACHINE, CREW, onDiesel, charging, current, revs, heatGoal, racket, setMachine, handRepair, stepMachine, stepRepair, noDamage, CREW_HEAT, approaching, audible, hasEars, THROTTLE, DEPTHS, RANGE, TORPEDO, KINDS, BAY, GUN, FUSE, LOOKOUT, fuseFor, fuseState, setRange, targetAt, measure, noteRange, rangeTo, glimpse, newBay, stock, tubeReady, readyTubes, nextKind, work, stepBay, release, din, SINK_SECONDS, SYSTEMS, ATTACK, RAM, DECOY, DAY, defs, isEscort, night, sight, routeLength, makePath, pathPoint, pathOf, classicPlan, clamp, norm, angleDiff, dist, bearing, coastRadius, depthAt, pathClear, lineClear, usable,
+  const SIM = { hidden, BOOK, bookOf, knownAs, identify, wanted, SKETCH, MACHINE, CREW, onDiesel, charging, current, revs, turning, heatGoal, racket, setMachine, handRepair, stepMachine, stepRepair, noDamage, CREW_HEAT, approaching, audible, hasEars, THROTTLE, DEPTHS, RANGE, TORPEDO, KINDS, BAY, GUN, FUSE, LOOKOUT, fuseFor, fuseState, setRange, targetAt, measure, noteRange, rangeTo, glimpse, newBay, stock, tubeReady, readyTubes, nextKind, work, stepBay, release, din, SINK_SECONDS, SYSTEMS, ATTACK, RAM, DECOY, DAY, defs, isEscort, night, sight, routeLength, makePath, pathPoint, pathOf, classicPlan, clamp, norm, angleDiff, dist, bearing, coastRadius, depthAt, pathClear, lineClear, usable,
     routePoint, escortStation, goalState, met, goalsMet, bonusMet, repairing, dropDecoy, hullOf, newGame, newDrill, drillOf, nextStep, targetCount, upgrade, canShoot, fire, launch, moveTorpedo, torpedoHits, leadBearing, aimBearing, step, stepBoat, touch, impact, shove, isSurfaced, swell, canLook, snorkeling, noticeRange, listening, hydrophone, onTarget, noteBearing, SECTOR, sectorOf, sectors };
   root.SIM = SIM;
   if (typeof module !== 'undefined') module.exports = SIM;
