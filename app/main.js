@@ -131,7 +131,7 @@
       radio: [['−1°', 'less', T('hydroLess')], [T('noteTake'), 'note'], ['+1°', 'more', T('hydroMore')]],
       torpedo: [[T('bayFast'), 'load_fast', T('bayLoadFast')], [T('bayQuiet'), 'load_quiet', T('bayLoadQuiet')], [T('bayTakeOut'), 'takeOut', T('bayTakeOutHint')]].filter((q) => !game.arcade || q[1] !== 'load_quiet'),
       engine: [['−5%', 'slower', T('engLess')], [T('engRelax'), 'relax', T('engRelaxHint')], ['+5%', 'faster', T('engMore')]],
-      look: fast() ? [[T('toTarget'), 'target'], [T('fire'), 'fire']] : [['−', 'wider', T('zoomOut')], [scope.zoom > 1 || !SIM.isSurfaced(game) ? scope.zoom + '×' : T('binoculars'), 'zoom', T(scope.zoom > 1 ? 'zoomOff' : 'zoomOn', { n: scope.zoom })], ['+', 'closer', T('zoomIn')], [T('toTarget'), 'target'], [T('measure'), 'measure', T('measureHint')], [T('bow'), 'bow'], [T('setCourse'), 'course', T('setCourseHint')]].concat(!game.drill || SIM.drillOf(game).torpedoes ? [[T('fire'), 'fire']] : []),
+      look: fast() ? [[T('fire'), 'fire']] : [['−', 'wider', T('zoomOut')], [scope.zoom > 1 || !SIM.isSurfaced(game) ? scope.zoom + '×' : T('binoculars'), 'zoom', T(scope.zoom > 1 ? 'zoomOff' : 'zoomOn', { n: scope.zoom })], ['+', 'closer', T('zoomIn')], [T('measure'), 'measure', T('measureHint')]].concat(!game.drill || SIM.drillOf(game).torpedoes ? [[T('fire'), 'fire']] : []),
     };
     if (!fast() && !game.drill) {
       sets.control = [...SIM.SYSTEMS.filter((k) => game.damage[k] > 0).map((k) => [T('sys_' + k), 'fix_' + k, T('repairHint', { name: T('sys_' + k) })]), ...(onSurface() ? [] : [[T('decoy'), 'decoy']])];
@@ -164,10 +164,7 @@
       if (v === 'zoom') return setZoom(scope.zoom > 1 ? 1 : lastZoom);
       if (v === 'closer' || v === 'wider') return setZoom(OPTICS.closer(scope.zoom, v === 'closer' ? 1 : -1, SIM.isSurfaced(game)));
       if (v === 'fire') return shoot();
-      if (v === 'course') return courseTo(scope.bearing);
       if (v === 'measure') return takeRange();
-      if (v === 'bow') scope.bearing = game.boat.heading;
-      if (v === 'target') { const n = nearestContact(); if (n === null) say(T('noShip')); else scope.bearing = n; }
       tools();
     });
     const inRow = (name, list) => { if (!list.length) return; const row = Object.assign(document.createElement('div'), { className: name }); list[0].before(row); row.append(...list); };
@@ -325,7 +322,7 @@
   const KEYS = {
     a: () => steer(game.boat.targetHeading - 5), d: () => steer(game.boat.targetHeading + 5),
     w: () => depthKey(-1), s: () => depthKey(1),
-    m: () => tool('measure'), t: () => tool('target'),
+    m: () => tool('measure'), t: () => { if (station !== 'look') return; const n = nearestContact(); if (n === null) say(T('noShip')); else VIEWS.scope.bearing = n; },
     b: () => onSurface() && $('depth').firstChild.click(),
     r: () => { if (!game.arcade) { const list = [...$('time').children]; list[(list.findIndex((el) => el.dataset.value === String(rate)) + 1) % list.length].click(); } },
     h: () => $('help').click(),
