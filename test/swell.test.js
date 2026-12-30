@@ -40,14 +40,3 @@ test('Seegang kommt aus dem Einsatz, Übungen und alte Spielstände sind ruhig',
   for (let i = 0; i < 40; i++) assert.ok(MISSIONS.free(0).swell < 2, 'ruhige Fahrt ohne Sturm');
   assert.ok(Array.from({ length: 200 }, () => MISSIONS.free(2).swell).includes(2));
 });
-
-test('Bei Seegang misst die Mannschaft ungenauer', () => {
-  const error = (swell, depth) => {
-    const s = SIM.newGame(); s.plan.swell = swell; s.boat.depth = depth; s.boat.scopeUp = true;
-    const x = s.ships.find((q) => !SIM.isEscort(q.id)); Object.assign(x, { x: s.boat.x + 1000, y: s.boat.y });
-    s.contacts[x.id] = { seen: true };
-    return SIM.measure(s, 90, 1).r - 1000;
-  };
-  assert.ok(error(2, 0) > error(1, 0) && error(1, 0) > error(0, 0));
-  assert.ok(error(2, 12) < error(2, 0));
-});

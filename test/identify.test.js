@@ -48,7 +48,7 @@ test('Skizze: nah und von der Seite gut, spitz oder fern schlecht, die beste ble
 test('Messen verrät die ungefähre Länge', () => {
   const { s, hold } = facing('tanker', 'tanker'); hold();
   assert.equal(s.sketches.tanker.len, undefined);
-  assert.ok(SIM.measure(s, 90, 1)); assert.ok(Math.abs(s.sketches.tanker.len - 130) <= 15);
+  SIM.setRange(s, SIM.dist(s.boat, s.ships.find((x) => x.id === 'tanker')) * 1.1); assert.ok(SIM.measure(s, 'tanker')); assert.ok(Math.abs(s.sketches.tanker.len - 130) <= 15);
 });
 
 test('Beobachten: zählt erst, wenn alle Einträge stimmen, und verrät keinen falschen', () => {
