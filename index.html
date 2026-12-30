@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="de" data-build="53" data-date="2026-12-30" data-version="37bc2a78fe">
+<html lang="de" data-build="54" data-date="2026-12-30" data-version="4d3aa71a52">
 <head>
 <meta charset="utf-8">
 <title>Nebelsund</title>
@@ -11,8 +11,8 @@
 <link rel="icon" href="icons/icon-192.png">
 <meta name="apple-mobile-web-app-title" content="Nebelsund">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
-<link rel="stylesheet" href="app/style.css?v=37bc2a78fe">
-<link rel="stylesheet" href="app/arcade.css?v=37bc2a78fe">
+<link rel="stylesheet" href="app/style.css?v=4d3aa71a52">
+<link rel="stylesheet" href="app/arcade.css?v=4d3aa71a52">
 </head>
 <body>
 <main id="game">
@@ -36,6 +36,7 @@
     </div>
     <button id="help" type="button" data-aria="helpHere">?</button>
     <button id="pause" type="button" data-text="menu">Menü</button>
+    <button id="glasses" type="button" hidden></button>
     <div id="tools"></div>
   </section>
   <button id="overview" type="button" data-text="toOverview" hidden>Zur Übersicht</button>
@@ -70,47 +71,48 @@
     </div>
   </div>
 </main>
-<script src="app/screen.js?v=37bc2a78fe"></script>
-<script src="app/i18n.js?v=37bc2a78fe"></script>
-<script src="app/coasts.js?v=37bc2a78fe"></script>
-<script src="app/coast.js?v=37bc2a78fe"></script>
-<script src="app/regions.js?v=37bc2a78fe"></script>
-<script src="app/world.js?v=37bc2a78fe"></script>
-<script src="app/craft.js?v=37bc2a78fe"></script>
-<script src="app/drills.js?v=37bc2a78fe"></script>
-<script src="app/sim.js?v=37bc2a78fe"></script>
-<script src="app/detent.js?v=37bc2a78fe"></script>
-<script src="app/charts.js?v=37bc2a78fe"></script>
-<script src="app/missions.js?v=37bc2a78fe"></script>
-<script src="app/career.js?v=37bc2a78fe"></script>
-<script src="app/shipbook.js?v=37bc2a78fe"></script>
-<script src="app/relief.js?v=37bc2a78fe"></script>
-<script src="app/art.js?v=37bc2a78fe"></script>
-<script src="app/fleet.js?v=37bc2a78fe"></script>
-<script src="app/normals.js?v=37bc2a78fe"></script>
-<script src="app/water.js?v=37bc2a78fe"></script>
-<script src="app/beams.js?v=37bc2a78fe"></script>
-<script src="app/swell.js?v=37bc2a78fe"></script>
-<script src="app/wake.js?v=37bc2a78fe"></script>
-<script src="app/table.js?v=37bc2a78fe"></script>
-<script src="app/stations.js?v=37bc2a78fe"></script>
-<script src="app/optics.js?v=37bc2a78fe"></script>
-<script src="app/views.js?v=37bc2a78fe"></script>
-<script src="app/radio.js?v=37bc2a78fe"></script>
-<script src="app/engine.js?v=37bc2a78fe"></script>
-<script src="app/tubes.js?v=37bc2a78fe"></script>
-<script src="app/scenes.js?v=37bc2a78fe"></script>
-<script src="app/soundscape.js?v=37bc2a78fe"></script>
-<script src="app/sound.js?v=37bc2a78fe"></script>
-<script src="app/net.js?v=37bc2a78fe"></script>
-<script src="app/meet.js?v=37bc2a78fe"></script>
-<script src="app/arena.js?v=37bc2a78fe"></script>
-<script src="app/picker.js?v=37bc2a78fe"></script>
-<script src="app/editor.js?v=37bc2a78fe"></script>
-<script src="app/board.js?v=37bc2a78fe"></script>
-<script src="app/arcade.js?v=37bc2a78fe"></script>
-<script src="app/help.js?v=37bc2a78fe"></script>
-<script src="app/main.js?v=37bc2a78fe"></script>
+<script src="app/screen.js?v=4d3aa71a52"></script>
+<script src="app/i18n.js?v=4d3aa71a52"></script>
+<script src="app/coasts.js?v=4d3aa71a52"></script>
+<script src="app/coast.js?v=4d3aa71a52"></script>
+<script src="app/regions.js?v=4d3aa71a52"></script>
+<script src="app/world.js?v=4d3aa71a52"></script>
+<script src="app/craft.js?v=4d3aa71a52"></script>
+<script src="app/drills.js?v=4d3aa71a52"></script>
+<script src="app/sim.js?v=4d3aa71a52"></script>
+<script src="app/detent.js?v=4d3aa71a52"></script>
+<script src="app/charts.js?v=4d3aa71a52"></script>
+<script src="app/missions.js?v=4d3aa71a52"></script>
+<script src="app/career.js?v=4d3aa71a52"></script>
+<script src="app/shipbook.js?v=4d3aa71a52"></script>
+<script src="app/relief.js?v=4d3aa71a52"></script>
+<script src="app/art.js?v=4d3aa71a52"></script>
+<script src="app/fleet.js?v=4d3aa71a52"></script>
+<script src="app/normals.js?v=4d3aa71a52"></script>
+<script src="app/water.js?v=4d3aa71a52"></script>
+<script src="app/beams.js?v=4d3aa71a52"></script>
+<script src="app/swell.js?v=4d3aa71a52"></script>
+<script src="app/wake.js?v=4d3aa71a52"></script>
+<script src="app/table.js?v=4d3aa71a52"></script>
+<script src="app/stations.js?v=4d3aa71a52"></script>
+<script src="app/optics.js?v=4d3aa71a52"></script>
+<script src="app/bridge.js?v=4d3aa71a52"></script>
+<script src="app/views.js?v=4d3aa71a52"></script>
+<script src="app/radio.js?v=4d3aa71a52"></script>
+<script src="app/engine.js?v=4d3aa71a52"></script>
+<script src="app/tubes.js?v=4d3aa71a52"></script>
+<script src="app/scenes.js?v=4d3aa71a52"></script>
+<script src="app/soundscape.js?v=4d3aa71a52"></script>
+<script src="app/sound.js?v=4d3aa71a52"></script>
+<script src="app/net.js?v=4d3aa71a52"></script>
+<script src="app/meet.js?v=4d3aa71a52"></script>
+<script src="app/arena.js?v=4d3aa71a52"></script>
+<script src="app/picker.js?v=4d3aa71a52"></script>
+<script src="app/editor.js?v=4d3aa71a52"></script>
+<script src="app/board.js?v=4d3aa71a52"></script>
+<script src="app/arcade.js?v=4d3aa71a52"></script>
+<script src="app/help.js?v=4d3aa71a52"></script>
+<script src="app/main.js?v=4d3aa71a52"></script>
 <script>
 // Startet das Spiel nicht, einmal ohne gespeicherte Fassung neu laden. Hilft das nicht, den Fehler zeigen statt einer leeren Seite.
 (function () {

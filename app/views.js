@@ -1108,15 +1108,12 @@
     if (glass) g.drawImage(cached('glasses', W, H, (k, w, h) => { binoculars(k, w, h); root.RELIEF?.bake(k, RELIEF.DAYLIGHT, { ambient: 0.34, gloss: 0.12 }); }), 0, 0);
     else if (surfaced) {
       tinted(veil(day, 0, !!s.arcade), () => {
-        foredeck(g, W, H, aboard, inFront, b, t, day.step + (s.arcade ? 'a' : ''), daylight);
-        afterdeck(g, W, H, aboard, inFront, b, t, day.step + (s.arcade ? 'a' : ''), s.planeReady, daylight);
-        // Reling, Rettungsring und Deck
-        const y = H - 40 + Math.round(Math.sin(t * 0.9) * 4);
-        for (let x = 16; x < W; x += 52) { rect(g, x, y - 2, 4, 40, C.boneDark); rect(g, x, y - 2, 1, 40, C.bone); rect(g, x + 3, y - 2, 1, 40, '#8f8569'); rect(g, x - 1, y - 3, 6, 3, C.bone); }
-        rect(g, 0, y, W, 4, C.bone); rect(g, 0, y, W, 1, '#fff8e2'); rect(g, 0, y + 3, W, 1, C.boneDark); rect(g, 0, y + 17, W, 2, C.boneDark); rect(g, 0, y + 17, W, 1, C.bone);
-        const bx = Math.round(W * 0.86), by = y + 13;
-        disc(g, bx, by, 12, C.ink); disc(g, bx, by, 11, C.bone); for (const [dx, dy] of [[-9, -2], [6, -2], [-2, -10], [-2, 6]]) rect(g, bx + dx, by + dy, 5, 5, C.red); disc(g, bx, by, 6, C.ink); disc(g, bx, by, 5, C.sea2);
-        rect(g, 0, y + 28, W, 24, C.hullDark); rect(g, 0, y + 28, W, 1, C.hullLight); rect(g, 0, y + 29, W, 2, C.hull); for (let x = 5; x < W; x += 13) rect(g, x, y + 33, 1, 1, C.hullLight);
+        const deck = BRIDGE.deckAt(H); // Den Rest verdeckt der Turm
+        foredeck(g, W, deck, aboard, inFront, b, t, day.step + (s.arcade ? 'a' : ''), daylight);
+        afterdeck(g, W, deck, aboard, inFront, b, t, day.step + (s.arcade ? 'a' : ''), s.planeReady, daylight);
+        const lamp = day.sun > -0.3 || !day.moon ? 70 : 110;
+        BRIDGE.tower(g, W, H, { bearing: scope.bearing, heading: b.heading, f, toX: aboard, sun: lamp, ship: ART.planOf(b.type).surface });
+        if (BRIDGE.ready(s)) BRIDGE.glasses(g, BRIDGE.takeAt(W, H, s, scope.bearing));
       });
     } else {
       g.drawImage(cached('mask', W, H, (k) => {
@@ -1145,6 +1142,7 @@
     for (let a = 0; a < 360; a++) if (inFront(a)) { const x = onScale(a), h = a % 45 ? (a % 5 ? 4 : 10) : 18; rect(g, x - (a % 5 ? 0 : 1), H - h, a % 5 ? 1 : 2, h, C.bone); if (fine ? a % 45 : a % 10 === 0 && a % 45) text(g, fine ? String(a).padStart(3, '0') : String(a / 10).padStart(2, '0'), x, H - (a % 5 ? 11 : 17), C.bone); }
     if (inFront(b.heading)) { const x = onScale(b.heading); for (let i = 0; i < 10; i++) rect(g, x - i, H - 30 + i, i * 2 + 1, 1, i < 2 ? '#e88a6c' : C.redLight); }
     OPTICS.drum(g, W, H, s);
+    if (glass) BRIDGE.wheel(g, W, H, scope.zoom, t);
   }
   // Gehäuse um das Bild von Sehrohr und Fernglas: gerasterter Schatten am Rand, lackierter Ring mit Schrauben, Riffelung, dahinter genarbtes Metall.
   // shape(x, y): [Abstand vom Bildrand in Bildpunkten, Schattenanteil im Bild ab 0, Richtung zur Mitte als dx, dy]
@@ -1167,7 +1165,7 @@
   }
   // Fernglas: zwei überlappende Kreise, unten das Gelenk mit der Rändelschraube
   function binoculars(k, W, H) {
-    const r = Math.min(W * 0.37, H / 2 - 5), off = Math.min(r * 0.62, W / 2 - 3 - r), mid = Math.round(W / 2), y0 = Math.round(H / 2 + Math.sqrt(Math.max(0, r * r - off * off)) + 16);
+    const { r, off } = BRIDGE.lens(W, H), mid = Math.round(W / 2), y0 = Math.round(H / 2 + Math.sqrt(Math.max(0, r * r - off * off)) + 16);
     housing(k, W, H, (x, y) => { const dx = Math.abs(x - W / 2) - off, out = Math.hypot(dx, y - H / 2) - r; return [out, (out + 9) / 10, x < W / 2 ? -dx : dx, y - H / 2]; }, ['#2c4a4c', '#1c3a3f', '#5e7a74']);
     if (y0 + 40 > H) return;
     for (let y = 0; y < Math.min(64, H - y0 - 34); y++) { const w = 13 - Math.round(3 * Math.sin(y / 64 * Math.PI)); rect(k, mid - w - 1, y0 + y, w * 2 + 2, 1, '#0b181b'); rect(k, mid - w, y0 + y, w * 2, 1, '#1c3a3f'); rect(k, mid - w, y0 + y, 3, 1, '#2c4a4c'); rect(k, mid + w - 4, y0 + y, 4, 1, '#0f2024'); }

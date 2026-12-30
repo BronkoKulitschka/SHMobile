@@ -131,7 +131,7 @@
       radio: [['−1°', 'less', T('hydroLess')], [T('noteTake'), 'note'], ['+1°', 'more', T('hydroMore')]],
       torpedo: [[T('bayFast'), 'load_fast', T('bayLoadFast')], [T('bayQuiet'), 'load_quiet', T('bayLoadQuiet')], [T('bayTakeOut'), 'takeOut', T('bayTakeOutHint')]].filter((q) => !game.arcade || q[1] !== 'load_quiet'),
       engine: [['−5%', 'slower', T('engLess')], [T('engRelax'), 'relax', T('engRelaxHint')], ['+5%', 'faster', T('engMore')]],
-      look: fast() ? [[T('fire'), 'fire']] : [['−', 'wider', T('zoomOut')], [scope.zoom > 1 || !SIM.isSurfaced(game) ? scope.zoom + '×' : T('binoculars'), 'zoom', T(scope.zoom > 1 ? 'zoomOff' : 'zoomOn', { n: scope.zoom })], ['+', 'closer', T('zoomIn')], [T('measure'), 'measure', T('measureHint')]].concat(!game.drill || SIM.drillOf(game).torpedoes ? [[T('fire'), 'fire']] : []),
+      look: fast() ? [[T('fire'), 'fire']] : [...(!SIM.isSurfaced(game) ? [['−', 'wider', T('zoomOut')], [scope.zoom + '×', 'zoom', T(scope.zoom > 1 ? 'zoomOff' : 'zoomOn', { n: scope.zoom })], ['+', 'closer', T('zoomIn')]] : scope.zoom > 1 ? [[T('glassesDown'), 'lower', T('glassesDownHint')]] : []), [T('measure'), 'measure', T('measureHint')]].concat(!game.drill || SIM.drillOf(game).torpedoes ? [[T('fire'), 'fire']] : []),
     };
     if (!fast() && !game.drill) {
       sets.control = [...SIM.SYSTEMS.filter((k) => game.damage[k] > 0).map((k) => [T('sys_' + k), 'fix_' + k, T('repairHint', { name: T('sys_' + k) })]), ...(onSurface() ? [] : [[T('decoy'), 'decoy']])];
@@ -162,6 +162,7 @@
       if (v === 'out') { map.zoom = Math.max(0, map.zoom - 1); if (!map.zoom && !fast()) map.follow = true; }
       if (v === 'boat') map.follow = true;
       if (v === 'zoom') return setZoom(scope.zoom > 1 ? 1 : lastZoom);
+      if (v === 'lower') return setZoom(1);
       if (v === 'closer' || v === 'wider') return setZoom(OPTICS.closer(scope.zoom, v === 'closer' ? 1 : -1, SIM.isSurfaced(game)));
       if (v === 'fire') return shoot();
       if (v === 'measure') return takeRange();
@@ -180,6 +181,16 @@
     if (to > 1) lastZoom = to;
     if (to === VIEWS.scope.zoom) return false;
     VIEWS.scope.zoom = to; tools(); return true;
+  }
+
+  // Unsichtbarer Knopf über Fernglas und Drehrad, für Vorlesehilfen, Tabulatortaste und die Marke im Tutorial. Finger und Maus gehen hindurch zum Bild.
+  // Am Rad stellt er reihum die nächste Vergrößerung ein.
+  $('glasses').addEventListener('click', () => { const { zoom } = VIEWS.scope, list = OPTICS.zooms(true); setZoom(zoom > 1 ? list[list.indexOf(zoom) + 1] || list[1] : lastZoom); refresh(); });
+  function placeGlasses() {
+    const el = $('glasses'), { zoom, bearing } = VIEWS.scope; el.hidden = station !== 'look' || !BRIDGE.ready(game); if (el.hidden) return;
+    const q = zoom > 1 ? BRIDGE.wheelAt(W, H) : BRIDGE.takeAt(W, H, game, bearing), name = T(zoom > 1 ? 'glassesZoom' : 'glassesTake', { n: zoom });
+    Object.assign(el.style, { left: q.x * scale + 'px', top: q.y * scale + 'px', width: q.w * scale + 'px', height: q.h * scale + 'px' });
+    if (el.getAttribute('aria-label') !== name) el.setAttribute('aria-label', name);
   }
 
   // Kurs auf eine Peilung, gesetzt von Brücke oder Periskop aus. In der schnellen Arcade-Runde fährt das Boot immer mit voller Kraft.
@@ -234,7 +245,7 @@
   const spread = () => Math.max(20, Math.hypot(pinch.a.x - pinch.b.x, pinch.a.y - pinch.b.y));
   function startPinch(e) {
     if (pinch || station !== 'look' || fast() || !SIM.canLook(game)) return;
-    OPTICS.up(); drag.tool = false; // Der erste Finger kann auf der Trommel gelandet sein
+    OPTICS.up(); BRIDGE.up(); drag.tool = false; // Der erste Finger kann auf der Trommel gelandet sein
     pinch = { a: { id: drag.id, x: drag.x, y: drag.y }, b: { id: e.pointerId, ...SCREEN.at(e) }, zoom: VIEWS.scope.zoom };
     pinch.from = spread(); drag.moved = 99; view.setPointerCapture(e.pointerId);
   }
@@ -255,14 +266,14 @@
     setZoom(OPTICS.closer(VIEWS.scope.zoom, e.deltaY < 0 ? 1 : -1, SIM.isSurfaced(game))); refresh();
   }, { passive: false });
   let wheeled = 0;
-  view.addEventListener('pointerdown', (e) => { if (drag) return startPinch(e); DETENT.felt(); view.setPointerCapture(e.pointerId); drag = { id: e.pointerId, ...SCREEN.at(e), moved: 0, tool: atTable() ? TABLE.down(game, spot(e), W, deskHeight(), e.timeStamp) : atRadio() ? RADIO.down(game, spot(e), W, deskHeight()) : station === 'look' ? !fast() && OPTICS.down(game, spot(e), H) : !!desk()?.down(game, spot(e), W, deskHeight()) }; });
+  view.addEventListener('pointerdown', (e) => { if (drag) return startPinch(e); DETENT.felt(); view.setPointerCapture(e.pointerId); drag = { id: e.pointerId, ...SCREEN.at(e), moved: 0, tool: atTable() ? TABLE.down(game, spot(e), W, deskHeight(), e.timeStamp) : atRadio() ? RADIO.down(game, spot(e), W, deskHeight()) : station === 'look' ? !fast() && (OPTICS.down(game, spot(e), H) || BRIDGE.down(game, spot(e), W, H, VIEWS.scope.zoom)) : !!desk()?.down(game, spot(e), W, deskHeight()) }; });
   view.addEventListener('pointermove', (e) => {
     if (pinch) return movePinch(e);
     if (!drag || e.pointerId !== drag.id) return;
     const at = SCREEN.at(e), dx = at.x - drag.x, dy = at.y - drag.y;
     drag.moved += Math.hypot(dx, dy); drag.x = at.x; drag.y = at.y;
-    if (station === 'look' && drag.tool) { OPTICS.move(game, spot(e)); feel(e); }
-    if (station === 'look' && !OPTICS.holds()) VIEWS.scope.bearing = SIM.norm(VIEWS.scope.bearing - (dx / scale / VIEWS.focal(W)) * 57.3);
+    if (station === 'look' && drag.tool) { OPTICS.move(game, spot(e)); if (BRIDGE.holds()) setZoom(BRIDGE.move(spot(e), VIEWS.scope.zoom)); feel(e); }
+    if (station === 'look' && !OPTICS.holds() && !BRIDGE.holds()) VIEWS.scope.bearing = SIM.norm(VIEWS.scope.bearing - (dx / scale / VIEWS.focal(W)) * 57.3);
     if (atRadio() && drag.tool && drag.moved > 8) { RADIO.move(game, spot(e), W, deskHeight()); feel(e); }
     if (desk() && drag.tool && drag.moved > 8) { const key = desk().move(game, spot(e), W, deskHeight()); feel(e); return roomSays(key); }
     if (station === 'sea' && drag.moved > 8) {
@@ -280,10 +291,14 @@
   view.addEventListener('pointerup', (e) => {
     if (endPinch(e)) return;
     if (!drag || e.pointerId !== drag.id) return;
-    const tap = drag.moved <= 8; drag = null; TABLE.up(); RADIO.up(); ENGINE.up(); OPTICS.up();
+    const tap = drag.moved <= 8; drag = null; TABLE.up(); RADIO.up(); ENGINE.up(); OPTICS.up(); BRIDGE.up();
     const put = TUBES.up(game, tap || !atTubes() ? null : spot(e), W, deskHeight());
     if (!tap) return atTubes() ? roomSays(put) : undefined;
     if (station === 'look' && !fast() && OPTICS.tap(game, spot(e), H)) return refresh();
+    if (station === 'look' && !fast()) { // Fernglas auf dem Turmrand oder Drehrad am Fernglas
+      const hit = BRIDGE.tap(game, spot(e), W, H, VIEWS.scope.zoom, VIEWS.scope.bearing);
+      if (hit !== null) { if (setZoom(hit === 'take' ? lastZoom : hit)) click(e.timeStamp); return refresh(); }
+    }
     if (station === 'control') { const p = spot(e), id = STATIONS.hit(rooms(), p.x, p.y, 10 / scale); if (id) { open(id); refresh(); } return; }
     if (desk()) return roomSays(desk().tap(game, spot(e), W, deskHeight()));
     if (atRadio()) return RADIO.tap(game, spot(e), W, deskHeight());
@@ -299,7 +314,7 @@
     say(SIM.pathClear(game.boat, p) ? T('courseSet') : T('courseBlocked'));
     tools(); refresh();
   });
-  view.addEventListener('pointercancel', () => { pinch = null; drag = null; TABLE.up(); RADIO.up(); ENGINE.up(); TUBES.up(); OPTICS.up(); });
+  view.addEventListener('pointercancel', () => { pinch = null; drag = null; TABLE.up(); RADIO.up(); ENGINE.up(); TUBES.up(); OPTICS.up(); BRIDGE.up(); });
 
   function steer(a) { const had = game.waypoint; game.waypoint = null; game.boat.targetHeading = SIM.norm(a); if (had) tools(); refresh(); }
   // Der erste Druck stellt den Kurs dorthin, Ziehen rastet wie am Lineal bei jedem Grad
@@ -469,7 +484,7 @@
     const step = running ? stepOf() : null;
     $('next').hidden = !step || !!step.done; $('show').hidden = !step?.show || waited < PATIENCE;
     $('game').classList.toggle('low', !!step?.low);
-    const away = step?.view && step.view !== station, path = away ? (station === 'control' ? `#doors [data-value=${step.view}]` : '#overview') : step?.view === 'look' && !SIM.canLook(game) ? '#depth button:nth-child(2)' : step?.mark; // zu tief zum Hinausschauen
+    const away = step?.view && step.view !== station, path = away ? (station === 'control' ? `#doors [data-value=${step.view}]` : '#overview') : step?.view === 'look' && !SIM.canLook(game) ? '#depth button:nth-child(2)' : step?.mark?.includes('closer') && SIM.isSurfaced(game) ? '#glasses' : step?.mark; // zu tief zum Hinausschauen
     let el = path ? document.querySelector(path) : null;
     if (el && el.closest('.stat')) el = el.closest('.stat');
     if (el !== marked) { marked?.classList.remove('mark'); el?.classList.add('mark'); marked = el; }
@@ -675,7 +690,11 @@
       return VIEWS.menu(menuG, menuW, menuH, t, top);
     }
     labelCount = 0;
-    if (station === 'look') OPTICS.room.top = [...$('tools').children].reduce((low, el) => (el.offsetWidth && $('tools').offsetLeft + el.offsetLeft < 68 * scale ? Math.max(low, ($('tools').offsetTop + el.offsetTop + el.offsetHeight) / scale + 6) : low), 0);
+    if (station === 'look') { // Trommel links und Drehrad rechts beginnen unter den Knöpfen auf ihrer Seite
+      const host = $('tools'), low = (on) => [...host.children].reduce((n, el) => (el.offsetWidth && on(host.offsetLeft + el.offsetLeft, el.offsetWidth) ? Math.max(n, (host.offsetTop + el.offsetTop + el.offsetHeight) / scale + 6) : n), 0);
+      OPTICS.room.top = low((x) => x < 68 * scale); const wx = BRIDGE.wheelAt(W, H); BRIDGE.room.top = low((x, w) => x < (wx.x + wx.w) * scale && x + w > wx.x * scale);
+    }
+    placeGlasses();
     VIEWS[station](g, W, deskHeight(), game, t, label, 56 / scale);
     if (station === 'control') drawDoors();
     for (let i = labelCount; i < labelPool.length; i++) labelPool[i].hidden = true;

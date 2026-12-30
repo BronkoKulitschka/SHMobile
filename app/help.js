@@ -129,7 +129,8 @@
       de: ['Periskop und Brücke', [
         'Aufgetaucht stehst du auf der Brücke. Auf Periskoptiefe schaust du durch das Periskop. Auf „Tief“ siehst du nichts.',
         'Umschauen| Wisch nach links oder rechts.',
-        '− und +| Stellt die Vergrößerung ein: 2×, 4× und 8× am Periskop, 4×, 7× und 10× am Fernglas. Zwei Finger auseinanderziehen geht auch.',
+        'Periskop| Mit − und + stellst du die Vergrößerung ein: 2×, 4× oder 8×. Zwei Finger auseinanderziehen geht auch.',
+        'Fernglas| Auf der Brücke steht es rechts auf dem Turmrand. Tippe darauf, dann schaust du hindurch. Am Rad rechts drehst du die Vergrößerung: 4×, 7× oder 10×. „Absetzen“ stellt es zurück.',
         'Suchen| Ab 4× siehst du am weitesten, aber nur einen schmalen Ausschnitt. Dreh dich langsam einmal rundherum. Mehr Vergrößerung zeigt Einzelheiten.',
         'Kurs setzen| Tippe ins Bild. Das Boot fährt dorthin.',
         'Schießen| Wie das geht, steht unter „Zielen und schießen“.',
@@ -138,7 +139,8 @@
       en: ['Periscope and bridge', [
         'On the surface you stand on the bridge. At periscope depth you look through the periscope. At “Deep” you see nothing.',
         'Look around| Swipe left or right.',
-        '− and +| Set the magnification: 2×, 4× and 8× at the periscope, 4×, 7× and 10× with binoculars. Spreading two fingers works too.',
+        'Periscope| Set the magnification with − and +: 2×, 4× or 8×. Spreading two fingers works too.',
+        'Binoculars| On the bridge they stand on the right of the tower rim. Tap them to look through. Turn the wheel on the right to set the magnification: 4×, 7× or 10×. “Lower” puts them back.',
         'Searching| From 4× you see furthest, but only a narrow part. Turn slowly all the way round once. More magnification shows details.',
         'Set a course| Tap the picture. The boat goes there.',
         'Shooting| See “Aiming and shooting” for that.',
