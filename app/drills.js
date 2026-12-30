@@ -5,6 +5,7 @@
 //   done: Bedingung (fehlt sie, geht es mit dem Knopf „Weiter“ voran), mark: hervorgehobenes Element,
 //   view: Ansicht, in der er stattfindet. Ist eine andere offen, wird der Weg dorthin hervorgehoben,
 //   order: Der Maschinentelegraf im Maschinenraum blinkt, nur dort wird die Fahrt eingestellt,
+//   drum: Die Trommel für die Entfernung blinkt,
 //   low: Der Hinweis im Torpedoraum steht unten, damit die Rohre frei bleiben,
 //   damage, machine: neue Werte für Schäden und Maschinenraum, unload: Rohr 1 ist leer,
 //   spawn: Schiffe, die mit diesem Schritt erscheinen, remove: Schiffe, die verschwinden, suspicion: neuer Wert, enter: Funktion beim Beginn des Schritts
@@ -17,9 +18,8 @@
   const aims = (s, p) => turned(s.boat.targetHeading, Math.atan2(p.x - s.boat.x, s.boat.y - p.y) * 180 / Math.PI) <= 6;
   const BUOYS = [{ x: 2600, y: 3750, step: 1 }, { x: 2950, y: 3500, step: 2 }, { x: 3250, y: 3900, step: 3 }];
   const MARK = { x: 3200, y: 3900, step: 6 }; // Boje im Tutorial
-  // Tanker gemessen, höchstens ein Viertel daneben
-  const measured = (s) => { const q = s.ranged.tanker, ship = s.ships.find((x) => x.id === 'tanker'); return !!q && !!ship && Math.abs(q.r / Math.hypot(ship.x - s.boat.x, ship.y - s.boat.y) - 1) < 0.25; };
-  const again = (s) => measured(s) && s.ranged.tanker.n >= 2;
+  // Tanker gemessen, höchstens um den Anteil part daneben. Der Torpedo verzeiht 15 %
+  const measured = (s, part = 0.15) => { const q = s.ranged.tanker, ship = s.ships.find((x) => x.id === 'tanker'); return !!q && !!ship && Math.abs(q.r / Math.hypot(ship.x - s.boat.x, ship.y - s.boat.y) - 1) < part; };
   // Liegt das Kreuz ungefähr dort, wo Peilung und Entfernung hinzeigen?
   const plotted = (s, p) => { const q = s.ranged.tanker, a = q.a * Math.PI / 180; return Math.hypot(p.x - q.x - Math.sin(a) * q.r, p.y - q.y + Math.cos(a) * q.r) < 200; };
   const turned = (a, b) => Math.abs(((a - b + 540) % 360 + 360) % 360 - 180);
@@ -47,12 +47,12 @@
       ships: [{ id: 'tanker', angle: 70, radius: 1100 }, { id: 'wachboot', angle: 230, radius: 1100 }], safe: true,
       steps: [{ view: 'radio', done: (s) => s.heard.some((q) => !q.fast) }, { view: 'radio', done: (s) => s.heard.some((q) => q.fast) }] },
     shoot: { view: 'control', torpedoes: true, serve: true, start: { depth: 12, depthOrder: 1 }, ships: [{ id: 'tanker', angle: 60, radius: 800 }], steps: [
-      (s) => s.recorded.tanker >= 1, (s) => measured(s), (s) => s.fired > 0, (s) => s.sunk > 0,
+      (s) => s.recorded.tanker >= 1, { drum: true, done: (s) => measured(s) }, (s) => s.fired > 0, (s) => s.sunk > 0,
     ] },
     range: { view: 'look', torpedoes: true, zoom: 1, start: { depth: 12, depthOrder: 1 }, ships: [{ id: 'tanker', angle: 40, radius: 1200 }], steps: [
       { view: 'look', done: (s) => !!s.contacts.tanker?.seen },
-      { view: 'look', mark: '#tools button[data-value=measure]', done: (s) => measured(s) },
-      { view: 'look', mark: '#tools button[data-value=measure]', done: (s) => again(s) },
+      { view: 'look', drum: true, done: (s) => measured(s) },
+      { view: 'look', mark: '#tools button[data-value=closer]', drum: true, done: (s) => s.drill.zoom >= 7 && measured(s, 0.06) },
       { view: 'sea', mark: '#tools button[data-value=pencil]', done: (s) => s.table?.lines.some((l) => turned(l.a, s.ranged.tanker.a) <= 5) },
       { view: 'sea', mark: '#tools button[data-value=span]', done: (s) => s.table?.crosses.some((q) => q.t !== undefined && plotted(s, q)) },
     ] },
@@ -131,7 +131,7 @@
       // Die Mannschaft hat das Schiff gehört, darum kennt das Periskop beim Öffnen die Richtung
       { view: 'look', enter: (s) => s.heard.push({ a: Math.round(toTanker(s)), t: s.time, x: s.boat.x, y: s.boat.y, fast: false }), done: (s) => !!s.contacts.tanker?.seen, show: (s) => look(s) },
       { view: 'look', done: (s) => s.recorded.tanker >= 1, show: (s) => look(s) },
-      { view: 'look', mark: TOOL('measure'), done: (s) => measured(s), show: (s) => { const q = look(s); root.SIM.setRange(s, root.SIM.noteRange(s, 'tanker', root.SIM.dist(s.boat, tanker(s))).r); return q; } },
+      { view: 'look', drum: true, done: (s) => measured(s), show: (s) => { const q = look(s); root.SIM.setRange(s, root.SIM.noteRange(s, 'tanker', root.SIM.dist(s.boat, tanker(s))).r); return q; } },
       { view: 'look' }, { view: 'look' },
       { view: 'look', mark: TOOL('fire'), done: (s) => s.fired > 0, show: shot },
       { view: 'look', mark: TOOL('fire'), done: (s) => s.sunk > 0, show: shot },

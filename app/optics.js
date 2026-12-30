@@ -1,9 +1,11 @@
-// Zoomstufen und Einstelltrommel für Periskop und Fernglas. Die Trommel sitzt am linken Rand. Sie bestimmt, um welche Entfernung herum der nächste Torpedo zündet.
-// Nach dem Messen stellt die Mannschaft sie ein (SIM.measure), der Spieler kann von Hand nachstellen.
+// Zoomstufen, Entfernungsmesser und Einstelltrommel für Periskop und Fernglas. Die Trommel sitzt am linken Rand und ist beides zugleich:
+// Zwei Linien liegen am Schiff im Fadenkreuz, eine an der Wasserlinie, eine so hoch, wie die Mastspitze in der eingestellten Entfernung wäre.
+// Der Spieler dreht, bis die obere die Mastspitze berührt. Um diese Entfernung herum zündet auch der nächste Torpedo.
 (function (root) {
   const DRUM = { w: 54, h: 122, gap: 12 }; // gap: Bildpunkte je Raste
   const FOOT = 24; // so hoch ist die Peilskala unten im Bild
-  let grab = null;
+  const TALL = 28.5; // mittlere Masthöhe in Metern, solange das Schiff nicht bestimmt ist. Damit liegt man höchstens 11 % daneben
+  let grab = null; // id: Das Schiff, das beim Anfassen der Trommel im Fadenkreuz war, bleibt es bis zum Loslassen
 
   // Vergrößerungen. 1 ist der Blick ohne Vergrößerung, auf der Brücke also ohne Fernglas
   const ZOOMS = { scope: [1, 2, 4, 8], glasses: [1, 4, 7, 10] };
@@ -16,8 +18,32 @@
   // Zwei Finger verlangen die Vergrößerung want. Gewechselt wird erst deutlich hinter der Mitte, damit es nicht hin und her springt
   function pinch(held, want, surfaced) { const to = fit(want, surfaced); return apart(to, want) < apart(held, want) - 0.12 ? to : held; }
 
-  // Im schnellen Arcade-Stil, für Geschütze und wo nicht geschossen wird, gibt es sie nicht.
-  const hasDrum = (s) => s.arcade?.style !== 'fast' && CRAFT.of(s.boat.type).weapon !== 'gun' && SIM.canShoot(s) && s.setRange > 0;
+  // Im schnellen Arcade-Stil und in Übungen ohne Messen gibt es sie nicht.
+  const lesson = (s) => SIM.drillOf(s);
+  const hasDrum = (s) => s.arcade?.style !== 'fast' && s.setRange > 0 && SIM.canLook(s) && (!s.drill || !!(lesson(s).torpedoes || lesson(s).unknown));
+
+  // --- Messen ---
+  // Das Schiff, an dem die Linien liegen: im Fadenkreuz a und im Bild. Mit bloßem Auge auf der Brücke gibt es keine
+  function target(s, a) {
+    const zoom = root.VIEWS.scope.zoom;
+    if (!hasDrum(s) || (SIM.isSurfaced(s) && zoom === 1)) return null;
+    if (grab?.id) return s.ships.find((x) => x.id === grab.id && x.sunkAt === undefined && s.contacts[x.id]?.seen) || null;
+    const ship = SIM.targetAt(s, a);
+    return ship && Math.abs(SIM.angleDiff(SIM.bearing(s.boat, ship), a)) < 14 / zoom + Math.atan(SIM.defs[ship.id].length / 2 / SIM.dist(s.boat, ship)) * 57.3 ? ship : null;
+  }
+  const mast = (kind) => Math.max(...ART.SHIPS[kind].parts.map((q) => q[2] + q[3]));
+  // Masthöhe, mit der die Trommel rechnet: die des Schiffs, für das der Spieler es hält. Wer falsch bestimmt, misst also falsch
+  function tall(s, ship) { const as = SIM.knownAs(s, ship.id); return ship.low ? mast('mast') : as ? mast(SIM.defs[as].kind) : TALL; }
+  // Höhe der oberen Linie über der Wasserlinie in Bildpunkten, f: Brennweite
+  const rise = (s, ship, f) => (tall(s, ship) * f) / s.setRange;
+  // Gehört ins Bild der Außenwelt, damit die Linien mit dem Schiff schwanken. Ein beschädigtes Sehrohr lässt die obere zittern
+  function lines(g, s, a, f, horizon, toX, t) {
+    const ship = target(s, a);
+    if (!ship) return;
+    const { rect, C } = ART, d = SIM.dist(s.boat, ship), x = Math.round(toX(SIM.bearing(s.boat, ship))), half = Math.max(46, Math.round((SIM.defs[ship.id].length * f * 0.6) / d));
+    const shake = SIM.isSurfaced(s) ? 0 : Math.sin(t * 7) * 4 * (s.damage?.scope || 0), base = Math.round(horizon + 1 + (5 / d) * f), top = Math.round(base - rise(s, ship, f) + shake);
+    for (const y of [base, top]) { rect(g, x - half, y - 1, half * 2, 3, C.ink); rect(g, x - half, y, half * 2, 1, C.lamp); }
+  }
   // Knöpfe am linken Rand halten sie frei: top ist deren Unterkante in Bildpunkten, gesetzt von main.js
   const room = { top: 0 };
   function drumAt(H) {
@@ -26,8 +52,9 @@
   }
   const onDrum = (s, p, H) => { const d = drumAt(H); return hasDrum(s) && p.x < d.x + DRUM.w + 8 && p.y > d.y - 8 && p.y < d.y + d.h + 8; };
 
-  function down(s, p, H) {
-    grab = onDrum(s, p, H) ? { y: p.y, from: s.setRange } : null;
+  function down(s, p, H, a) {
+    grab = null;
+    if (onDrum(s, p, H)) grab = { y: p.y, from: s.setRange, id: target(s, a)?.id };
     return !!grab;
   }
   // Liefert true, wenn die Trommel eine Raste weiter gesprungen ist
@@ -38,16 +65,17 @@
   }
   const holds = () => !!grab;
   function up() { grab = null; }
-  // Tippen auf die obere Hälfte stellt eine Raste weiter, auf die untere eine zurück
+  // Tippen über dem roten Zeiger stellt eine Raste weiter, darunter eine zurück. Auf dem Zeiger bleibt sie stehen, so lässt sich noch einmal notieren
   function tap(s, p, H) {
     if (!onDrum(s, p, H)) return false;
-    const d = drumAt(H); nudge(s, p.y < d.y + d.h / 2 ? 1 : -1); return true;
+    const d = drumAt(H), off = d.y + d.h / 2 - p.y; if (Math.abs(off) > DRUM.gap) nudge(s, Math.sign(off)); return true;
   }
   const nudge = (s, n) => SIM.setRange(s, s.setRange + n * SIM.FUSE.step);
 
   function drum(g, W, H, s) {
     if (!hasDrum(s)) return;
     const { rect, text, C } = ART, { x, y, h } = drumAt(H), { w, gap } = DRUM, mid = Math.round(y + h / 2), { step, min, max } = SIM.FUSE;
+    if (s.drill && lesson(s).steps[s.drill.step]?.drum && Math.floor(performance.now() / 500) % 2 === 0) rect(g, x - 5, y - 5, w + 10, h + 10, C.lamp); // Darum geht es gerade
     rect(g, x - 2, y - 2, w + 4, h + 4, C.ink); rect(g, x - 1, y - 1, w + 2, h + 2, '#8a6226'); rect(g, x, y, w, h, '#f3e8cf');
     for (let v = min; v <= max; v += step) {
       const at = Math.round(mid - ((v - s.setRange) / step) * gap);
@@ -62,6 +90,6 @@
     rect(g, x, mid, 3, 1, C.red); rect(g, x + w - 14, mid, 14, 1, C.red); for (let i = 0; i < 5; i++) rect(g, x + w - 1 + i - 4, mid - i, 1, i * 2 + 1, C.red);
   }
 
-  root.OPTICS = { zooms, fit, closer, pinch, down, move, up, tap, holds, nudge, hasDrum, drumAt, room, drum };
+  root.OPTICS = { zooms, fit, closer, pinch, down, move, up, tap, holds, nudge, hasDrum, drumAt, room, target, tall, rise, lines, drum };
   if (typeof module !== 'undefined') module.exports = root.OPTICS;
 })(globalThis);

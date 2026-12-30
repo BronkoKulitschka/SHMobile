@@ -1098,6 +1098,7 @@
       rect(g, mx - 1, horizon - 42, 3, 38, C.ink); rect(g, mx, horizon - 42, 1, 37, C.lamp);
     }
 
+    OPTICS.lines(g, s, bearingAt(wide / 2, wide), f, horizon, toX, t);
     courseMark(g, H, horizon, toX, inFront, s, t);
     // Übertragen: Spalten mit gleichem Versatz am Stück. So neigt sich der Horizont, ohne dass die Bildpunkte verwischen.
     g = front; W = wide;
