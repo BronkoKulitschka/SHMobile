@@ -64,7 +64,7 @@ test('Umschalten auf die E-Maschine senkt Lärm, Anzeige und Motorgeräusch deut
       return { heard: SIM.noticeRange(s, 'escort'), dial: ENGINE.gauges(s)[3], sound: SCAPE.mix(s, { station: 'engine' }).engine?.gain || 0 };
     });
     const name = `${depth} m, Stufe ${throttle - 1}`;
-    assert.ok(e.heard <= d.heard * 0.71, name); assert.ok(e.dial <= d.dial - 0.15, name); assert.ok(e.sound < d.sound * 0.6, name);
+    assert.ok(e.heard <= d.heard * 0.71, name); assert.ok(e.dial <= d.dial - 0.15, name); assert.ok(throttle === 1 ? !e.sound && !d.sound : e.sound < d.sound * 0.6, name);
   }
   // Tief unten bleibt es am sichersten
   for (const speed of [0, 1.2, 2.3, 3.5]) assert.ok(SIM.noticeRange(boat({ depth: 45, speed }), 'escort') < SIM.noticeRange(boat({ depth: 12, speed }, { drive: 'electric' }), 'escort'));
@@ -141,7 +141,7 @@ test('Alte Spielstände und gespeicherte Einstellungen laufen weiter', () => {
 });
 
 test('Im Boot ist es im Maschinenraum am lautesten, Umkuppeln ist zu hören', () => {
-  const s = boat({ speed: 3 }), loud = (station) => SCAPE.mix(s, { station }).engine.gain;
+  const s = boat({ speed: 3, throttle: 3 }), loud = (station) => SCAPE.mix(s, { station }).engine.gain;
   assert.ok(loud('engine') > loud('control'));
   const a = SCAPE.snapshot(s); SIM.setMachine(s, { drive: 'electric' });
   assert.deepEqual(SCAPE.cues(a, SCAPE.snapshot(s), {}).map(([n]) => n), ['clutch']);

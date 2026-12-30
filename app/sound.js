@@ -260,7 +260,7 @@
     let sea = null;
     function water() {
       const layer = (buf, type, f, q) => { const g = gain(0, bed), cut = filter(type, f, q, g); run(buf, cut); return { g: g.gain, f: cut.frequency }; };
-      return { waves: layer(white, 'lowpass', 700, 0.3), wind: layer(white, 'bandpass', 480, 2.2), deep: layer(brown, 'lowpass', 420, 0.5), wash: layer(white, 'bandpass', 1100, 0.6), vent: layer(white, 'bandpass', 340, 1.2), hum: looper(bed) };
+      return { waves: layer(white, 'lowpass', 700, 0.3), wind: layer(white, 'bandpass', 480, 2.2), deep: layer(brown, 'lowpass', 420, 0.5), wash: layer(white, 'bandpass', 1100, 0.6), vent: layer(white, 'bandpass', 340, 1.2) };
     }
     const outBed = gain(1, bed); outBed.connect(wet);
     const engine = looper(bed), torpedo = looper(outBed), plane = looper(outBed), screws = [0, 1, 2].map(() => ({ id: null, set: looper(outBed) })), due = new Map();
@@ -270,7 +270,6 @@
       set(sea.waves.g, m.waves * 0.1 * swell); set(sea.waves.f, 420 + 620 * swell);
       set(sea.wind.g, m.wind * 0.07 * gust); set(sea.wind.f, 340 + 260 * gust);
       set(sea.deep.g, m.deep * 0.1 * (0.85 + 0.15 * swell)); set(sea.wash.g, m.wash * 0.05 * (0.8 + 0.3 * swell)); set(sea.vent.g, m.room * 0.028);
-      sea.hum(m.room ? { loop: 'electric', rate: 0.5, gain: m.room * 0.05, cut: 700 } : null);
       set(buses.out.frequency, m.cut); set(wet.gain, m.wet);
       engine(m.engine && { ...m.engine, gain: m.engine.gain * 0.36 });
       torpedo(m.torpedo && { loop: 'torpedo', ...m.torpedo, gain: m.torpedo.gain * 0.22, cut: 4200 });
