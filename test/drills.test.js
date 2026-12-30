@@ -43,7 +43,7 @@ test('Schießen: Marke anvisieren und feuern versenkt den Tanker', () => {
   const s = run(SIM.newDrill('shoot'), 400, (g) => {
     g.boat.scopeUp = true;
     const ship = g.ships[0];
-    if (g.recorded.tanker >= 1) { SIM.measure(g, SIM.bearing(g.boat, ship), 1); const lead = SIM.leadBearing(g.boat, ship); SIM.fire(g, lead); return { bearing: lead }; }
+    if (g.recorded.tanker >= 1) { SIM.setRange(g, SIM.dist(g.boat, ship)); SIM.measure(g, 'tanker'); const lead = SIM.leadBearing(g.boat, ship); SIM.fire(g, lead); return { bearing: lead }; }
     return { bearing: SIM.bearing(g.boat, ship) };
   });
   assert.equal(s.status, 'won');
@@ -55,7 +55,7 @@ test('Messen und Zirkel: nur mit brauchbarer Messung, Linie und Kreuz am richtig
   run(s, 5, () => { b.scopeUp = true; return look(); }); assert.equal(s.drill.step, 1);
   SIM.noteRange(s, 'tanker', SIM.dist(b, ship) * 2); run(s, 1, look); assert.equal(s.drill.step, 1, 'falsch gemessen');
   s.ranged = {};
-  SIM.measure(s, look().bearing, 1); run(s, 1, look); assert.equal(s.drill.step, 2, 'erst eine Messung'); SIM.measure(s, look().bearing, 1); run(s, 1, look); assert.equal(s.drill.step, 3); const q = s.ranged.tanker;
+  SIM.setRange(s, SIM.dist(b, ship)); SIM.measure(s, 'tanker'); s.drill.zoom = 4; run(s, 1, look); assert.equal(s.drill.step, 2, 'noch nicht nah genug herangeholt'); s.drill.zoom = 8; run(s, 1, look); assert.equal(s.drill.step, 3); const q = s.ranged.tanker;
   s.table = { lines: [{ x: b.x, y: b.y, a: q.a }], crosses: [], fixes: {}, sights: {} }; run(s, 1); assert.equal(s.drill.step, 4);
   s.table.crosses.push({ x: b.x, y: b.y, t: 1 }); run(s, 1); assert.equal(s.drill.step, 4, 'Kreuz am falschen Ort');
   s.table.crosses.push({ x: q.x + Math.sin(q.a * Math.PI / 180) * q.r, y: q.y - Math.cos(q.a * Math.PI / 180) * q.r, t: 1 }); run(s, 1);

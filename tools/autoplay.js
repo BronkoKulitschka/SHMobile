@@ -103,7 +103,7 @@ function play(s, limit = 9000) {
         const aim = s.recorded[ship.id] >= 1 ? SIM.aimBearing(s, ship) : null;
         // Misst wie ein Spieler, nie ganz genau. Verdeckt ein anderes Schiff das Ziel, wartet er
         const fresh = () => s.time - s.ranged[ship.id]?.t < 20;
-        if (aim !== null && !fresh()) SIM.measure(s, SIM.bearing(b, ship), s.fired % 2 ? -0.8 : 0.8);
+        if (aim !== null && !fresh()) { SIM.setRange(s, d * (s.fired % 2 ? 0.92 : 1.08)); SIM.measure(s, ship.id); }
         if (aim !== null && fresh()) {
           SIM.setRange(s, s.ranged[ship.id].r);
           if (goal.type === 'sink' && !s.torpedoes.length) SIM.fire(s, aim);
