@@ -65,7 +65,7 @@
     ] },
     // unknown: Schiffe heißen wie im Einsatz nur „Kontakt“, bis man sie bestimmt
     identify: { view: 'look', unknown: true, start: { depth: 12, depthOrder: 1 }, ships: [{ id: 'tanker', angle: 40, radius: 900 }, { id: 'grosstanker', angle: 130, radius: 1000 }], steps: [
-      { view: 'look', mark: '#tools button[data-value=target]', done: (s) => ['tanker', 'grosstanker'].every((id) => s.sketches[id]?.q >= 0.4) },
+      { view: 'look', mark: '#tools button[data-value=closer]', done: (s) => ['tanker', 'grosstanker'].every((id) => s.sketches[id]?.q >= 0.4) },
       { view: 'sea', mark: '#tools button[data-value=book]', done: (s) => ['tanker', 'grosstanker'].every((id) => s.known[id] === id) },
     ] },
     evade: { view: 'sea', zoom: 2, start: { depth: 12, depthOrder: 1, throttle: 3 }, suspicion: 0.65,
@@ -128,8 +128,8 @@
       { view: 'look', done: (s) => s.drill.view === 'look' && s.boat.depth <= 13, show: (s) => { ready(s); return { view: 'look' }; } },
       { view: 'look', done: (s) => s.drill.view === 'look' && turned(s.drill.bearing, s.drill.from ??= s.drill.bearing) >= 20, show: (s) => { ready(s); return { view: 'look', bearing: s.drill.bearing + 30 }; } },
       { view: 'look', mark: TOOL('closer'), done: (s) => s.drill.view === 'look' && s.drill.zoom > 1, show: (s) => { ready(s); return { view: 'look', zoom: 4 }; } },
-      // Die Mannschaft hat das Schiff gehört, darum kennt „Zum Ziel“ die Richtung
-      { view: 'look', mark: TOOL('target'), enter: (s) => s.heard.push({ a: Math.round(toTanker(s)), t: s.time, x: s.boat.x, y: s.boat.y, fast: false }), done: (s) => !!s.contacts.tanker?.seen, show: (s) => look(s) },
+      // Die Mannschaft hat das Schiff gehört, darum kennt das Periskop beim Öffnen die Richtung
+      { view: 'look', enter: (s) => s.heard.push({ a: Math.round(toTanker(s)), t: s.time, x: s.boat.x, y: s.boat.y, fast: false }), done: (s) => !!s.contacts.tanker?.seen, show: (s) => look(s) },
       { view: 'look', done: (s) => s.recorded.tanker >= 1, show: (s) => look(s) },
       { view: 'look', mark: TOOL('measure'), done: (s) => measured(s), show: (s) => { const q = look(s); root.SIM.setRange(s, root.SIM.noteRange(s, 'tanker', root.SIM.dist(s.boat, tanker(s))).r); return q; } },
       { view: 'look' }, { view: 'look' },
