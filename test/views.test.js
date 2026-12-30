@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert');
-for (const f of ['i18n', 'world', 'craft', 'drills', 'sim', 'detent', 'art', 'fleet', 'water', 'beams', 'swell', 'optics', 'views']) require(`../app/${f}.js`);
+for (const f of ['i18n', 'world', 'craft', 'drills', 'sim', 'detent', 'art', 'fleet', 'water', 'beams', 'swell', 'optics', 'bridge', 'views']) require(`../app/${f}.js`);
 const { VIEWS } = globalThis;
 
 test('Zentrale: Der Hintergrund springt bei Tempoänderungen nicht, auch spät am Tag', () => {
@@ -51,4 +51,20 @@ test('Zoomstufen: Zwei Finger springen an der Grenze nicht hin und her', () => {
   const { OPTICS } = globalThis, edge = Math.sqrt(2 * 4);
   assert.equal(OPTICS.pinch(2, edge * 1.03, false), 2); assert.equal(OPTICS.pinch(4, edge * 0.97, false), 4);
   assert.equal(OPTICS.pinch(2, 3.6, false), 4); assert.equal(OPTICS.pinch(1, 40, false), 8); assert.equal(OPTICS.pinch(8, 0.1, false), 1);
+});
+
+test('Brücke: Das Fernglas nimmt man vom Turmrand, das Drehrad rastet auf jeder Stufe und an beiden Enden', () => {
+  const { BRIDGE, SIM, OPTICS } = globalThis, s = SIM.newGame(), W = 190, H = 280, mid = (q) => ({ x: q.x + q.w / 2, y: q.y + q.h / 2 });
+  s.boat.depth = 0; VIEWS.scope.zoom = 1;
+  for (let a = 0; a < 360; a += 15) { // in jeder Blickrichtung in Reichweite und unter dem Horizont
+    const q = BRIDGE.takeAt(W, H, s, a); assert.ok(q.y > H / 2 && q.y + q.h < H && q.x + q.w <= W, `Blick ${a}`);
+    assert.equal(BRIDGE.tap(s, mid(q), W, H, 1, a), 'take');
+  }
+  assert.equal(BRIDGE.tap(s, { x: 20, y: 150 }, W, H, 1, 0), null, 'daneben setzt wie bisher den Kurs');
+  const [low, middle, top] = OPTICS.zooms(true).slice(1), p = mid(BRIDGE.wheelAt(W, H));
+  assert.ok(BRIDGE.down(s, p, W, H, low));
+  assert.equal(BRIDGE.move({ x: p.x, y: p.y + 8 }, low), low); assert.equal(BRIDGE.move({ x: p.x, y: p.y + 28 }, low), middle); assert.equal(BRIDGE.move({ x: p.x, y: p.y + 400 }, middle), top); assert.equal(BRIDGE.move({ x: p.x, y: p.y - 400 }, top), low);
+  BRIDGE.up(); assert.ok(!BRIDGE.holds());
+  assert.equal(BRIDGE.tap(s, { x: p.x, y: p.y - 20 }, W, H, low, 0), middle); assert.equal(BRIDGE.tap(s, { x: p.x, y: p.y + 20 }, W, H, low, 0), low);
+  s.boat.depth = 12; assert.equal(BRIDGE.down(s, p, W, H, 4), false, 'am Periskop gibt es das Rad nicht');
 });

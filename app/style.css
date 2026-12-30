@@ -59,7 +59,10 @@ header { display: flex; gap: 10px; align-items: center; padding: 6px 8px; }
 #tools .tubes .busy::before { background: var(--sun); } #tools .tubes .ready::before { background: #7fe0a4; }
 #tools .tubes .fast { --kind: var(--red-light); } #tools .tubes .quiet { --kind: #7fc4c8; }
 #tools .tubes button[aria-pressed=true] { background: var(--bone); color: var(--ink); }
-/* Zoomstufen an Periskop und Fernglas: −, aktuelle Stufe, + */
+/* Liegt über Fernglas und Drehrad im Bild, siehe placeGlasses in main.js */
+#glasses { position: absolute; min-width: 0; min-height: 0; padding: 0; background: none; box-shadow: none; pointer-events: none; }
+#glasses[hidden] { display: none; }
+/* Zoomstufen am Periskop: −, aktuelle Stufe, + */
 #tools .lens { display: flex; gap: 2px; pointer-events: auto; }
 #tools .lens button[data-value=zoom] { min-width: 50px; background: var(--bone); color: var(--ink); }
 #tools button[data-value=sonar], #tools button[data-value=course] { min-width: 96px; }
