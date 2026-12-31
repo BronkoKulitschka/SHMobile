@@ -1,7 +1,7 @@
 // Spielbare Fahrzeuge: Schnittbilder für die Zentrale und Modelle von außen. Alles wird im Code gezeichnet.
 // Neue Typen brauchen einen Eintrag in PLANS (Schnittbild) und in MODELS (von außen).
 (function (root) {
-  const { C, BAYER, SHIPS, submarine, part, layer, rect, shade, line, disc, text, hash, ship, puff } = ART;
+  const { C, BAYER, SHIPS, submarine, part, layer, rect, shade, line, disc, text, hash, ship, puff } = ART, { KIT } = root;
   const STEEL = '#a9a08a', WOOD = '#8a5a3c', SKIN = '#e8b48c', BOATS = '#e8dcc0';
 
   // --- Räume ----------------------------------------------------------------
@@ -342,7 +342,7 @@
     speedboat: { length: 45, model: (c) => ({ side: '#6f8180', trim: '#dfe6da', deck: 2.8, funnel: [], fast: true, rig: [[0, 11, 0.42, 4]], parts: [
       [0.0, 0.36, 2.8, 1.6, '#b6c4ba', 'h'], [0.02, 0.24, 4.4, 2.6, c, 'h'], [0.02, 0.28, 7, 0.5, '#39484b'], [0, 0.02, 7.5, 5, '#39484b'], [0, 0.08, 10.4, 0.4, '#39484b'], [0, 0.03, 12.4, 0.8, C.lamp],
       [0.27, 0.22, 2.8, 1, '#4d6863'], [-0.2, 0.22, 2.8, 1, '#4d6863'], [0.385, 0.03, 2.8, 1, C.red], [-0.38, 0.08, 2.8, 1.6, '#8a9b98', 'g'], [-0.38, 0.16, 2.8, 1.4, '#c3cfc6', 'r']] }) },
-    corvette: { length: 85, model: (c) => ({ ...SHIPS.escort, parts: SHIPS.escort.parts.map((q) => (q[0] === -0.1 && q[2] === 12 ? [-0.1, 0.085, 10.5, 3.2, c, 'f'] : q)).concat([[0.14, 0.12, 15.2, 0.9, c], [-0.44, 0.09, 5, 2, '#4d5a5c', 'k']]) }) },
+    corvette: { length: 85, model: (c) => KIT.build('escort', { length: 85, paint: { roof: c }, parts: KIT.FLEET.escort.parts.map((q) => (q[0] === 'stout' ? [...q.slice(0, 5), c] : q)) }) },
     trawler: { length: 60, model: (c) => ({ side: '#2f6a6c', trim: c, deck: 4, funnel: [-0.32], rust: true, rig: [[0.18, 17, 0.47, 6], [0.18, 17, -0.02, 13], [0.18, 6, -0.02, 13], [0.18, 17, -0.2, 11]], parts: [
       [-0.2, 0.26, 4, 3.2, '#d9cba6', 'h'], [-0.17, 0.18, 7.2, 3.4, '#f3e8cf', 'h'], [-0.17, 0.22, 10.6, 0.8, c], [-0.32, 0.06, 4, 6.5, c, 'f'], [-0.32, 0.06, 9.4, 1.4, '#2a2f30', 'f'], [0.18, 0.022, 4, 13.5, '#6b5236'],
       [0.05, 0.16, 4, 1.8, '#c08a3e', 'k'], [0.27, 0.1, 4, 1.4, '#a08a5b', 'k'], [0.37, 0.07, 5, 2, '#8a9b98', 'g'], [-0.42, 0.12, 4, 1.4, '#c3cfc6', 'r'], [-0.17, 0.012, 11.4, 4, '#4b4b4f']] }) },
