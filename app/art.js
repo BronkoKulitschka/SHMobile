@@ -209,8 +209,10 @@
   }
 
   // x: Mitte, y: Wasserlinie, scale: Pixel pro Meter, aspect: Kurs relativ zur Blickrichtung, still: ohne Rauch, für Tafeln
-  function ship(g, kind, length, x, y, scale, aspect, time, still = false) {
+  // away: Abstand in m, nur in Periskop und Fernglas. Damit zeichnet solid.js das Schiff in 3D, wenn es dafür ein Modell gibt
+  function ship(g, kind, length, x, y, scale, aspect, time, still = false, away = 0) {
     x = Math.round(x); y = Math.round(y);
+    if (away && root.SOLID?.draw(g, kind, length, x, y, scale, aspect, time, away, tint)) return;
     const m = SHIPS[kind], sin = Math.sin(aspect * Math.PI / 180), dir = sin >= 0 ? 1 : -1;
     const beam = length * 0.15, w = Math.max(3, Math.round(Math.max(Math.abs(sin) * length, beam) * scale));
     const deck = Math.max(1, Math.round(m.deck * scale)), side = Math.abs(sin) * length > beam;
