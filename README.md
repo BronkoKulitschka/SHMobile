@@ -100,6 +100,7 @@ Texte und Bilder für den Store liegen in `store/`, die Datenschutzerklärung in
 | `app/board.js` | Tafeln für Karriere, Werft, Besprechung und Ergebnis |
 | `app/art.js` | Palette und im Code gezeichnete Pixelgrafik |
 | `app/kit.js` | Baukasten für die Schiffe: gemeinsame Bauteile und je Schiff eine Teileliste |
+| `app/solid.js` | Schiffe in 3D (WebGL 2), zurzeit nur der Frachter in Periskop und Fernglas |
 | `app/relief.js` | Normal Maps und Licht für Schiffe, Boote, Wolken, Küste, Räume, Tisch und Menü (WebGL 2) |
 | `app/fleet.js` | Schnittbilder und Modelle aller spielbaren Boote und Schiffe |
 | `app/scenes.js` | Szenenbilder, Porträts, Abzeichen und Symbole |

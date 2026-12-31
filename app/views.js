@@ -765,28 +765,30 @@
   const veil = (day, far, bright) => [['#141f3d', day.stars * (bright ? 0.3 : 0.5)], [day.sky[4], 0.26 * far]];
   // Schiff mit gewelltem Spiegelbild. Beides kommt aus demselben Puffer.
   let deck = null;
-  function afloat(g, view, d, low, x, base, k, aspect, t, steps) {
-    const length = low ? 7 : d.length, half = Math.ceil(length * k * 0.5 + 56 * k + 4), up = Math.ceil(66 * k + 4);
+  // In 3D reicht das nahe Ende eines Schiffs etwas unter die Wasserlinie seiner Mitte
+  const keelRoom = (d, k, away) => (root.SOLID?.KINDS.has(d.kind) && SOLID.ready() ? SOLID.dip(d.length, k, away) : 0);
+  function afloat(g, view, d, low, x, base, k, aspect, t, steps, away) {
+    const length = low ? 7 : d.length, half = Math.ceil(length * k * 0.5 + 56 * k + 4), up = Math.ceil(66 * k + 4), all = up + (low ? 0 : keelRoom(d, k, away));
     // Stark vergrößert ragt das Schiff weit aus dem Bild, dann wird nur der sichtbare Teil gezeichnet
     const big = half * 2 > 1000, left = big ? Math.max(Math.round(x) - half, -40) : Math.round(x) - half, w = big ? Math.min(Math.round(x) + half, view + 40) - left : half * 2;
     if (w <= 0) return () => {};
-    if (!deck || deck.width < w || deck.height < up) deck = layer(Math.max(w, deck?.width || 0), Math.max(up, deck?.height || 0));
+    if (!deck || deck.width < w || deck.height < all) deck = layer(Math.max(w, deck?.width || 0), Math.max(all, deck?.height || 0));
     const q = deck.getContext('2d'); q.clearRect(0, 0, deck.width, deck.height);
-    tinted(steps, () => ART.ship(q, low ? 'mast' : d.kind, length, big ? Math.round(x) - left : half, up, k, aspect, t + d.length));
+    tinted(steps, () => ART.ship(q, low ? 'mast' : d.kind, length, big ? Math.round(x) - left : half, up, k, aspect, t + d.length, false, low ? 0 : away));
     if (!low && k > 0.3) for (let j = 0, deep = Math.min(up, 30 * k); j < deep * 0.6; j++) { // wird nach unten dünner und breiter gewellt
       if (j / (deep * 0.6) > BAYER[(j & 3) * 4 + 1] / 16 + 0.35) continue;
       g.globalAlpha = 0.5 * (1 - j / (deep * 0.7)); g.drawImage(deck, 0, up - 1 - Math.floor(j * 1.6), w, 1, left + Math.round(Math.sin(t * 2 + j * 0.8) * (0.6 + j * 0.08)), Math.round(base) + 1 + j, w, 1);
     }
     g.globalAlpha = 1;
-    return (to = g) => to.drawImage(deck, 0, 0, w, up, left, Math.round(base) - up, w, up);
+    return (to = g) => to.drawImage(deck, 0, 0, w, all, left, Math.round(base) - up, w, all);
   }
 
   // Sinkendes Schiff: Das Heck sackt weg, der Bug hebt sich. Dafür wird das Bild spaltenweise versetzt.
   let tilt = null;
-  function sinkingShip(g, W, H, d, x, base, k, aspect, t, age, steps) {
+  function sinkingShip(g, W, H, d, x, base, k, aspect, t, age, steps, away) {
     if (!tilt || tilt.width !== W || tilt.height !== H) tilt = layer(W, H);
     const q = tilt.getContext('2d'), dir = Math.sin(aspect * RAD), half = Math.max(Math.abs(dir), 0.15) * d.length * k / 2, slope = Math.min(1, age * 2) * 0.34 * dir;
-    q.clearRect(0, 0, W, H); tinted(steps, () => ART.ship(q, d.kind, d.length, x, base, k, aspect, t + d.length));
+    q.clearRect(0, 0, W, H); tinted(steps, () => ART.ship(q, d.kind, d.length, x, base, k, aspect, t + d.length, false, away));
     const drop = age * 34 * k, from = Math.max(0, Math.floor(x - half - 40 * k)), to = Math.min(W, Math.ceil(x + half + 40 * k));
     const wide = Math.min(8, Math.max(1, Math.floor(1 / Math.max(0.01, Math.abs(slope))))), top = Math.max(0, Math.floor(base - 75 * k)), high = Math.min(H, Math.ceil(base) + 2) - top;
     for (let i = from; i < to; i += wide) g.drawImage(tilt, i, top, wide, high, i, top + Math.round(drop - (i - x) * slope), wide, high);
@@ -1025,11 +1027,12 @@
         if (age > SIM.SINK_SECONDS) continue;
         const aspect = SIM.angleDiff(x.heading, brg), sx = toX(brg);
         if (hit && !clear(hit, th.d, sx, d.length * k * 0.6)) continue;
-        const steps = veil(day, SIM.clamp(th.d / 4500, 0, 1), !!s.arcade), show = age ? null : litAt(brg, () => afloat(g, W, d, x.low, sx, base, k, aspect, t, steps));
+        const steps = veil(day, SIM.clamp(th.d / 4500, 0, 1), !!s.arcade), show = age ? null : litAt(brg, () => afloat(g, W, d, x.low, sx, base, k, aspect, t, steps, th.d));
         g.save(); g.beginPath();
-        if (hit) open(g, hit, th.d, Math.round(base), -over.y); else g.rect(0, -over.y, W, Math.round(base) + over.y);
+        const floor = Math.round(base) + (age || x.low ? 0 : keelRoom(d, k, th.d));
+        if (hit) open(g, hit, th.d, floor, -over.y); else g.rect(0, -over.y, W, floor + over.y);
         g.clip();
-        if (age) litAt(brg, () => sinkingShip(g, W, H, d, sx, base, k, aspect, t, age / SIM.SINK_SECONDS, steps)); else { show(); if (mask && !hit) show(mask); }
+        if (age) litAt(brg, () => sinkingShip(g, W, H, d, sx, base, k, aspect, t, age / SIM.SINK_SECONDS, steps, th.d)); else { show(); if (mask && !hit) show(mask); }
         // Sucht ein Begleitboot im Dunkeln nach dir, leuchtet sein Scheinwerfer dorthin, wo es dich vermutet
         if (!age && !x.low && !s.arcade && day.stars > 0.3 && SIM.isEscort(x.id) && s.suspicion > 0.4 && s.lastKnown) searchlight(x.x, x.y, 17, SIM.bearing(x, s.lastKnown) + 13 * Math.sin(t * 0.55 + d.length + x.id.length * 2), Math.min(900, SIM.dist(x, s.lastKnown) + 120), 3.2, day.stars);
         g.restore();

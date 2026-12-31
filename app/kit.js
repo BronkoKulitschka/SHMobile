@@ -87,20 +87,21 @@
   };
 
   // Setzt ein Schiff zusammen, wie art.js es zeichnet: Plätze und Breiten in Schiffslängen, Höhen über der Wasserlinie.
+  // from: zu jedem Eintrag in parts Bauteil, Nummer darin und Platz. stays: so viele Einträge in rig sind Leinen, der Rest Ladebäume. Beides braucht solid.js
   // more: abweichende Angaben, etwa length für einen längeren Nachbau, und add: zusätzliche Teile
   function build(id, more = {}) {
-    const m = { ...FLEET[id], ...more }, L = m.length, p = { ...(m.navy ? NAVY : PAINT), ...m.paint }, parts = [], funnel = [], tops = [];
+    const m = { ...FLEET[id], ...more }, L = m.length, p = { ...(m.navy ? NAVY : PAINT), ...m.paint }, parts = [], from = [], funnel = [], tops = [];
     for (const [name, at, up = 0, ...rest] of [...m.parts, ...(more.add || [])]) {
       const list = KIT[name](p, ...rest);
       if (STACKS.has(name)) funnel.push(at);
       if (MASTS.has(name)) tops.push([at, m.deck + up + Math.max(...list.map((q) => q[2] + q[3])) - 1]);
-      for (const [dx, w, y, h, color, style = ''] of list) parts.push([at + dx / L, w / L, m.deck + up + y, h, color, style]);
+      list.forEach(([dx, w, y, h, color, style = ''], i) => { parts.push([at + dx / L, w / L, m.deck + up + y, h, color, style]); from.push([name, i, at]); });
     }
     // Leinen laufen vom Bug über alle Mastspitzen zum Heck
     const line = [[0.48, m.deck + 3], ...tops.sort((a, b) => b[0] - a[0]), [-0.48, m.deck + 2]], rig = line.slice(1).map((q, i) => [...line[i], ...q]);
     // Ladebäume: von jedem Lademast schräg nach oben über die Luken
     for (const [name, at, up = 0] of m.parts) if (name === 'cargoMast') for (const s of [-1, 1]) rig.push([at, m.deck + up + 3, at + (s * 8.5) / L, m.deck + up + 11]);
-    return { side: m.side, trim: m.trim, deck: m.deck, rust: m.rust, funnel, rig, parts };
+    return { side: m.side, trim: m.trim, deck: m.deck, rust: m.rust, funnel, rig, stays: line.length - 1, parts, from };
   }
   root.KIT = { PARTS: KIT, FLEET, build };
   if (typeof module !== 'undefined') module.exports = root.KIT;
