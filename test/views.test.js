@@ -68,3 +68,21 @@ test('Brücke: Das Fernglas nimmt man vom Turmrand, das Drehrad rastet auf jeder
   assert.equal(BRIDGE.tap(s, { x: p.x, y: p.y - 20 }, W, H, low, 0), middle); assert.equal(BRIDGE.tap(s, { x: p.x, y: p.y + 20 }, W, H, low, 0), low);
   s.boat.depth = 12; assert.equal(BRIDGE.down(s, p, W, H, 4), false, 'am Periskop gibt es das Rad nicht');
 });
+
+test('Land: Beim Schwenken wandert jede Spalte der Küste um ganze Bildpunkte, ohne Lücken oder Sprünge', () => {
+  for (const [W, zoom] of [[365, 1], [365, 8], [760, 1]]) {
+    const f = (W / 2 / Math.tan(21 * Math.PI / 180)) * zoom, runs = VIEWS.bandRuns(W, f);
+    let x = 0, last = runs[0].at - 1;
+    for (const q of runs) {
+      assert.equal(q.x, x, 'jede Bildspalte genau einmal'); x += q.n;
+      assert.ok(q.at - last <= 1 && q.at >= last, 'keine Peilung fehlt'); last = q.at + q.n - 1;
+    }
+    assert.equal(x, W);
+    assert.ok(runs.length < W * 0.08, `${runs.length} Stücke`);
+  }
+});
+
+test('Land: Neuzeichnen verteilt sich auf mehrere Bilder, bei schneller Bewegung auf weniger', () => {
+  assert.equal(VIEWS.share(13, 0), 4); assert.equal(VIEWS.share(13, 0.3), 5);
+  assert.equal(VIEWS.share(13, 0.6), 13); assert.equal(VIEWS.share(13, 9), 13);
+});

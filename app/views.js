@@ -667,7 +667,7 @@
     if (haze < 2 && p.foam) rect(g, x, horizon + 1, 1, haze ? 1 : 2, L.foam);
     // Nadelbäume auf dem Kamm
     if (p.tree >= 1 && haze < 2) rect(g, x, y - p.tree, 1, p.tree + 1, L.low);
-    if (ground) landForm(x, y, horizon, haze, p);
+    if (ground) landForm(x, y, horizon, p);
     rect(g, x, y, 1, h + 1, L.color); rect(g, x, y, 1, Math.max(1, h * 0.05), L.edge);
     if (h < 6) return;
     const fade = Math.ceil(h * 0.3); g.drawImage(fadeStrip(L.edge, fade), x & 3, 0, 1, fade, x, y, 1, fade);
@@ -683,11 +683,16 @@
   }
   // Normal Map für dieselbe Spalte. Steigt der Kamm nach rechts an, zeigt der Hang nach links. Von nahem wölben sich darauf Baumkronen, 9 m breit.
   // p.cell: Ort quer zum Blick in Kronenbreiten, p.crown: Kronenhöhe in Bildpunkten
-  let ground = null, slopes = [];
-  function landForm(x, y, horizon, haze, p) {
-    const q = slopes[haze] ||= { x: -9, h: 0, s: 0 }, near = q.x === x - 1, put = (top, high, nx, ny) => { if (high < 1) return; ground.fillStyle = RELIEF.tone(nx, ny); ground.fillRect(x, Math.round(top), 1, Math.round(high)); };
-    q.s = near ? q.s * 0.75 + SIM.clamp(p.h - q.h, -3, 3) * 0.25 : 0; q.x = x; q.h = p.h;
-    const lean = -q.s * 1.1, y2 = horizon - p.h2 + 1;
+  // p.lean: Neigung des Kamms, aus den Spalten links davon gemittelt
+  let ground = null;
+  function leaning(slopes, haze, i, h) {
+    const q = slopes[haze] ||= { i: -9, h: 0, s: 0 };
+    q.s = q.i === i - 1 ? q.s * 0.75 + SIM.clamp(h - q.h, -3, 3) * 0.25 : 0; q.i = i; q.h = h;
+    return -q.s * 1.1;
+  }
+  function landForm(x, y, horizon, p) {
+    const put = (top, high, nx, ny) => { if (high < 1) return; ground.fillStyle = RELIEF.tone(nx, ny); ground.fillRect(x, Math.round(top), 1, Math.round(high)); };
+    const { lean } = p, y2 = horizon - p.h2 + 1;
     if (p.tree >= 1) put(y - p.tree, p.tree, lean, 0.25);
     put(y, p.h * 0.25 + 1, lean, 0.65); put(y + p.h * 0.25, p.h * 0.75 + 1, lean, 0.4);
     if (p.h2 > 2) { put(y2, p.h2 * 0.2 + 1, lean, 0.7); put(y2 + p.h2 * 0.2, p.h2 * 0.8 + 1, lean * 0.6, 0.3); }
@@ -698,79 +703,138 @@
     if (p.face > 2) put(horizon - p.face + 1, p.face, (p.crack - 0.5) * 1.2, 0);
   }
   const shores = {};
-  function island(g, W, horizon, i, away, brg, half, f, low3, day) {
-    const toX = (a) => W / 2 + Math.tan(SIM.clamp(SIM.angleDiff(a, scope.bearing), -80, 80) * RAD) * f;
-    const near = Math.max(60, away), tall = (i.r * 0.13 / near) * f, haze = hazeAt(away);
+  // Beide Arten von Land liefern je Peilung (at, im Bogenmaß) eine Spalte { near, parts }. near: Abstand zum Ufer, Infinity ohne Land.
+  // parts: Stücke von hinten nach vorn, jedes mit haze und den Angaben für landColumn
+  function island(i, b, f, day) {
+    const full = Math.hypot(i.x - b.x, i.y - b.y), away = full - i.r, brg = SIM.bearing(b, i), half = Math.asin(Math.min(0.98, i.r / full)) / RAD;
+    const near = Math.max(60, away), tall = (i.r * 0.13 / near) * f, haze = hazeAt(away), none = { near: Infinity, parts: [] };
     const px = f / near, cells = Math.round(i.r / 9), wet = mix(LAND[haze].color, day.sea[1], 0.45);
-    for (let x = Math.max(0, Math.floor(toX(brg - half))); x < Math.min(W, toX(brg + half)); x++) {
-      const at = scope.bearing + Math.atan((x - W / 2) / f) / RAD, u = SIM.angleDiff(at, brg) / half;
-      if (Math.abs(u) >= 1) continue;
+    return (at) => {
+      const u = SIM.angleDiff(at / RAD, brg) / half;
+      if (Math.abs(u) >= 1) return none;
       const dome = tall * Math.pow(1 - u * u, 0.7), fine = 0.02 * Math.sin(u * 71 + i.seed) + 0.012 * Math.sin(u * 163);
       const h = Math.round(dome * (0.75 + 0.2 * Math.sin(u * 6 + i.seed) + 0.07 * Math.sin(u * 23 + i.seed * 3) + fine)), h2 = Math.round(dome * (0.42 + 0.14 * Math.sin(u * 9 + i.seed * 2) + 0.05 * Math.sin(u * 31 + i.seed) + fine));
-      if (h < 1) continue;
+      if (h < 1) return none;
       const cell = (u + 1) * cells, id = Math.floor(cell), v = hash(id + i.seed * 50), slim = 1 - Math.abs(cell - id - 0.5) * 1.8, rock = Math.sin(u * 11 + i.seed * 4) + 0.4 * Math.sin(u * 47 + i.seed);
-      landColumn(g, x, horizon, haze, low3, { h, h2, cell, crown: 9 * px, wet, foam: hash(Math.floor((u + 1) * cells * 0.7)) > 0.35,
+      return { near, parts: [{ haze, h, h2, cell, crown: 9 * px, wet, foam: hash(Math.floor((u + 1) * cells * 0.7)) > 0.35,
         tree: v > 0.45 ? (5 + v * 8) * px * slim : 0, bush: hash(id + i.seed * 90) > 0.5 ? (3 + v * 5) * px * slim : 0,
         roll: 0.55 + 0.1 * Math.sin(u * 37 + i.seed) + 0.1 * hash(Math.floor(cell * 2)), face: Math.round(Math.min(h2, h) * SIM.clamp((rock - 0.35) * 0.9, 0, 0.62)), crack: hash(id * 3 + i.seed),
-        chips: [0, 1, 2, 3].map((j) => (hash(id + j * 9) > 0.4 ? Math.sin(cell * 0.6 + j) * 2 : null)) });
-    }
+        chips: [0, 1, 2, 3].map((j) => (hash(id + j * 9) > 0.4 ? Math.sin(cell * 0.6 + j) * 2 : null)) }] };
+    };
   }
 
-  // Echte Küste: Für jede Bildspalte läuft ein Strahl übers Wasser, bis er auf Land trifft, und misst dort die Hügel.
-  // Dahinter kann weiteres Land aufragen, deshalb bis zu drei Stücke je Spalte. hit: Abstand zum nächsten Ufer, verdeckt Schiffe dahinter.
+  // Echte Küste: Für jede Spalte läuft ein Strahl übers Wasser, bis er auf Land trifft, und misst dort die Hügel.
+  // Dahinter kann weiteres Land aufragen, deshalb bis zu drei Stücke je Spalte. Ufer und Kamm werden zwischen den Messpunkten eingegrenzt,
+  // sonst zittert der Umriss, wenn sich das Boot bewegt.
   const hilly = (x, y) => 0.72 + 0.16 * Math.sin(x / 210 + y / 330) + 0.12 * Math.sin(y / 170 - x / 260) + 0.05 * Math.sin(x / 47 + y / 61) + 0.02 * Math.sin(x / 17 - y / 23);
   const heightAt = (x, y, inland) => 95 * (1 - Math.exp(-inland / 230)) * hilly(x, y);
-  function coastline(g, W, horizon, b, f, low3, day, far, hit) {
-    const spans = [];
-    for (let x = 0; x < W; x++) {
-      const at = scope.bearing * RAD + Math.atan((x - W / 2) / f), dx = Math.sin(at), dy = -Math.cos(at);
-      spans.length = 0; hit[x] = Infinity;
-      for (let s = 20; s < far && spans.length < 3;) {
-        const X = b.x + dx * s, Y = b.y + dy * s;
-        if (X < 0 || Y < 0 || X > WORLD.size || Y > WORLD.size) break;
-        const off = SIM.depthAt(X, Y) * 6;
-        if (off > 0) { s += Math.max(14, off * 0.95); continue; }
-        const span = { s, X, Y, top: 0, hill: 0, tx: X, ty: Y }, step = Math.max(18, s * 0.012);
-        let q = s, inland = 0;
+  function coastline(b, f, day, far) {
+    return (at) => {
+      const spans = [], dx = Math.sin(at), dy = -Math.cos(at);
+      for (let s = 20, last = 0, free = 0; s < far && spans.length < 3;) {
+        const off = SIM.depthAt(b.x + dx * s, b.y + dy * s) * 6;
+        if (b.x + dx * s < 0 || b.y + dy * s < 0 || b.x + dx * s > WORLD.size || b.y + dy * s > WORLD.size) break;
+        if (off > 0) { last = s; free = off; s += Math.max(14, off * 0.95); continue; }
+        if (free > 0) s = last + (s - last) * free / (free - off); // genau an der Uferlinie
+        const X = b.x + dx * s, Y = b.y + dy * s, step = Math.max(18, s * 0.012);
+        let q = s, inland = 0, before = 0, rose = 0, older = 0, top = 0, hill = 0, peak = s, left = 0, right = 0;
         for (; q < s + 1500; q += step) {
           const u = b.x + dx * q, v = b.y + dy * q; inland = -SIM.depthAt(u, v) * 6;
+          if (q === s) inland = Math.max(0, inland);
           if (inland < 0 || u < 0 || v < 0 || u > WORLD.size || v > WORLD.size) break;
           const rise = heightAt(u, v, inland) / Math.max(60, q);
-          if (rise > span.top) { span.top = rise; span.tx = u; span.ty = v; }
-          if (inland < 130) span.hill = Math.max(span.hill, rise);
+          if (rise > top) { top = rise; peak = q; left = rose; right = 0; } else if (peak === q - step) right = rise;
+          if (inland < 130) hill = Math.max(hill, rise); else if (before < 130) hill = Math.max(hill, rose + (rise - rose) * (130 - before) / (inland - before));
+          before = inland; rose = rise;
         }
-        spans.push(span);
+        if (left && right) peak += step * SIM.clamp((left - right) / (2 * (left - 2 * top + right) || -1), -0.5, 0.5); // Scheitel zwischen den Messpunkten
+        spans.push({ s, X, Y, top, hill, tx: b.x + dx * peak, ty: b.y + dy * peak });
         if (inland >= 0) break; // Hinter breitem Land ist nichts mehr zu sehen
-        s = q;
+        s = q; free = 0;
       }
-      if (spans.length) hit[x] = spans[0].s;
-      for (let n = spans.length - 1; n >= 0; n--) {
-        const { s, X, Y, top, hill, tx, ty } = spans[n], haze = hazeAt(s), px = f / Math.max(60, s), h = Math.max(1, Math.round(top * f)), h2 = Math.min(h, Math.round(hill * f * 0.8));
+      const parts = spans.map(({ s, X, Y, top, hill, tx, ty }, n) => {
+        const haze = hazeAt(s), px = f / Math.max(60, s), h = Math.max(1, Math.round(top * f)), h2 = Math.min(h, Math.round(hill * f * 0.8));
         // Bäume und Felsen hängen am Ort, nicht am Blick. Gezählt wird quer zur Blickrichtung, sonst würden sie breitgezogen.
         const cell = (Math.abs(dy) > Math.abs(dx) ? tx : ty) / 9, id = Math.floor(cell), v = hash(id), slim = 1 - Math.abs(cell - id - 0.5) * 1.8, foot = Math.floor(X / 12) + Math.floor(Y / 12) * 7, rock = Math.sin(X / 90 + Y / 130) + 0.4 * Math.sin(X / 31 - Y / 27);
-        landColumn(g, x, horizon, haze, low3, { h, h2, cell, crown: 9 * px, wet: n ? null : mix(LAND[haze].color, day.sea[1], 0.45), foam: !n && hash(foot) > 0.35,
+        return { haze, h, h2, cell, crown: 9 * px, wet: n ? null : mix(LAND[haze].color, day.sea[1], 0.45), foam: !n && hash(foot) > 0.35,
           tree: v > 0.45 ? (5 + v * 8) * px * slim : 0, bush: hash(id + 90) > 0.5 ? (3 + v * 5) * px * slim : 0,
           roll: 0.55 + 0.1 * Math.sin(X / 25 + Y / 31) + 0.1 * hash(foot), face: Math.round(h2 * SIM.clamp((rock - 0.35) * 0.9, 0, 0.62)), crack: hash(foot * 3),
-          chips: [0, 1, 2, 3].map((j) => (hash(foot + j * 9) > 0.4 ? Math.sin(cell * 0.6 + j) * 2 : null)) });
+          chips: [0, 1, 2, 3].map((j) => (hash(foot + j * 9) > 0.4 ? Math.sin(cell * 0.6 + j) * 2 : null)) };
+      });
+      return { near: spans.length ? spans[0].s : Infinity, parts: parts.reverse() };
+    };
+  }
+
+  // Zeichnet Land auf ein Band rund um den Betrachter und von dort ins Bild. Jede Spalte des Bandes gehört fest zu einer Peilung:
+  // Beim Schwenken verschiebt sich das Band um ganze Bildpunkte, Umriss und Bäume bleiben dabei gleich, und nur am Rand kommt Neues dazu.
+  // Fährt das Boot, entsteht über bis zu SPREAD Bilder verteilt ein zweites Band und löst das erste im Ganzen ab. So dauert kein Bild lange.
+  const SLOT = 32, SPREAD = 4;
+  // Wie viele von total Feldern sind in diesem Bild dran, wenn sich das Land um speed Bildpunkte je Bild verschiebt?
+  const share = (total, speed) => Math.ceil(total / SIM.clamp(Math.floor(1 / Math.max(0.01, speed)), 1, SPREAD));
+  // Welche Spalte des Bandes, gezählt ab der Blickmitte, gehört zu welcher Bildspalte? Stücke { x, n, at } mit je n Spalten ohne Lücke
+  function bandRuns(W, f) {
+    const runs = [];
+    for (let x = 0; x < W; x++) { const at = Math.round(Math.atan((x - W / 2) / f) * f), q = runs.at(-1); if (q && q.at + q.n === at) q.n++; else runs.push({ x, n: 1, at }); }
+    return runs;
+  }
+  const benches = {}; // Flächen, auf denen neue Felder nebeneinander entstehen und in einem Rutsch beleuchtet werden
+  // Zeichnet die Felder list auf das Band q. Ein Feld sind SLOT Spalten, das Band ist ein Ring aus shore.count Feldern
+  function paintBand(shore, q, list, scan) {
+    if (!list.length) return;
+    if (Object.keys(benches).length > 6) for (const id of Object.keys(benches)) delete benches[id]; // alte Fenstergrößen
+    const { high, top, low, count } = shore, room = list.length > SPREAD ? count : SPREAD, bench = benches[room + 'x' + high] ||= { c: layer(room * SLOT, high), form: layer(room * SLOT, high) };
+    const k = bench.c.getContext('2d'), m = bench.form.getContext('2d'), to = q.c.getContext('2d'), column = scan(q);
+    k.clearRect(0, 0, room * SLOT, high); m.clearRect(0, 0, room * SLOT, high); ground = q.lights.length ? m : null;
+    list.forEach((c, j) => {
+      const slopes = [], slot = q.slots[((c % count) + count) % count] = { c, hit: new Float32Array(SLOT), near: Infinity };
+      for (let n = ground ? -6 : 0; n < SLOT; n++) { // ein paar Spalten Anlauf, damit die Neigung am Feldrand passt
+        const i = c * SLOT + n, { near, parts } = column(i / shore.f);
+        for (const p of parts) { p.lean = leaning(slopes, p.haze, i, p.h); if (n >= 0) landColumn(k, j * SLOT + n, top, p.haze, low, p); }
+        if (n >= 0) { slot.hit[n] = near; slot.near = Math.min(slot.near, near); }
+      }
+    });
+    ground = null;
+    if (q.lights.length) RELIEF.bake(k, q.lights, { map: bench.form, ambient: 0.4, gain: 0.3 });
+    list.forEach((c, j) => { const at = ((c % count) + count) % count * SLOT; to.clearRect(at, 0, SLOT, high); to.drawImage(bench.c, j * SLOT, 0, SLOT, high, at, 0, SLOT, high); });
+  }
+  // away: Abstand zum nächsten Land, far: Sichtweite, scan(ort): liefert für diesen Ort des Bootes die Spalten, siehe island und coastline
+  function shoreImage(g, key, W, H, horizon, b, f, t, day, away, far, scan, mask) {
+    const shore = shores[key] ||= {}, id = [W, H, f, far].join();
+    if (shore.id !== id) {
+      const runs = bandRuns(W, f), low = Math.round(H * 0.1), top = Math.round(H / 2) + 8, first = runs[0].at, last = runs.at(-1).at + runs.at(-1).n, count = Math.ceil((last - first) / SLOT) + 2, high = top + 2 + low;
+      const band = () => ({ c: layer(count * SLOT, high), slots: [] });
+      Object.assign(shore, { id, f, runs, low, top, first, last, count, high, turn: scope.bearing, now: null, next: null, spare: [band(), band()], x: b.x, y: b.y, hit: new Float32Array(W), c: layer(W, high) });
+    }
+    const { high, top, low, count } = shore, held = (q, c) => q.slots[((c % count) + count) % count]?.c === c;
+    shore.turn += SIM.angleDiff(scope.bearing, shore.turn); // läuft über Nord hinweg weiter
+    const base = Math.round(shore.turn * RAD * f), want = [];
+    for (let c = Math.floor((base + shore.first) / SLOT); c * SLOT < base + shore.last; c++) want.push(c);
+    const lights = root.RELIEF?.ready() ? RELIEF.toward(skylights(day, H, f / scope.zoom), scope.bearing) : [], lit = JSON.stringify(lights) + day.step;
+    const start = () => Object.assign(shore.spare.pop(), { slots: [], x: b.x, y: b.y, lights, lit });
+    // So viele Bildpunkte verschiebt sich das nächste sichtbare Land auf dieser Strecke
+    const near = Math.max(60, away, Math.min(far, ...(shore.now?.slots || []).filter((q) => want.includes(q?.c)).map((q) => q.near)) / 2), shift = (p) => Math.hypot(b.x - p.x, b.y - p.y) * f / near;
+    const speed = shift(shore); shore.x = b.x; shore.y = b.y;
+    if (shore.now && shift(shore.now) > 8) { shore.spare.push(shore.now); shore.now = null; } // woanders, etwa nach einem Neustart
+    if (!shore.now) { if (shore.next) shore.spare.push(shore.next); shore.next = null; shore.now = start(); shore.shown = null; }
+    const gaps = want.filter((c) => !held(shore.now, c));
+    if (gaps.length) { paintBand(shore, shore.now, gaps, scan); shore.shown = null; }
+    if (!shore.next && (shift(shore.now) > 0.5 || shore.now.lit !== lit)) shore.next = start();
+    if (shore.next) {
+      paintBand(shore, shore.next, want.filter((c) => !held(shore.next, c)).slice(0, share(want.length, speed)), scan);
+      if (want.every((c) => held(shore.next, c))) { shore.spare.push(shore.now); shore.now = shore.next; shore.next = null; shore.shown = null; }
+    }
+    if (shore.shown !== base) {
+      shore.shown = base; const k = shore.c.getContext('2d'), size = count * SLOT; k.clearRect(0, 0, W, high);
+      for (const { x, n, at } of shore.runs) {
+        const from = (((base + at) % size) + size) % size, first = Math.min(n, size - from); // über das Ende des Rings hinweg in zwei Teilen
+        k.drawImage(shore.now.c, from, 0, first, high, x, 0, first, high); if (first < n) k.drawImage(shore.now.c, 0, 0, n - first, high, x + first, 0, n - first, high);
+        for (let j = 0; j < n; j++) { const i = (from + j) % size; shore.hit[x + j] = shore.now.slots[Math.floor(i / SLOT)].hit[i % SLOT]; }
       }
     }
-  }
-  // Zeichnet Land in seinen eigenen Puffer und von dort ins Bild. Neu gezeichnet wird nur, wenn sich der Blick um mehr als einen halben
-  // Bildpunkt ändert. away: Abstand zum nächsten Land
-  function shoreImage(g, key, W, H, horizon, b, f, t, day, away, paint, mask) {
-    const step = Math.max(60, away) / f / 2, id = [W, H, scope.bearing, scope.zoom, Math.round(b.x / step), Math.round(b.y / step), day.step].join();
-    const shore = shores[key] ||= { c: layer(1, 1) };
-    if (shore.id !== id) {
-      shore.id = id; shore.top = Math.round(H / 2) + 8; shore.low = Math.round(H * 0.1);
-      if (shore.c.width !== W || shore.c.height !== shore.top + 2 + shore.low) { shore.c.width = W; shore.c.height = shore.top + 2 + shore.low; }
-      const k = shore.c.getContext('2d'); k.clearRect(0, 0, W, shore.c.height);
-      const high = shore.c.height, lights = root.RELIEF?.ready() ? RELIEF.toward(skylights(day, H, f / scope.zoom), scope.bearing) : [];
-      if (lights.length) { shore.form = RELIEF.mold(W, high, shore.form); ground = shore.form.getContext('2d'); slopes = []; }
-      paint(k, shore); ground = null;
-      if (lights.length) RELIEF.bake(k, lights, { map: shore.form, ambient: 0.4, gain: 0.3 });
-    }
-    for (const q of [g, mask]) q?.drawImage(shore.c, 0, 0, W, shore.top + 2, 0, horizon - shore.top, W, shore.top + 2);
-    for (let j = 0; j < shore.low; j += 3) g.drawImage(shore.c, 0, shore.top + 2 + j, W, 3, Math.round(Math.sin(t * 1.6 + j * 0.7) * (1 + j * 0.06)), horizon + 2 + j, W, 3);
+    // Bildspalte für etwas, das fest an Land steht
+    shore.toX = (brg) => Math.round(W / 2 + Math.tan(SIM.clamp((Math.round((shore.turn + SIM.angleDiff(brg, shore.turn)) * RAD * f) - base) / f, -1.4, 1.4)) * f);
+    for (const q of [g, mask]) q?.drawImage(shore.c, 0, 0, W, top + 2, 0, horizon - top, W, top + 2);
+    for (let j = 0; j < low; j += 3) g.drawImage(shore.c, 0, top + 2 + j, W, 3, Math.round(Math.sin(t * 1.6 + j * 0.7) * (1 + j * 0.06)), horizon + 2 + j, W, 3);
     return shore;
   }
 
@@ -999,7 +1063,7 @@
 
     const range = SIM.sight(s), haze = 1 - (s.plan?.sight || 1), lights = [];
     // Auf Karten mit echter Küste zeichnet der Strahl alles Land auf einmal, auch zusätzliche Inseln
-    const hit = !WORLD.coast ? null : shoreImage(g, 'coast', W, H, horizon, b, f, t, day, Math.max(0, SIM.depthAt(b.x, b.y) * 6), (k, shore) => { shore.hit = new Float32Array(W); coastline(k, W, shore.top, b, f, shore.low, day, 8000 * (1 - haze), shore.hit); }, mask).hit;
+    const view = 8000 * (1 - haze), hit = !WORLD.coast ? null : shoreImage(g, 'coast', W, H, horizon, b, f, t, day, Math.max(0, SIM.depthAt(b.x, b.y) * 6), view, (at) => coastline(at, f, day, view), mask).hit;
     const things = (hit ? [] : WORLD.islands).map((i) => ({ isle: i, d: Math.hypot(i.x - b.x, i.y - b.y) - i.r }))
       .concat(s.ships.filter((x) => !x.veiled).map((x) => ({ ship: x, d: SIM.dist(x, b) })))
       .concat(((s.drill && SIM.drillOf(s).buoys) || []).map((x) => ({ buoy: x, d: SIM.dist(x, b) }))).sort((p, q) => q.d - p.d);
@@ -1012,12 +1076,12 @@
       if (th.isle) {
         const i = th.isle, full = Math.hypot(i.x - b.x, i.y - b.y), brg = SIM.bearing(b, i);
         const half = Math.asin(Math.min(0.98, i.r / full)) / RAD;
-        if (!inFront(brg, half) || th.d > 8000 * (1 - haze)) continue;
-        shoreImage(g, i.seed, W, H, horizon, b, f, t, day, th.d, (k, shore) => island(k, W, shore.top, i, th.d, brg, half, f, shore.low, day), mask);
+        if (!inFront(brg, half) || th.d > view) continue;
+        const shore = shoreImage(g, i.seed, W, H, horizon, b, f, t, day, th.d, view, (at) => island(i, at, f, day), mask);
         if (!WORLD.chart && i.name === WORLD.harbour.name && th.d < 6000) for (const q of TOWN) {
           const d = Math.hypot(q.x - b.x, q.y - b.y), k = f / Math.max(60, d), qb = SIM.bearing(b, q);
           if (!inFront(qb)) continue;
-          const x = Math.round(toX(qb)), y = Math.round(horizon - q.up * k), w = q.w * k, h = q.h * k;
+          const x = shore.toX(qb), y = Math.round(horizon - q.up * k), w = q.w * k, h = q.h * k;
           if (q.tower) {
             for (let j = 0; j < 4; j++) rect(g, x - w / 2, y - h + (j * h) / 4, w, h / 4 + 1, j % 2 ? C.red : C.bone);
             rect(g, x + w * 0.2, y - h, w * 0.3, h, '#00000033'); rect(g, x - w * 0.8, y - h - k, w * 1.6, k, C.ink); rect(g, x - w * 0.4, y - h - 5 * k, w * 0.8, 4 * k, Math.sin(t * 2) > 0.6 ? '#fff8e2' : C.lamp); rect(g, x - w * 0.6, y - h - 6.5 * k, w * 1.2, 1.5 * k, C.redDark);
@@ -1216,5 +1280,5 @@
     disc(g, x(o, 46), y(o, 46), 5, C.redDark); disc(g, x(o, 46), y(o, 46), 4, C.red); rect(g, x(o, 46) - 2, y(o, 46) - 2, 2, 2, '#e88a6c');
     marker(g, c, c, b.heading, C.ink, 27); marker(g, c, c, b.heading, C.sea2, 23); disc(g, c, c, 4, C.ink); disc(g, c, c, 3, C.lamp); rect(g, c - 1, c - 2, 2, 1, '#fff0bf');
   }
-  root.VIEWS = { sky, menu, control, berth, planOf, doors, travel, paper, landChanged, project, marker, ring, sea, look, dial, map, scope, bearingAt, unproject, mapScale, focal };
+  root.VIEWS = { sky, menu, control, berth, planOf, doors, travel, paper, landChanged, project, marker, ring, sea, look, dial, map, scope, bearingAt, bandRuns, share, unproject, mapScale, focal };
 })(globalThis);
