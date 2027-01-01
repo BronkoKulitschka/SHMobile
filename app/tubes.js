@@ -41,11 +41,11 @@
 
   // --- Aufteilung ---
   // Hochkant alles übereinander, quer steht das Pult rechts unter dem Menüknopf
-  function layout(W, H, n = 3) {
+  function layout(W, H, n = 3, u = root.SCREEN?.unit || 1) { // u: am Desktop sind die Bildpunkte feiner
     const wide = W > H * 1.4, top = H > 400 ? 66 : H < 225 ? 26 : 36, w = wide ? Math.round(W * 0.58) : W;
     const desk = wide ? { x: w, y: 54, w: W - w, h: H - 54 } : { x: 0, w: W, h: clamp(Math.round(H * 0.25), H < 225 ? 66 : 74, 124) };
     if (!wide) desk.y = H - desk.h;
-    const low = wide ? H : desk.y, room = low - top, r = Math.floor(clamp(Math.min(w / n / 2 - 8, (room * 0.52 - 42) / 2), 10, 40));
+    const low = wide ? H : desk.y, room = low - top, r = Math.floor(clamp(Math.min(w / n / 2 - 8, (room * 0.52 - 42) / 2), 10, 40 * u));
     const wall = { x: 3, y: top, w: w - 6, h: r * 2 + 42 }, cy = top + 20 + r;
     const tubes = Array.from({ length: n }, (_, i) => ({ x: Math.round(w * (i + 0.5) / n), y: cy, r }));
     const main = wall.y + wall.h + 11, valves = [0, 1, 2, 3].map((i) => ({ x: Math.round(w * (0.14 + i * 0.24)), y: main }));
@@ -53,9 +53,9 @@
     // Ist es zu niedrig für zwei Böden, liegen die Sorten nebeneinander
     const side = shelf.h < 28, rowH = side ? shelf.h : Math.floor(shelf.h / 2), half = Math.floor(shelf.w / 2);
     const rows = side ? { fast: { ...shelf, w: half }, quiet: { ...shelf, x: shelf.x + half, w: half } } : { fast: { ...shelf, h: rowH }, quiet: { ...shelf, y: shelf.y + rowH, h: rowH } };
-    const wheel = { x: Math.round(desk.x + desk.w * 0.29), y: Math.round(desk.y + (desk.h - 14) / 2) }; wheel.r = Math.floor(Math.min(desk.w * 0.2, (desk.h - 14) / 2 - 9, 40));
+    const wheel = { x: Math.round(desk.x + desk.w * 0.29), y: Math.round(desk.y + (desk.h - 14) / 2) }; wheel.r = Math.floor(Math.min(desk.w * 0.2, (desk.h - 14) / 2 - 9, 40 * u));
     const lever = { x: Math.round(desk.x + desk.w * 0.74), y0: desk.y + 14, y1: desk.y + desk.h - 28 };
-    return { wide, side, w, wall, tubes, main, valves, rail, shelf, rows, desk, wheel, lever, low, size: { w: side ? Math.max(48, half - 88) : Math.round(Math.min(170, w * 0.5)), h: clamp(Math.floor(rowH * 0.5), 7, 15) } };
+    return { wide, side, w, wall, tubes, main, valves, rail, shelf, rows, desk, wheel, lever, low, size: { w: side ? Math.max(48, half - 88) : Math.round(Math.min(170 * u, w * 0.5)), h: clamp(Math.floor(rowH * 0.5), 7, Math.round(15 * u)) } };
   }
   const plan = (s, W, H) => layout(W, H, s.bay.tubes.length);
 

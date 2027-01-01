@@ -23,12 +23,32 @@
     const { left, top, width, height } = el.getBoundingClientRect(), k = now.k;
     return { left: left / k, top: top / k, width: width / k, height: height / k, right: (left + width) / k, bottom: (top + height) / k };
   }
-  // Größe eines Bildpixels: etwa 360 Bildpixel in der Breite, am Desktop etwa 500, aber immer eine ganze Zahl echter Bildschirmpixel
-  function pixelSize({ width, height }, minHeight) {
+  // Größe eines Bildpixels: etwa 360 Bildpixel in der Breite, am Desktop etwa 760, aber immer eine ganze Zahl echter Bildschirmpixel
+  const COARSE = 500, FINE = 760, MENU = 860;
+  let slow = false;
+  function pixelSize({ width, height }, minHeight, across = !now.desktop ? 360 : slow ? COARSE : FINE) {
     const dpr = (root.devicePixelRatio || 1) * now.k;
-    return Math.max(1, Math.min(Math.round((width * dpr) / (now.desktop ? 500 : 360)), Math.floor((height * dpr) / minHeight))) / dpr;
+    return Math.max(1, Math.min(Math.round((width * dpr) / across), Math.floor((height * dpr) / minHeight))) / dpr;
   }
-  root.SCREEN = { plan, at, box, pixelSize, get desktop() { return now.desktop; }, onChange(act) { watchers.push(act); } };
+  // Vieles ist für etwa 500 Bildpixel gezeichnet. Um unit mal größer angelegt behält es am Desktop seine Größe, nur mit feineren Bildpunkten. Handys: 1
+  let unit = 1;
+  function measure(el, minHeight) {
+    const size = box(el), fine = pixelSize(size, minHeight);
+    unit = now.desktop ? pixelSize(size, minHeight, COARSE) / fine : 1;
+    return { ...size, scale: fine };
+  }
+  const menuSize = (size, minHeight) => pixelSize(size, minHeight, now.desktop && !slow ? MENU : undefined);
+  // Schafft der Rechner die feinen Bildpunkte nicht flüssig, gelten bis zum nächsten Start die groben.
+  // gap: Zeit seit dem letzten Bild in Sekunden. Einzelne Aussetzer und Pausen im Hintergrund zählen nicht
+  let sum = 0, count = 0;
+  function pace(gap) {
+    if (slow || !now.desktop || gap <= 0 || gap > 0.5) return;
+    sum += gap; count++;
+    if (sum < 4) return;
+    if (count / sum < 24) { slow = true; for (const act of watchers) act(); }
+    sum = count = 0;
+  }
+  root.SCREEN = { pace, menuSize, measure, get unit() { return unit; }, plan, at, box, pixelSize, get desktop() { return now.desktop; }, onChange(act) { watchers.push(act); } };
   if (typeof document !== 'undefined') { update(); root.addEventListener('resize', update); }
   if (typeof module !== 'undefined') module.exports = root.SCREEN;
 })(globalThis);

@@ -1,7 +1,7 @@
 // Brücke im Turm: das Schanzkleid ringsum, das Fernglas auf seinem Rand und das Drehrad für die Vergrößerung.
 // Der Turm gehört zum Boot. Beim Umsehen zieht er also vorbei wie das Vorschiff, nur das Fernglas bleibt in Reichweite.
 (function (root) {
-  const RAD = Math.PI / 180, TAKE = { w: 54, h: 46 }, WHEEL = { w: 38, h: 92, gap: 28 }; // gap: Bildpunkte je Raste
+  const RAD = Math.PI / 180, TAKE = { w: 54, h: 46 }, unit = () => root.SCREEN?.unit || 1, WHEEL = { get w() { return Math.round(38 * unit()); }, get h() { return Math.round(92 * unit()); }, get gap() { return Math.round(28 * unit()); } }; // gap: Bildpunkte je Raste
   const room = { top: 0 }; // Unterkante der Knöpfe am rechten Rand, gesetzt von main.js
   let grab = null, turn = 0, turnedAt = 0;
 
@@ -107,7 +107,7 @@
   function wheel(g, W, H, zoom, t) {
     const { rect, text, C } = ART, { x, y, w, h } = wheelAt(W, H), list = stops(), to = Math.max(0, list.indexOf(zoom)), dt = t - turnedAt, mid = y + Math.round(h / 2);
     turnedAt = t; turn = dt > 0 && dt < 0.3 ? turn + (to - turn) * Math.min(1, dt * 14) : to;
-    const band = 24, half = h / 2, round = (d) => Math.sin(d / half * 1.15) / Math.sin(1.15) * half; // Rundung: außen rücken die Striche zusammen
+    const n = (v) => Math.round(v * unit()), size = Math.round(2 * unit()), band = n(24), half = h / 2, round = (d) => Math.sin(d / half * 1.15) / Math.sin(1.15) * half; // Rundung: außen rücken die Striche zusammen
     rect(g, x - 2, y - 2, w + 4, h + 4, C.ink); rect(g, x - 1, y - 1, w + 2, h + 2, '#8a6226'); rect(g, x, y, band, h, '#f3e8cf'); rect(g, x + band, y, w - band, h, '#1c3a3f');
     for (let i = -12; i <= 12; i++) {
       const d = i * 7 + ((turn * WHEEL.gap) % 7); if (Math.abs(d) >= half) continue;
@@ -116,12 +116,12 @@
     }
     list.forEach((z, i) => {
       const d = (turn - i) * WHEEL.gap; if (Math.abs(d) >= half - 6) return;
-      const at = Math.round(mid + round(d)); if (at < y + 7 || at > y + h - 8) return;
-      text(g, String(z), x + 10, at - 4, '#2b2a22', 2); rect(g, x + band - 4, at, 4, 1, '#2b2a22');
+      const at = Math.round(mid + round(d)); if (at < y + n(7) || at > y + h - n(8)) return;
+      text(g, String(z), x + n(10), at - size * 2, '#2b2a22', size); rect(g, x + band - n(4), at, n(4), 1, '#2b2a22');
     });
-    [0.5, 0.3, 0.14].forEach((a, i) => { g.globalAlpha = a; rect(g, x, y + i * 6, w, 6, '#0a1214'); rect(g, x, y + h - (i + 1) * 6, w, 6, '#0a1214'); });
+    [0.5, 0.3, 0.14].forEach((a, i) => { g.globalAlpha = a; rect(g, x, y + i * n(6), w, n(6), '#0a1214'); rect(g, x, y + h - (i + 1) * n(6), w, n(6), '#0a1214'); });
     g.globalAlpha = 1; rect(g, x + band, y, 1, h, C.ink);
-    for (let i = 0; i < 5; i++) rect(g, x + band - 1 - i, mid - 4 + i, 1, 9 - i * 2, C.red);
+    for (let i = 0, a = n(5); i < a; i++) rect(g, x + band - 1 - i, mid - a + 1 + i, 1, (a - i) * 2 - 1, C.red);
   }
 
   // Anfassen: s Spielstand, p Finger, zoom jetzige Vergrößerung
