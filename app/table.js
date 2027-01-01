@@ -422,7 +422,9 @@
   }
 
   // Bilder der Werkzeuge für die Ablage, 26 × 26, als CSS-Variablen
+  let made = false;
   function icons() {
+    if (made) return; made = true; // erst beim ersten Blick auf den Tisch, das verkürzt den Spielstart
     const { layer, disc, line, rect, C: c } = ART;
     const draw = {
       angle(g) { disc(g, 12, 14, 10, '#7d5a24'); disc(g, 12, 14, 9, '#f7e9c0'); for (let n = 0; n < 12; n++) rect(g, 12 + Math.sin(n / 6 * Math.PI) * 7.4, 14 - Math.cos(n / 6 * Math.PI) * 7.4, 1, 1, n % 3 ? '#2b2a22' : c.red); poly(g, [[11, 13], [22, 1], [25, 4], [14, 16]], '#dcae55'); line(g, 11, 13, 22, 2, '#8a6226'); disc(g, 12, 14, 2, '#6f4a1e'); },

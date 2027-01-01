@@ -1,6 +1,15 @@
 // Eingabe, Anzeige und Spielschleife
 (function () {
-  const $ = (id) => document.getElementById(id);
+  const found = {};
+  const $ = (id) => (found[id] ||= document.getElementById(id));
+  // Schreibt nur, was sich geändert hat: Sonst rechnet der Browser Aussehen und Anordnung in jedem Bild neu
+  const styled = new WeakMap();
+  function style(el, name, value) {
+    let q = styled.get(el); if (!q) styled.set(el, q = {});
+    if (q[name] !== value) el.style[name] = q[name] = value;
+  }
+  function flag(el, name, on) { if (el[name] !== !!on) el[name] = !!on; }
+  function attr(el, name, value) { if (el.getAttribute(name) !== value) el.setAttribute(name, value); }
   const view = $('view'), g = view.getContext('2d'), dialG = $('dial').getContext('2d');
   const SAVE = 'nebelsund-spielstand-1', LOG = 'nebelsund-logbuch-1', LANG = 'nebelsund-sprache', DONE = 'nebelsund-uebungen', BOAT = 'nebelsund-boot', PATH = 'nebelsund-karriere', LEVEL = 'nebelsund-stufe', TEXT = 'nebelsund-schrift';
   const { T } = I18N;
@@ -43,7 +52,7 @@
       return el;
     }));
   }
-  const press = (host, value) => { for (const el of host.children) el.setAttribute('aria-pressed', String(el.dataset.value === String(value))); };
+  const press = (host, value) => { for (const el of host.children) attr(el, 'aria-pressed', String(el.dataset.value === String(value))); };
 
   buttons($('time'), [['1×', 1], ['5×', 5], ['20×', 20]], (v) => { rate = v; });
 
@@ -83,6 +92,7 @@
     if (name === 'look' && station !== 'look') VIEWS.scope.bearing = nearestContact() ?? game.boat.heading;
     station = name; $('game').dataset.station = name;
     if (atRadio()) messageUntil = 0; // „Nimm ihn im Funkraum auf“ hat sich damit erledigt
+    if (name === 'sea') TABLE.icons();
     $('overview').hidden = station === 'control'; $('doors').hidden = station !== 'control';
     resize(); tools();
   }
@@ -92,12 +102,12 @@
   function drawDoors() {
     const plan = VIEWS.planOf(game.boat.type), list = rooms(), calm = VIEWS.berth.calm + plan.cy, host = $('doors'), sizes = {};
     const px = (el, dx = 0, dy = 0) => ({ x: (el.offsetLeft + dx) / scale, y: (el.offsetTop + dy) / scale, w: el.offsetWidth / scale, h: el.offsetHeight / scale });
-    for (const el of host.children) { el.hidden = !list.some((d) => d.id === el.dataset.value); sizes[el.dataset.value] = { w: Math.ceil(el.offsetWidth / scale), h: Math.ceil(el.offsetHeight / scale) }; }
+    for (const el of host.children) { flag(el, 'hidden', !list.some((d) => d.id === el.dataset.value)); sizes[el.dataset.value] = { w: Math.ceil(el.offsetWidth / scale), h: Math.ceil(el.offsetHeight / scale) }; }
     const taken = [$('readout'), $('help'), $('pause'), ...[...$('bottom').children].map((el) => [el, $('bottom')]), ...[...$('tools').children].map((el) => [el, $('tools')])]
       .map((q) => (Array.isArray(q) ? px(q[0], q[1].offsetLeft, q[1].offsetTop) : px(q))).filter((q) => q.w);
     const signs = STATIONS.arrange(list.map((d) => ({ ...d, y: d.y - VIEWS.berth.y + VIEWS.berth.calm })), sizes, { left: 4, right: W - 4, top: 4, bottom: H - 4 }, taken, calm + (plan.surface ? plan.deck : -plan.r), calm + (plan.surface ? plan.keel : plan.r));
     VIEWS.doors(g, list, signs);
-    for (const el of host.children) { const i = list.findIndex((d) => d.id === el.dataset.value); if (i >= 0) { el.style.left = signs[i].x * scale + 'px'; el.style.top = signs[i].y * scale + 'px'; } }
+    for (const el of host.children) { const i = list.findIndex((d) => d.id === el.dataset.value); if (i >= 0) { style(el, 'left', signs[i].x * scale + 'px'); style(el, 'top', signs[i].y * scale + 'px'); } }
   }
   // Beim Öffnen gleich zum nächsten lohnenden Schiff schauen
   function nearestContact() {
@@ -186,10 +196,10 @@
   // Am Rad stellt er reihum die nächste Vergrößerung ein.
   $('glasses').addEventListener('click', () => { const { zoom } = VIEWS.scope, list = OPTICS.zooms(true); setZoom(zoom > 1 ? list[list.indexOf(zoom) + 1] || list[1] : lastZoom); refresh(); });
   function placeGlasses() {
-    const el = $('glasses'), { zoom, bearing } = VIEWS.scope; el.hidden = station !== 'look' || !BRIDGE.ready(game); if (el.hidden) return;
+    const el = $('glasses'), { zoom, bearing } = VIEWS.scope; flag(el, 'hidden', station !== 'look' || !BRIDGE.ready(game)); if (el.hidden) return;
     const q = zoom > 1 ? BRIDGE.wheelAt(W, H) : BRIDGE.takeAt(W, H, game, bearing), name = T(zoom > 1 ? 'glassesZoom' : 'glassesTake', { n: zoom });
-    Object.assign(el.style, { left: q.x * scale + 'px', top: q.y * scale + 'px', width: q.w * scale + 'px', height: q.h * scale + 'px' });
-    if (el.getAttribute('aria-label') !== name) el.setAttribute('aria-label', name);
+    for (const [side, v] of [['left', q.x], ['top', q.y], ['width', q.w], ['height', q.h]]) style(el, side, v * scale + 'px');
+    attr(el, 'aria-label', name);
   }
 
   // Kurs auf eine Peilung, gesetzt von Brücke oder Periskop aus. In der schnellen Arcade-Runde fährt das Boot immer mit voller Kraft.
@@ -466,22 +476,22 @@
   const ARROW = 28, BLOCKS = '#doors button, #tools button, #bottom > *, #pause, #help, #readout, #overview, #depth button';
   function point() {
     const arrow = $('pointer'), box = marked?.offsetWidth && running ? SCREEN.box(marked) : null;
-    arrow.hidden = !box;
-    if (!box) return;
+    if (!box) return flag(arrow, 'hidden', true);
     const home = SCREEN.box($('game')), x = box.left + box.width / 2 - ARROW / 2, y = box.top + box.height / 2 - ARROW / 2;
     const spots = [['down', x, box.top - ARROW - 14], ['right', box.left - ARROW - 14, y], ['left', box.right + 14, y], ['up', x, box.bottom + 14]];
     const blocks = [...document.querySelectorAll(BLOCKS)].filter((el) => el !== marked && el.offsetWidth).map(SCREEN.box);
     const free = ([, l, t]) => l >= home.left && l + ARROW <= home.right && t >= home.top && t + ARROW <= home.bottom && !blocks.some((q) => l < q.right && l + ARROW > q.left && t < q.bottom && t + ARROW > q.top);
     const spot = marked.closest('header') ? spots[3] : spots.find(free);
-    arrow.hidden = !spot;
+    flag(arrow, 'hidden', !spot);
     if (!spot) return;
-    arrow.className = spot[0]; arrow.style.left = Math.round(spot[1] - home.left) + 'px'; arrow.style.top = Math.round(spot[2] - home.top) + 'px';
+    if (arrow.className !== spot[0]) arrow.className = spot[0];
+    style(arrow, 'left', Math.round(spot[1] - home.left) + 'px'); style(arrow, 'top', Math.round(spot[2] - home.top) + 'px');
   }
   // Aktueller Schritt: hervorheben und bei reinen Erklärungen den Knopf „Weiter“ zeigen
   let marked = null;
   function guideStep() {
     const step = running ? stepOf() : null;
-    $('next').hidden = !step || !!step.done; $('show').hidden = !step?.show || waited < PATIENCE;
+    flag($('next'), 'hidden', !step || !!step.done); flag($('show'), 'hidden', !step?.show || waited < PATIENCE);
     $('game').classList.toggle('low', !!step?.low);
     const away = step?.view && step.view !== station, path = away ? (station === 'control' ? `#doors [data-value=${step.view}]` : '#overview') : step?.view === 'look' && !SIM.canLook(game) ? '#depth button:nth-child(2)' : step?.mark?.includes('closer') && SIM.isSurfaced(game) ? '#glasses' : step?.mark; // zu tief zum Hinausschauen
     let el = path ? document.querySelector(path) : null;
@@ -589,7 +599,9 @@
     if (!el) { el = document.createElement('span'); $('labels').append(el); labelPool.push(el); }
     labelCount++;
     if (el.textContent !== text) el.textContent = text;
-    el.className = cls; el.hidden = false; el.style.left = Math.round(x * scale) + 'px'; el.style.top = Math.round(y * scale) + 'px';
+    if (el.className !== cls) el.className = cls;
+    flag(el, 'hidden', false);
+    style(el, 'left', Math.round(x * scale) + 'px'); style(el, 'top', Math.round(y * scale) + 'px');
   }
   const set = (id, text) => { if ($(id).textContent !== text) $(id).textContent = text; };
   function refresh() {
@@ -600,9 +612,9 @@
     $('game').classList.toggle('radio', atRadio()); $('game').classList.toggle('wide', wide); $('game').classList.toggle('engine', !!desk()); $('game').classList.toggle('bay', atTubes());
     $('game').classList.toggle('arcade', !!game.arcade); $('game').classList.toggle('fast', fast());
     set('overview', T(!fast() ? 'toOverview' : station === 'look' ? 'fastMap' : SIM.isSurfaced(game) ? 'bridge' : 'periscope'));
-    $('game').classList.toggle('table', atTable()); $('takeCourse').hidden = !measuring() || reading();
+    $('game').classList.toggle('table', atTable()); flag($('takeCourse'), 'hidden', !measuring() || reading());
     $('game').classList.toggle('aiming', atTable() && !!TABLE.aim());
-    if (atTable()) for (const el of $('tools').children) if (['angle', 'span', 'pencil', 'eraser'].includes(el.dataset.value)) el.setAttribute('aria-pressed', String(TABLE.hand.tool === el.dataset.value));
+    if (atTable()) for (const el of $('tools').children) if (['angle', 'span', 'pencil', 'eraser'].includes(el.dataset.value)) attr(el, 'aria-pressed', String(TABLE.hand.tool === el.dataset.value));
     $('game').classList.toggle('glass', station === 'look' && VIEWS.scope.zoom > 1 && SIM.isSurfaced(game));
     if (game.arcade) { const n = game.arcade.clock; set('leftTime', `${Math.floor(n / 60)}:${String(n % 60).padStart(2, '0')}`); set('rank', T('arcRank', { n: game.arcade.rank, of: game.arcade.of })); }
     const steps = game.drill && SIM.drillOf(game).steps.length;
@@ -616,48 +628,48 @@
       const armed = !game.bay || SIM.tubeReady(game.bay.tubes[game.bay.pick]);
       const text = !game.ammo ? T('noTorpedo') : game.bay ? T(SIM.readyTubes(game) ? 'fire' : 'tubesEmpty') : game.reload > 0 ? T('reload', { n: Math.ceil(game.reload) }) : `${T('fire')} ${game.ammo}`;
       if (fire.textContent !== text) fire.textContent = text;
-      fire.disabled = game.reload > 0 || !game.ammo || !armed || !SIM.canShoot(game) || !!game.arcade?.down;
+      flag(fire, 'disabled', game.reload > 0 || !game.ammo || !armed || !SIM.canShoot(game) || !!game.arcade?.down);
     }
     for (const el of $('tools').querySelectorAll('[data-value^=tube]')) {
       const i = Number(el.dataset.value[4]), q = game.bay?.tubes[i], ready = SIM.tubeReady(q);
-      el.className = `${q?.kind || ''} ${ready ? 'ready' : q?.step ? 'busy' : ''}`; el.setAttribute('aria-pressed', String(game.bay?.pick === i));
-      const text = T('tubeAria', { n: i + 1, state: T(ready ? (q.kind === 'quiet' ? 'bayQuiet' : 'bayFast') : 'tubeNotReady') }); if (el.getAttribute('aria-label') !== text) el.setAttribute('aria-label', text);
+      const look = `${q?.kind || ''} ${ready ? 'ready' : q?.step ? 'busy' : ''}`; if (el.className !== look) el.className = look; attr(el, 'aria-pressed', String(game.bay?.pick === i));
+      const text = T('tubeAria', { n: i + 1, state: T(ready ? (q.kind === 'quiet' ? 'bayQuiet' : 'bayFast') : 'tubeNotReady') }); attr(el, 'aria-label', text);
     }
-    if (atTubes()) for (const el of $('tools').children) { const k = el.dataset.value, q = game.bay.tubes[TUBES.selected ?? 0]; el.disabled = k === 'takeOut' ? !q?.kind : q?.step !== 1 || !game.bay.rack[k.slice(5)]; }
+    if (atTubes()) for (const el of $('tools').children) { const k = el.dataset.value, q = game.bay.tubes[TUBES.selected ?? 0]; flag(el, 'disabled', k === 'takeOut' ? !q?.kind : q?.step !== 1 || !game.bay.rack[k.slice(5)]); }
     const course = $('tools').querySelector('[data-value=course]');
-    if (course) course.disabled = !SIM.canLook(game) || !!game.arcade?.down;
+    if (course) flag(course, 'disabled', !SIM.canLook(game) || !!game.arcade?.down);
     const bait = $('tools').querySelector('[data-value=decoy]');
     if (bait) {
       const text = `${T('decoy')} ${game.decoys}`;
       if (bait.textContent !== text) bait.textContent = text;
-      bait.disabled = !game.decoys || game.decoyWait > 0 || SIM.isSurfaced(game);
+      flag(bait, 'disabled', !game.decoys || game.decoyWait > 0 || SIM.isSurfaced(game));
     }
     const fixing = game.damage && !game.drill ? SIM.repairing(game) : null;
     for (const el of $('tools').querySelectorAll('[data-value^=fix_]')) {
       const k = el.dataset.value.slice(4), text = `${T('sys_' + k)} ${Math.round((1 - game.damage[k]) * 100)} %`;
       if (el.textContent !== text) el.textContent = text;
-      el.setAttribute('aria-pressed', String(k === fixing));
+      attr(el, 'aria-pressed', String(k === fixing));
     }
     const sonar = $('tools').querySelector('[data-value=sonar]');
     if (sonar && game.arcade) {
       const wait = game.arcade.sonar, text = wait ? T('sonarWait', { n: wait }) : T('sonar');
       if (sonar.textContent !== text) sonar.textContent = text;
-      sonar.disabled = !!wait || !!game.arcade.down;
+      flag(sonar, 'disabled', !!wait || !!game.arcade.down);
     }
     const plane = $('tools').querySelector('[data-value=plane]');
     if (plane && game.arcade) {
       const wait = game.planeWait, text = wait < 0 ? T('planeOut') : wait ? T('planeWait', { n: wait }) : T('plane');
       if (plane.textContent !== text) plane.textContent = text;
-      plane.disabled = !game.planeReady || !!game.arcade.down;
+      flag(plane, 'disabled', !game.planeReady || !!game.arcade.down);
     }
     if (ordersFor) {
       const wait = Math.ceil(game.bombReload), el = $('depth').firstChild, text = wait ? T('reload', { n: wait }) : game.bombs ? T('bomb') : T('noTorpedo');
       if (el.textContent !== text) el.textContent = text;
-      el.disabled = !!wait || !game.bombs || !!game.arcade?.down;
+      flag(el, 'disabled', !!wait || !game.bombs || !!game.arcade?.down);
     }
-    $('battery').style.width = (ordersFor ? b.hull / b.maxHull : b.battery) * 100 + '%';
-    $('alert').style.width = game.suspicion * 100 + '%'; $('alert').className = game.suspicion >= 0.4 ? 'hot' : '';
-    set('course', T('course', { a: deg(b.targetHeading) })); $('dial').setAttribute('aria-valuenow', Math.round(b.targetHeading) % 360);
+    const part = (v) => Math.round(v * 200) / 2 + '%'; // halbe Prozent sind feiner als ein Bildpunkt
+    style($('battery'), 'width', part(ordersFor ? b.hull / b.maxHull : b.battery)); style($('alert'), 'width', part(game.suspicion)); $('alert').classList.toggle('hot', game.suspicion >= 0.4);
+    set('course', T('course', { a: deg(b.targetHeading) })); attr($('dial'), 'aria-valuenow', String(Math.round(b.targetHeading) % 360));
     set('speedText', T('speed', { order: T('throttle' + b.throttle), v: I18N.number(Math.abs(b.speed), 1) }));
     set('depthText', ordersFor ? `${T('bombs')}: ${game.bombs}` : T('depth', { d: Math.round(b.depth) }) + (b.maxHull ? `, ${T('hull')} ${b.hull}/${b.maxHull}` : ''));
     let text = '';
@@ -679,6 +691,7 @@
     guideStep();
     if (performance.now() > messageUntil) set('message', game.drill && game.status === 'playing' ? T(`drill_${game.drill.id}_${game.drill.step}`) : ARCADE.note());
   }
+  let dialShown = ''; // Der Kompass steht meist still
   function draw() {
     const t = reduced.matches ? 0 : clock;
     if (MAPS.open) return MAPS.frame();
@@ -695,8 +708,9 @@
     placeGlasses();
     VIEWS[station](g, W, deskHeight(), game, t, label, 56 / scale);
     if (station === 'control') drawDoors();
-    for (let i = labelCount; i < labelPool.length; i++) labelPool[i].hidden = true;
-    VIEWS.dial(dialG, game);
+    for (let i = labelCount; i < labelPool.length; i++) flag(labelPool[i], 'hidden', true);
+    const b = game.boat, turned = [I18N.lang, Math.round(b.heading * 4), Math.round(b.targetHeading * 4)].join();
+    if (turned !== dialShown) { dialShown = turned; VIEWS.dial(dialG, game); }
   }
   // Was man in diesem Raum schon vor sich hat, muss niemand mehr melden
   // Die gemessene Entfernung soll in Übungen nicht gleich vom Lob verdeckt werden
@@ -745,13 +759,22 @@
     }).catch(() => {});
   }
   $('updateNow').addEventListener('click', () => location.reload());
-  let last = 0;
+  // So viele Millisekunden liegen mindestens zwischen zwei Bildern. Im Spiel nimmt das nur sehr schnellen Bildschirmen (120 Hz und mehr)
+  // jedes zweite Bild. Im Menü und hinter einer offenen Tafel bewegt sich nur Kulisse, da schonen weniger Bilder Akku und Wärme.
+  function spacing() {
+    if (game.arcade || MAPS.open) return 10;
+    return !$('sheet').hidden ? 60 : !$('menu').hidden ? 30 : 10;
+  }
+  let last = 0, seen = 0;
   function frame(now) {
-    const gap = (now - last) / 1000 || 0, real = Math.min(0.1, gap); BEAMS.frame((now - last) / 1000); last = now; SCREEN.pace(gap);
-    advance(real); SOUND.follow(running || game.arcade ? game : null, { station, bearing: VIEWS.scope.bearing, hydro: RADIO.hand.a, morse: receiving, menu: !$('menu').hidden });
-    // Das Erkennungsbuch verdeckt das Spiel, das dahinter steht. Ohne Neuzeichnen bleibt das Scrollen flüssig
-    if ($('sheet').hidden || $('sheet').className !== 'book') { refresh(); draw(); }
     requestAnimationFrame(frame);
+    SCREEN.pace((now - seen) / 1000); seen = now;
+    const rest = spacing(); if (now - last < rest) return;
+    const real = Math.min(0.1, (now - last) / 1000); if (rest < 30) BEAMS.frame((now - last) / 1000); last = now;
+    advance(real); SOUND.follow(running || game.arcade ? game : null, { station, bearing: VIEWS.scope.bearing, hydro: RADIO.hand.a, morse: receiving, menu: !$('menu').hidden });
+    // Erkennungsbuch und Arcade-Tafeln verdecken das Spiel. Ohne Neuzeichnen bleibt das Scrollen flüssig und in der Lobby der Akku geschont
+    const covered = ($('arcade') && !$('arcade').hidden) || (!$('sheet').hidden && $('sheet').className === 'book');
+    if (!covered) { refresh(); draw(); }
   }
 
   new ResizeObserver(resize).observe($('stage'));
@@ -769,8 +792,9 @@
   const MAPS = EDITOR.create({ sheet, showMenu, guarded, chooseBoat });
   const BOOK = SHIPBOOK.create({ sheet, resume, say, game: () => game });
   const BOARD = MISSIONBOARD.create({ sheet, afterChart: MAPS.after, chooseBoat, guarded, showMenu, readCareer, writeCareer: (c) => write(PATH, c), readLevel: () => { try { return JSON.parse(localStorage.getItem(LEVEL)); } catch { return null; } }, writeLevel: (n) => write(LEVEL, n) });
-  TABLE.icons(); $('sheet').hidden = true; resize(); resizeMenu(); open('control'); setLanguage(I18N.pick(savedLanguage(), navigator.language)); setBig(savedBig()); showMenu(); ARCADE.init(arcadeHooks); refresh();
-  requestAnimationFrame(frame);
+  $('sheet').hidden = true; resize(); resizeMenu(); open('control'); setLanguage(I18N.pick(savedLanguage(), navigator.language)); setBig(savedBig()); showMenu(); ARCADE.init(arcadeHooks); refresh();
+  requestAnimationFrame(() => setTimeout(() => requestAnimationFrame(frame))); // Erst die Knöpfe zeigen, dann das erste Bild berechnen
+  (window.requestIdleCallback || setTimeout)(TABLE.icons, { timeout: 4000 });
   // Nur auf einer eigenen Adresse, nicht eingebettet, als lokale Datei oder in der Android-App (die bringt alles mit)
   if ('serviceWorker' in navigator && !embedded && !inApp && location.protocol.startsWith('http')) keepFresh();
   window.NEBELSUND = { get game() { return game; }, open, advance, startDrill, back: goBack };

@@ -265,7 +265,11 @@
     for (let i = 0; i < 14; i++) { const q = (t * 0.16 + i / 14) % 1; g.globalAlpha = 0.8 * (1 - q); rect(g, x + 292 - q * 210 + 8 * hash(i), sea + 5 + q * 9 + hash(i + 6) * 3, 6 + 12 * hash(i + 1), 1, i % 2 ? C.foam : '#8fb8ac'); }
     g.globalAlpha = 1;
   }
-  // Kopfbild der Arcade-Tafeln, eingebunden in arcade.css
-  { const c = layer(360, 104); draw(c.getContext('2d'), 360, 104, 'duel', 2.4); document.documentElement.style.setProperty('--duel', `url(${c.toDataURL()})`); }
-  root.SCENES = { draw, bow, portrait, rank, medal, kinds: Object.keys(KINDS) };
+  // Kopfbild der Arcade-Tafeln, eingebunden in arcade.css. Es entsteht erst beim ersten Öffnen, sonst verzögert es jeden Spielstart
+  let made = false;
+  function banner() {
+    if (made) return; made = true;
+    const c = layer(360, 104); draw(c.getContext('2d'), 360, 104, 'duel', 2.4); document.documentElement.style.setProperty('--duel', `url(${c.toDataURL()})`);
+  }
+  root.SCENES = { draw, banner, bow, portrait, rank, medal, kinds: Object.keys(KINDS) };
 })(globalThis);

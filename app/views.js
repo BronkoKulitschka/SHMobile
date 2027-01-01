@@ -991,6 +991,8 @@
   function clear(hit, d, sx, half) { for (let x = Math.max(0, Math.floor(sx - half)); x <= Math.min(hit.length - 1, sx + half); x++) if (hit[x] > d) return true; return false; }
   // Alle Bildspalten, in denen kein Land näher ist als d
   function open(g, hit, d, height, top) { for (let x = 0, from = -1; x <= hit.length; x++) { const free = x < hit.length && hit[x] > d; if (free && from < 0) from = x; if (!free && from >= 0) { g.rect(from, top, x - from, height - top); from = -1; } } }
+  // Halbachsen des runden Bildes im Sehrohr
+  function scopeSize(W, H) { const r = (Math.min(W, H) / 2 - 6) * 1.25; return { rx: Math.min(W / 2 - 6, r), ry: Math.min(H / 2 - 6, r) }; }
   function look(g, W, H, s, t, label) {
     landChanged();
     const b = s.boat, surfaced = SIM.isSurfaced(s);
@@ -1009,6 +1011,9 @@
     W += over.x * 2;
     if (!canvas || canvas.width !== W || canvas.height !== high) canvas = layer(W, high);
     g = canvas.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, over.y);
+    // Sichtbare Zeilen: Den Rest verdecken Gehäuse, Fernglas oder Turm. Das Schwanken kommt auf beiden Seiten dazu
+    const lean = Math.abs(scope.sway.heave) + Math.abs(Math.tan(scope.sway.roll * RAD)) * wide / 2 + 2, round = glass ? BRIDGE.lens(wide, H).r : surfaced ? null : scopeSize(wide, H).ry;
+    const seen = [(round === null ? 0 : H / 2 - round) - lean, (round === null ? BRIDGE.lowest(H, Math.atan(wide / 2 / f) / RAD) : H / 2 + round) + lean];
     const mask = BEAMS.open('look', W, high, over.y); // was Sonne und Mond verdeckt
     // Für die Normal Maps zählt die Höhe ohne Vergrößerung, sonst änderte sich das Licht auf Schiffen beim Zoomen
     const daylight = skylights(day, H, f / scope.zoom), litAt = (brg, draw) => (root.RELIEF ? RELIEF.lit(RELIEF.toward(daylight, brg), draw) : draw());
@@ -1048,7 +1053,7 @@
     }
     const lamps = skylights(day, H, f);
     const shining = WATER.sea(g, 'look', W, H - horizon + over.y, horizon, t, day.sea, day.step, scope.zoom, -scope.bearing * RAD * f, SIM.swell(s), { f, bearing: scope.bearing, x: b.x, y: b.y,
-      lights: lamps });
+      rows: seen[1] - horizon, lights: lamps });
     if (!shining && day.sun > -0.3 && inFront(70)) glitter(g, toX(70), horizon + 2, horizon + H * 0.24, t, C.sun, 46);
     if (!shining && day.moon && inFront(110)) glitter(g, toX(110), horizon + 2, horizon + H * 0.24, t, '#dfe6f0', 34);
     if (surfaced) root.WAKE?.draw(g, s, { W, bottom: H + over.y, horizon, middle, f, bearing: scope.bearing });
@@ -1161,7 +1166,7 @@
     if (day.dim > 0.02) { g.globalAlpha = day.dim; rect(g, 0, -over.y, W, high, '#0b1430'); g.globalAlpha = 1; }
     if (mask) for (const [i, at, y, most] of [[0, 70, horizon - 5 - day.sun * H * 0.34, 0.75 - 0.22 * Math.max(0, day.sun)], [1, 110, horizon - day.moon * H * 0.3, 0.45]]) { // Strahlen von Sonne und Mond im Dunst
       const q = lamps[i], side = Math.abs(SIM.angleDiff(at, scope.bearing)); if (side > 65 || !q.power) continue;
-      BEAMS.sun(g, W, high, over.y, t, { x: toX(at), y: Math.min(y, horizon), horizon, reach: H * (0.46 + 0.3 * haze) * Math.sqrt(scope.zoom), color: i ? '#9db4e0' : mix(C.sun, day.sky[4], 0.35), power: q.power * most * Math.min(1, (65 - side) / 25) });
+      BEAMS.sun(g, W, high, over.y, t, { x: toX(at), y: Math.min(y, horizon), horizon, reach: H * (0.46 + 0.3 * haze) * Math.sqrt(scope.zoom), color: i ? '#9db4e0' : mix(C.sun, day.sky[4], 0.35), power: q.power * most * Math.min(1, (65 - side) / 25), seen });
     }
     for (const [x, y, k, c] of lights) { const r = SIM.clamp(k * 0.7, 1, 4); g.globalAlpha = 0.3; disc(g, x, y, r * 2.4 + 1, c); g.globalAlpha = 1; disc(g, x, y, r - 0.5, c); }
     // Vorhaltemarke für erfasste Schiffe. Außer im schnellen Stil und am Geschütz muss dafür auch die Entfernung gemessen sein
@@ -1198,7 +1203,7 @@
       });
     } else {
       g.drawImage(cached('mask', W, H, (k) => {
-        const r = Math.min(W, H) / 2 - 6, ry = Math.min(H / 2 - 6, r * 1.25), rx = Math.min(W / 2 - 6, r * 1.25);
+        const { rx, ry } = scopeSize(W, H);
         housing(k, W, H, (x, y) => { const v = Math.hypot((x - W / 2) / rx, (y - H / 2) / ry); return [(v - 1) * rx, v >= 1 ? 9 : (v - 0.955) / 0.06, x - W / 2, y - H / 2]; }, [C.red, C.redDark, C.redLight]);
         root.RELIEF?.bake(k, RELIEF.DAYLIGHT, { ambient: 0.34, gloss: 0.12 });
       }), 0, 0);

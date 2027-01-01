@@ -13,10 +13,21 @@
   // steps: [[Farbe, Anteil 0 bis 1], …]
   let tint = null;
   const GLOWS = new Set(['#ffd27a', '#fff0bf', '#ff7a5c', '#ff9a5c', '#fff8e2']);
-  const hue = (c) => (tint && c.length === 7 && !GLOWS.has(c) ? tint.reduce((a, [to, k]) => mix(a, to, k), c) : c);
+  const tints = new Map(); // je Farbstich die schon gemischten Farben, sonst kostet jeder Strich einer Farbe neu Rechenzeit
+  function hue(c) {
+    if (!tint) return c;
+    let to = tint.seen.get(c);
+    if (to === undefined) tint.seen.set(c, to = c.length === 7 && !GLOWS.has(c) ? tint.reduce((a, [b, k]) => mix(a, b, k), c) : c);
+    return to;
+  }
   function tinted(steps, draw) {
     const before = tint, list = steps.map(([to, k]) => [to, Math.round(k * 20) / 20]).filter((q) => q[1] > 0);
-    tint = list.length ? list : null;
+    if (!list.length) tint = null;
+    else {
+      const id = list.join('/');
+      if (!tints.has(id)) { if (tints.size > 60) tints.clear(); list.seen = new Map(); tints.set(id, list); }
+      tint = tints.get(id);
+    }
     try { draw(); } finally { tint = before; }
   }
   function rect(g, x, y, w, h, color) { g.fillStyle = tint ? hue(color) : color; g.fillRect(Math.round(x), Math.round(y), Math.max(1, Math.round(w)), Math.max(1, Math.round(h))); }
@@ -69,11 +80,17 @@
   // Winzige Schrift für Skalen und Seekarte, 5 Pixel hoch. Je Zeile ein Zeichen im 32er-System, N und W sind breiter
   const GLYPHS = { ' ': '00000', H: '55755', A: '25755', B: '65656', C: '34443', D: '65556', 0: '75557', 1: '26227', 2: '71747', 3: '71717', 4: '55711', 5: '74717', 6: '74757', 7: '71122', 8: '75757', 9: '75717', N: '9db99', O: '75557', E: '74647', S: '74717', W: 'hhlla', U: '55557', K: '55655', F: '74644', M: 'hrlhh' };
   const GLYPH_WIDTH = { N: 4, W: 5, M: 5 };
+  // Je Zeichen seine waagerechten Stücke [x, y, Länge]
+  const STROKES = Object.fromEntries(Object.entries(GLYPHS).map(([ch, rows]) => {
+    const wide = GLYPH_WIDTH[ch] || 3, list = [];
+    [...rows].forEach((row, j) => { for (let i = 0, from = -1; i <= wide; i++) { const on = i < wide && parseInt(row, 32) & (1 << (wide - 1 - i)); if (on && from < 0) from = i; if (!on && from >= 0) { list.push([from, j, i - from]); from = -1; } } });
+    return [ch, list];
+  }));
   function text(g, str, x, y, color, size = 1) {
     const wide = [...str].map((ch) => GLYPH_WIDTH[ch] || 3);
     x = Math.round(x - ((wide.reduce((a, b) => a + b + 1, 0) - 1) * size) / 2); y = Math.round(y); g.fillStyle = color;
     [...str].forEach((ch, n) => {
-      for (let j = 0; j < 5; j++) for (let i = 0; i < wide[n]; i++) if (parseInt(GLYPHS[ch][j], 32) & (1 << (wide[n] - 1 - i))) g.fillRect(x + i * size, y + j * size, size, size);
+      for (const [i, j, long] of STROKES[ch]) g.fillRect(x + i * size, y + j * size, long * size, size);
       x += (wide[n] + 1) * size;
     });
   }
@@ -110,15 +127,16 @@
   // Ein Ballen Rauch oder Gischt: Licht von links oben, ausgefranster Rand, löst sich mit age (0 bis 1) gerastert auf.
   // tones: [hell, mittel, dunkel]
   const SMOKE = ['#8a8296', '#5f5a6c', '#413e4e'], SOOT = ['#6a6472', '#45414e', '#2c2a35'], FIRE = ['#ffe9a8', '#ff9a5c', '#a5482f'], SPRAY = ['#fbf6e4', '#cfe3d2', '#8fb8ac'];
-  const puffs = new Map();
+  const puffs = new Map(); let puffed = 0; // Bildpunkte darin
   function puff(g, x, y, r, age, tones = SMOKE, seed = 0) {
     if (age >= 1 || r <= 0) return;
     r = r < 12 ? Math.round(r * 2) / 2 : Math.round(r / 3) * 3;
     if (r < 1.5) { if (hash(seed * 7 + 3) > age) rect(g, x, y, Math.max(1, r), Math.max(1, r), tones[1]); return; }
     const fade = Math.max(0, Math.floor(age * 8)), kind = Math.abs(Math.floor(seed)) % 3, list = tint ? tones.map(hue) : tones, id = `${r}/${fade}/${kind}/${list}`;
     if (!puffs.has(id)) {
-      if (puffs.size > 700) puffs.clear();
-      const size = Math.ceil(r * 2.4) + 2, c = layer(size, size), k = c.getContext('2d'), m = size / 2, img = k.createImageData(size, size), colors = list.map(rgb);
+      const size = Math.ceil(r * 2.4) + 2; puffed += size * size;
+      if (puffs.size > 700 || puffed > 4e6) { puffs.clear(); puffed = size * size; }
+      const c = layer(size, size), k = c.getContext('2d'), m = size / 2, img = k.createImageData(size, size), colors = list.map(rgb);
       for (let j = 0; j < size; j++) for (let i = 0; i < size; i++) {
         const dx = (i + 0.5 - m) / r, dy = (j + 0.5 - m) / r, a = Math.atan2(dy, dx), q = Math.hypot(dx, dy) / (0.9 + 0.12 * Math.sin(a * 3 + kind * 2) + 0.08 * Math.sin(a * 7 + kind * 4)), b = BAYER[(j & 3) * 4 + (i & 3)] / 16;
         if (q >= 1 || b < fade / 8 * (0.55 + 0.6 * q)) continue;

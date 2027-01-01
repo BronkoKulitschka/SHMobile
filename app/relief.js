@@ -8,7 +8,8 @@
 // Richtungen im Bild: x nach rechts, y nach oben, z zum Betrachter.
 // Licht: { x, y, z, color, power } mit r = Reichweite als Lampe an einem Bildpunkt (y nach unten, z = Abstand vor der Fläche), ohne r als ferne Richtung.
 (function (root) {
-  const MOST = 8, MARKS = 48, KEEP = 160, WARM = '#fff0d0';
+  const MOST = 8, MARKS = 48, WARM = '#fff0d0';
+  const KEEP = 160, ROOM = 6e6; // so viele fertige Lichtbilder bleiben höchstens liegen, und so viele Bildpunkte haben sie zusammen (24 MB)
   const DAYLIGHT = [{ x: -0.55, y: 0.6, z: 0.58, color: WARM, power: 0.8 }]; // Tafeln und Listen: Licht von links oben
   const VERTEX = '#version 300 es\nin vec2 at; void main() { gl_Position = vec4(at, 0., 1.); }';
   const FRAGMENT = `#version 300 es
@@ -23,6 +24,8 @@ uniform vec4 light[${MOST}];
 uniform vec3 lamp[${MOST}];
 uniform int marks;
 uniform vec4 mark[${MARKS}];   // flache und erhabene Stellen, siehe flat. Die letzte gilt
+uniform bool drawn;          // Die Stellen stehen fertig in plan. Das spart bei Räumen mit vielen Schildern die Suche je Bildpunkt
+uniform sampler2D plan;
 uniform float calm;          // Wie viel Lampenlicht helle flache Stellen bekommen, 0 lässt alles Flache unverändert
 out vec4 color;
 float bayer(ivec2 p) { p &= 3; int a = p.x ^ p.y; return float(((a & 1) << 3) | ((p.y & 1) << 2) | (a & 2) | ((p.y & 2) >> 1)) / 16. - .47; }
@@ -42,7 +45,7 @@ void main() {
   ivec2 cell = ivec2(int(gl_FragCoord.x), int(tall - gl_FragCoord.y));
   vec4 c = texelFetch(image, cell, 0);
   if (c.a < .5) { color = vec4(0.); return; }
-  vec3 n; bool even = isFlat(vec2(cell));
+  vec3 n; bool even = drawn ? texelFetch(plan, cell, 0).r > .5 : isFlat(vec2(cell));
   if (even && calm <= 0.) { color = vec4(0.); return; }
   if (even) n = vec3(0., 0., 1.);
   else if (derive) {
@@ -68,8 +71,8 @@ void main() {
 
   const browser = typeof document !== 'undefined';
   let gl = null, canvas = null, at = null, off = !browser, scratch = null, given = null, open = null;
-  let fixed = new WeakMap();
-  const cache = new Map(), NAMES = ['image', 'size', 'tall', 'derive', 'strength', 'ambient', 'gain', 'gloss', 'count', 'light', 'lamp', 'marks', 'mark', 'calm'];
+  let fixed = new WeakMap(), plans = new WeakMap();
+  const cache = new Map(), NAMES = ['image', 'size', 'tall', 'derive', 'strength', 'ambient', 'gain', 'gloss', 'count', 'light', 'lamp', 'marks', 'mark', 'calm', 'drawn', 'plan'];
   function build() {
     const program = gl.createProgram();
     for (const [type, text] of [[gl.VERTEX_SHADER, VERTEX], [gl.FRAGMENT_SHADER, FRAGMENT]]) { const s = gl.createShader(type); gl.shaderSource(s, text); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS) && !gl.isContextLost()) throw new Error(gl.getShaderInfoLog(s)); gl.attachShader(program, s); }
@@ -79,12 +82,38 @@ void main() {
     gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
     gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
     at = {}; for (const id of NAMES) at[id] = gl.getUniformLocation(program, id);
-    fixed = new WeakMap(); scratch = texture();
+    gl.uniform1i(at.plan, 1);
+    fixed = new WeakMap(); plans = new WeakMap(); scratch = texture();
   }
   function texture() {
     const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t);
     for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
     return t;
+  }
+  // Flache Stellen als Bild, 255 = flach, wie isFlat im Shader. Zeile für Zeile, das Letzte übermalt das Frühere
+  function planOf(marks, w, h) {
+    const out = new Uint8Array(w * h);
+    for (const [x, y, a, b] of marks) {
+      const r = Math.abs(a), high = Math.abs(b), on = a > 0 ? 255 : 0;
+      for (let j = Math.max(0, b ? y : y - r - 1), end = Math.min(h, b ? y + high : y + r + 2); j < end; j++) {
+        const half = b ? 0 : r * r + r - (j - y) ** 2; if (half < 0) continue;
+        const wide = Math.floor(Math.sqrt(half)), from = Math.max(0, b ? x : x - wide), to = Math.min(w, b ? x + r : x + wide + 1);
+        if (to > from) out.fill(on, j * w + from, j * w + to);
+      }
+    }
+    return out;
+  }
+  // Legt den Plan einer festen Liste auf die zweite Textur
+  function usePlan(marks, w, h) {
+    const q = plans.get(marks); gl.activeTexture(gl.TEXTURE1);
+    if (q?.w === w && q.h === h && q.n === marks.length) gl.bindTexture(gl.TEXTURE_2D, q.at);
+    else {
+      if (q) gl.deleteTexture(q.at);
+      const at = texture(); plans.set(marks, { at, w, h, n: marks.length });
+      for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, gl.NEAREST);
+      gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, w, h, 0, gl.RED, gl.UNSIGNED_BYTE, planOf(marks.slice(-MARKS), w, h)); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
+    }
+    gl.activeTexture(gl.TEXTURE0);
   }
   function ready() {
     if (off) return false;
@@ -111,7 +140,7 @@ void main() {
   }
 
   // Rechnet das Licht für die linke obere Ecke (w × h) von image aus. Danach steht es oben links in canvas.
-  function shine(image, w, h, lights, { derive = false, strength = 1, ambient = 0.42, gain = 0.3, gloss = 0, keep = false, marks = [], calm = 0.6 }) {
+  function shine(image, w, h, lights, { derive = false, strength = 1, ambient = 0.42, gain = 0.3, gloss = 0, keep = false, marks = [], calm = 0.6, still = false }) {
     if (w < 1 || h < 1 || !ready()) return false;
     if (canvas.width < w || canvas.height < h) { canvas.width = Math.max(canvas.width, w); canvas.height = Math.max(canvas.height, h); }
     const known = keep && fixed.get(image);
@@ -126,18 +155,21 @@ void main() {
       // Die Farbe des Lichts nur halb, sonst kippen die Farben der Pixelgrafik
       gl.uniform3fv(at.lamp, list.flatMap((q) => { const c = ART.rgb(q.color), m = (c[0] + c[1] + c[2]) / 3 || 1; return c.map((v) => (0.5 + 0.5 * v / m) * q.power); }));
     }
-    const spots = marks.slice(-MARKS); gl.uniform1i(at.marks, spots.length); gl.uniform1f(at.calm, calm); if (spots.length) gl.uniform4fv(at.mark, spots.flat());
+    const planned = still && marks.length > 0; if (planned) usePlan(marks, w, h);
+    const spots = planned ? [] : marks.slice(-MARKS); gl.uniform1i(at.drawn, planned ? 1 : 0); gl.uniform1i(at.marks, spots.length); gl.uniform1f(at.calm, calm); if (spots.length) gl.uniform4fv(at.mark, spots.flat());
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     return !!at && !gl.isContextLost();
   }
   function lay(g, from, w, h, x, y) { const before = g.globalCompositeOperation; g.globalCompositeOperation = 'hard-light'; g.drawImage(from, 0, 0, w, h, x, y, w, h); g.globalCompositeOperation = before; }
   const sign = (lights) => lights.map((q) => [q.x, q.y, q.z, q.power].map((v) => v.toFixed(2)) + (q.r || '') + q.color).join('|');
+  let kept = 0; // Bildpunkte in cache
   // Fertiges Licht aufheben, damit gleiche Bilder nicht jedes Mal neu berechnet werden
   function held(id, w, h, make) {
     let c = cache.get(id);
     if (c) { cache.delete(id); cache.set(id, c); return c; }
     if (!make()) return null;
-    if (cache.size >= KEEP) cache.delete(cache.keys().next().value);
+    kept += w * h;
+    for (const [old, q] of cache) { if (cache.size < KEEP && kept <= ROOM) break; cache.delete(old); kept -= q.width * q.height; } // das älteste zuerst
     c = ART.layer(w, h); c.getContext('2d').drawImage(canvas, 0, 0, w, h, 0, 0, w, h); cache.set(id, c);
     return c;
   }
@@ -158,6 +190,7 @@ void main() {
     if (c) lay(g, c, w, h, x, y);
   }
   // Beleuchtet einen ganzen Raum so, wie er gerade im Bild steht, mit allem Beweglichen. In jedem Bild neu
+  // still: options.marks bleibt dieselbe Liste
   function room(g, w, h, lights, options = {}) {
     w = Math.min(g.canvas.width, Math.round(w)); h = Math.min(g.canvas.height, Math.round(h));
     if (shine(g.canvas, w, h, lights, { derive: true, ambient: 0.38, gain: 0.3, gloss: 0.1, ...options })) lay(g, canvas, w, h, 0, 0);
@@ -221,5 +254,5 @@ void main() {
     });
   }
   const turned = (lights, turn) => { const a = turn * Math.PI / 180, s = Math.sin(a), c = Math.cos(a); return lights.map((q) => (q.r ? q : { ...q, x: q.x * c - q.z * s, z: q.x * s + q.z * c })); };
-  root.RELIEF = { DAYLIGHT, ready, tone, lit, get given() { return given; }, bake, stamp, room, flat, raised, mold, begin, end, face, hole, round, part, toward, turned };
+  root.RELIEF = { DAYLIGHT, planOf, ready, tone, lit, get given() { return given; }, bake, stamp, room, flat, raised, mold, begin, end, face, hole, round, part, toward, turned };
 })(globalThis);
