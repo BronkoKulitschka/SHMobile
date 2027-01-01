@@ -24,7 +24,7 @@
     down: 24, safe: 12, // Bordzeit bis zum neuen Boot und Schonzeit danach
     power: 3, // Batterie leert und lädt sich im Arcade-Modus schneller
     decoys: 2, hush: 0.5, // Köder je U-Boot. Solange einer läuft, hört man das Boot selbst nur auf den Bruchteil hush
-    // Sichtweite [Beobachter][Ziel]: aufgetaucht oder nur mit Periskop über Wasser
+    // Sichtweite [Beobachter][Ziel]: aufgetaucht oder nur mit Periskop über Wasser. Schiffe ohne Spieler sieht man durchs Periskop so weit wie von der Brücke
     sight: { surface: { surface: 3000, scope: 900 }, scope: { surface: 2200, scope: 600 } },
     lock: 1800,
     // Schaden in Rumpfpunkten (craft.js). Wasserbomben treffen nur getauchte Boote, näher dran richtet mehr an.
@@ -406,7 +406,7 @@
     if (arena.fast) return SIM.canLook(a) && SIM.canLook(b) && (SIM.isSurfaced(b) || SIM.dist(a.boat, b.boat) < arena.rules.scope) && SIM.lineClear(a.boat, b.boat);
     const eye = SIM.isSurfaced(a) ? 'surface' : a.boat.scopeUp ? 'scope' : null, target = SIM.isSurfaced(b) ? 'surface' : b.boat.scopeUp ? 'scope' : null;
     if (!eye || !target) return false;
-    const d = SIM.dist(a.boat, b.boat), see = RULES.sight[eye][target] * (target === 'surface' ? CRAFT.of(b.type).profile : 1);
+    const d = SIM.dist(a.boat, b.boat), see = RULES.sight[b.npc ? 'surface' : eye][target] * (target === 'surface' ? CRAFT.of(b.type).profile : 1);
     if (d >= see || !SIM.lineClear(a.boat, b.boat)) return false;
     return known || (eye === 'surface' && d < see * SIM.LOOKOUT.watch) || (Number.isFinite(a.look) && SIM.glimpse({ zoom: a.zoom }, SIM.angleDiff(SIM.bearing(a.boat, b.boat), a.look), d, see));
   }

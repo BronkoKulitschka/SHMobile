@@ -20,7 +20,8 @@
     { depth: 12 },
     { depth: 45 },
   ];
-  const RANGE = { bridge: 4500, scope: 3000, listen: 4000, record: 1800 };
+  // sight: So weit sieht man Schiffe, von der Brücke wie durchs Periskop, damit beim Tauchen keins verschwindet
+  const RANGE = { sight: 4500, listen: 4000, record: 1800 };
   // Reine Spielwerte, so gewählt, dass Vorhalten nötig ist und ein Schuss gut zu verfolgen bleibt
   const TORPEDO = { speed: 14, range: 2500, count: 6, reload: 12 };
   const GUN = { speed: 60, range: 1200 };
@@ -265,7 +266,7 @@
   }
   const night = (s) => { const p = (s.time % DAY) / DAY; return p > 0.2 && p < 0.62; };
   // Wie weit man selbst sieht: Nebel gilt überall, Dunkelheit stört nur den Blick von der Brücke
-  const sight = (s) => (isSurfaced(s) ? RANGE.bridge * (s.plan && !s.arcade && night(s) ? 0.8 : 1) : RANGE.scope) * (s.plan?.sight || 1);
+  const sight = (s) => RANGE.sight * (s.plan && !s.arcade && night(s) ? 0.8 : 1) * (s.plan?.sight || 1);
   const isSurfaced = (s) => s.boat.depth < 4;
   // Seegang: 0 ruhig, 1 bewegt, 2 stürmisch. Übungen und Arcade-Runden finden immer bei ruhiger See statt
   const swell = (s) => (!s.arcade && !s.drill && [1, 2].includes(s.plan?.swell) ? s.plan.swell : 0);

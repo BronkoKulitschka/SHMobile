@@ -184,7 +184,7 @@ test('Inseln verdecken die Sicht: kein Erfassen und kein Entdecken durch Land', 
   const ship = s.ships.find((x) => x.id === 'tanker');
   while (Math.abs(ship.x - isle.x) > 150) SIM.step(s, 0.25, null);
   place(s, isle.x, isle.y + 1300);
-  assert.ok(SIM.dist(s.boat, ship) < SIM.RANGE.bridge);
+  assert.ok(SIM.dist(s.boat, ship) < SIM.RANGE.sight);
   s.contacts = {};
   assert.equal(SIM.lineClear(s.boat, ship), false);
   const events = SIM.step(s, 0.01, { bearing: SIM.bearing(s.boat, ship) });
@@ -301,12 +301,20 @@ test('Schiffe entdeckt man selbst: Ohne hinzusehen bleibt das Schiff verborgen, 
 });
 
 test('Weit entfernte Schiffe sieht man nur vergrößert, nahe meldet auf der Brücke der Ausguck', () => {
-  const far = duel(2500), look = (s, view) => { for (let i = 0; i < 8; i++) SIM.step(s, 0.25, view); return !!s.contacts.frachter?.seen; };
+  const far = duel(3700), look = (s, view) => { for (let i = 0; i < 8; i++) SIM.step(s, 0.25, view); return !!s.contacts.frachter?.seen; };
   assert.equal(look(far, { bearing: 0, zoom: 1 }), false); assert.equal(look(far, { bearing: 15, zoom: 4 }), false, 'enger Ausschnitt');
   assert.equal(look(far, { bearing: 0, zoom: 2 }), false, 'dafür reicht 2× nicht'); assert.equal(look(far, { bearing: 3.5, zoom: 8 }), false, '8× zeigt noch weniger');
   assert.equal(look(far, { bearing: 0, zoom: 4 }), true);
-  assert.equal(look(duel(2000), { bearing: 0, zoom: 1 }), false); assert.equal(look(duel(2000), { bearing: 0, zoom: 2 }), true); assert.equal(look(duel(2500), { bearing: 1, zoom: 8 }), true);
+  assert.equal(look(duel(3000), { bearing: 0, zoom: 1 }), false); assert.equal(look(duel(3000), { bearing: 0, zoom: 2 }), true); assert.equal(look(duel(3700), { bearing: 1, zoom: 8 }), true);
   const near = duel(1500); Object.assign(near.boat, { depth: 0, depthOrder: 0 }); assert.equal(look(near, null), true);
+});
+
+test('Durchs Periskop sieht man Schiffe so weit wie von der Brücke, bei Tag, Nacht und Nebel', () => {
+  for (const [time, sight] of [[0, 1], [1440, 1], [0, 0.55]]) {
+    const s = duel(1000); s.time = time; s.plan.sight = sight;
+    const below = SIM.sight(s); Object.assign(s.boat, { depth: 0, depthOrder: 0 });
+    assert.equal(SIM.sight(s), below); assert.ok(below > 2000);
+  }
 });
 
 test('Torpedo zündet nur um die eingestellte Entfernung', () => {
@@ -352,7 +360,7 @@ test('Messung und Einstellung: Grenzen, Raste und alte Spielstände', () => {
 });
 
 test('Verfolgt wird nur ein Schiff, das der Spieler schon entdeckt hat', () => {
-  const s = SIM.newDrill('scope'); s.plan.sight = 0.55; s.ships = s.ships.filter((x) => x.id === 'frachter'); s.boat.scopeUp = true;
+  const s = SIM.newDrill('scope'); s.plan.sight = 0.35; s.ships = s.ships.filter((x) => x.id === 'frachter'); s.boat.scopeUp = true;
   const look = (zoom, n) => { for (let i = 0; i < n; i++) SIM.step(s, 0.25, { bearing: SIM.bearing(s.boat, s.ships[0]), zoom }); };
   look(1, 30); // im Nebel ohne Vergrößerung zu weit weg
   assert.equal(!!s.contacts.frachter?.seen, false); assert.equal(s.aim, null); assert.ok(!s.recorded.frachter);
