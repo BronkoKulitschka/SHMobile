@@ -98,9 +98,17 @@
     if (dt > 0 && dt < 5) way += dt * speed * 1.4; // größere Sprünge: neue Fahrt oder die Zentrale war nicht zu sehen
     return way;
   }
+  // Bauplan des Schnittbilds in Bildpunkten. Am Desktop ist das Boot doppelt so groß gezeichnet, k sagt wie viel
+  const plans = new Map();
+  function planOf(type) {
+    const plan = ART.planOf(type); if (!((root.SCREEN?.unit || 1) >= 1.5)) return plan;
+    const twice = (v) => (typeof v === 'number' ? v * 2 : Array.isArray(v) ? v.map(twice) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([id, q]) => [id, twice(q)])) : v);
+    if (!plans.has(plan)) plans.set(plan, { ...twice(plan), k: 2 });
+    return plans.get(plan);
+  }
   const berth = { x: 0, y: 0, calm: 0 }; // wo das Schnittbild zuletzt lag, calm: Höhe ohne Schaukeln
   function control(g, W, H, s, t) {
-    const water = Math.round(H * 0.36), b = s.boat, plan = ART.planOf(b.type), sunX = Math.round(W * 0.78), day = sky(s.time), sunY = water - 18 - day.sun * water * 0.45;
+    const water = Math.round(H * 0.36), b = s.boat, plan = planOf(b.type), size = plan.k || 1, sunX = Math.round(W * 0.78), day = sky(s.time), sunY = water - 18 - day.sun * water * 0.45;
     const deep = (c) => mix(c, '#0b1a2c', day.dim * 2.6);
     g.drawImage(cached('control', W, H, (k) => {
       gradient(k, 0, water, day.sky); stars(k, W, water * 0.9, day, 0);
@@ -127,7 +135,7 @@
       }
     }
     const bed = SIM.clamp(SIM.depthAt(b.x, b.y), 4, 90);
-    const deepest = H - water - 44, toY = (d) => water + (Math.min(d, 60) / 60) * deepest;
+    const deepest = H - water - 44 * size, toY = (d) => water + (Math.min(d, 60) / 60) * deepest;
     const floorY = bed < 60 ? toY(bed) + Math.max(48, plan.draft + 18) : H + 60;
     if (floorY - 20 < H) {
       const from = Math.floor(drift);
@@ -177,15 +185,20 @@
     const x0 = Math.round((W - plan.w) / 2), y0 = Math.round(toY(b.depth) - plan.water + bob);
     Object.assign(berth, { x: x0, y: y0, calm: Math.round(toY(b.depth) - plan.water) });
     if (mask) { // Lichtbahnen von Sonne oder Mond. Der Rumpf wirft seinen Schatten hinein
-      const shape = cached('hull', plan.w + 20, plan.h + 20, (k) => ART.boat(k, 10, 10, 0, false, 0, 1, b.type, b.color), b.type), night = day.sun <= -0.5;
+      const shape = cached('hull', plan.w + 20, plan.h + 20, (k) => { k.imageSmoothingEnabled = false; k.setTransform(size, 0, 0, size, 10, 10); ART.boat(k, 0, 0, 0, false, 0, 1, b.type, b.color); }, b.type), night = day.sun <= -0.5;
       mask.drawImage(shape, x0 - 10, y0 - 10);
       BEAMS.deep(g, W, H, water, t, { x: night ? W * 0.24 : sunX, high: (H - water) * 0.9, fade: (H - water) * 0.42, color: night ? '#8fb4d8' : mix('#a8e0c8', C.sun, 0.25), power: (night ? 0.3 * day.moon : 0.62 * SIM.clamp(0.75 + day.sun, 0.35, 1.2)) * (1 - 0.6 * day.rain) });
     }
     const moving = Math.abs(b.speed) > 0.2;
-    if (SIM.snorkeling(s)) ART.snorkel(g, x0, y0, b.type, water, t);
     // Auf Sehrohrtiefe fährt das Sehrohr so weit aus, dass es über die Wellen schaut
-    const mast = b.depth > 13 ? 0 : Math.max(ART.SCOPE_OUT, ART.SCOPE_OUT + y0 + plan.water + 12 - water - (plan.scope || 0));
-    const paintBoat = () => ART.boat(g, x0, y0, t, moving, mast, b.battery, b.type, b.color, s.suspicion || 0, b.maxHull ? 1 - b.hull / b.maxHull : 0, s.planeReady);
+    const mast = b.depth > 13 ? 0 : Math.max(ART.SCOPE_OUT, ART.SCOPE_OUT + 12 + (y0 + plan.water - water - (plan.scope || 0)) / size);
+    const paint = (k, x, y, surface) => { if (SIM.snorkeling(s)) ART.snorkel(k, x, y, b.type, surface, t); ART.boat(k, x, y, t, moving, mast, b.battery, b.type, b.color, s.suspicion || 0, b.maxHull ? 1 - b.hull / b.maxHull : 0, s.planeReady); };
+    const paintBoat = () => {
+      if (size === 1) return paint(g, x0, y0, water);
+      const more = 50, small = ART.planOf(b.type), image = () => FINE.twice('boat', small.w + more * 2, small.h + more * 2, (k) => paint(k, more, more, more + Math.round((water - y0) / 2)));
+      g.drawImage(root.RELIEF ? RELIEF.lit(null, image) : image(), x0 - more * 2, y0 - more * 2);
+      root.RELIEF?.stamp(g, 'boat2' + b.type + b.color, ART.drawnTwice(b.type, b.color), x0, y0, undefined, { ambient: 0.43, gain: 0.3, strength: 0.8, gloss: 0.08 });
+    };
     if (root.RELIEF) RELIEF.lit(boatLights(plan, day, b.depth, W, sunX, (s.suspicion || 0) >= 0.4 && Math.floor(t * 3) % 2 === 1), paintBoat); else paintBoat();
     if (!top && moving) for (let i = 0; i < 18; i++) {
       const k = (t * 0.6 + i / 18) % 1, r = 1 + (i % 3) * 0.7, x = x0 + 8 - k * 56, y = y0 + plan.cy - k * 18 + Math.sin(i * 5) * 9;
@@ -214,7 +227,7 @@
   function boatLights(plan, day, depth, W, sunX, alarm) {
     const reach = Math.round(Math.max(0.15, 1 - depth / 45) * (1 - 0.7 * day.rain) * 5) / 5, list = [];
     if (day.sun > -0.3) list.push({ x: (sunX - W / 2) / W * 1.6, y: 0.7, z: 0.45, color: C.sun, power: Math.min(1, day.sun + 0.6) * reach }); else if (day.moon) list.push({ x: -0.5, y: 0.7, z: 0.45, color: '#b9c6e8', power: 0.6 * reach });
-    for (const [, x, w, dy = 0] of plan.rooms) list.push({ x: plan.cx + x + w / 2, y: plan.cy + dy - 8, z: 9, r: Math.round(w * 0.55), color: alarm ? '#ff5a3c' : C.lamp, power: alarm ? 0.9 : 0.6 });
+    for (const [, x, w, dy = 0] of plan.rooms) list.push({ x: plan.cx + x + w / 2, y: plan.cy + dy - 8 * (plan.k || 1), z: 9 * (plan.k || 1), r: Math.round(w * 0.55), color: alarm ? '#ff5a3c' : C.lamp, power: alarm ? 0.9 : 0.6 });
     return list;
   }
   const ridges = new Map();
@@ -1203,5 +1216,5 @@
     disc(g, x(o, 46), y(o, 46), 5, C.redDark); disc(g, x(o, 46), y(o, 46), 4, C.red); rect(g, x(o, 46) - 2, y(o, 46) - 2, 2, 2, '#e88a6c');
     marker(g, c, c, b.heading, C.ink, 27); marker(g, c, c, b.heading, C.sea2, 23); disc(g, c, c, 4, C.ink); disc(g, c, c, 3, C.lamp); rect(g, c - 1, c - 2, 2, 1, '#fff0bf');
   }
-  root.VIEWS = { sky, menu, control, berth, doors, travel, paper, landChanged, project, marker, ring, sea, look, dial, map, scope, bearingAt, unproject, mapScale, focal };
+  root.VIEWS = { sky, menu, control, berth, planOf, doors, travel, paper, landChanged, project, marker, ring, sea, look, dial, map, scope, bearingAt, unproject, mapScale, focal };
 })(globalThis);

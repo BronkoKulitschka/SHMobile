@@ -243,6 +243,14 @@
     return layers.get(id);
   }
 
+  // Fester Teil des Schnittbilds doppelt so groß, für das Licht darauf
+  const doubled = new Map();
+  function drawnTwice(type, color) {
+    const c = drawn(type, color);
+    if (!doubled.has(c)) { const q = layer(c.width * 2, c.height * 2); q.getContext('2d').drawImage(FINE.twice('hull', c.width, c.height, (k) => k.drawImage(c, 0, 0)), 0, 0); doubled.set(c, q); }
+    return doubled.get(c);
+  }
+
   // Schnorchel hinten am Turm: reicht bis knapp über die Wasserlinie bei y = surface, oben bläst der Diesel ab
   function snorkel(g, ox, oy, type, surface, time) {
     const p = planOf(type), x = Math.round(ox) + p.cx + p.tower[0] + 4, foot = Math.round(oy) + p.cy - p.r + 9 - p.tower[2], top = Math.min(surface - 9, foot - 6);
@@ -361,5 +369,5 @@
     SHIPS[id] ||= craft(type, color);
     ship(g, id, length, x, y, w / length, 90, time);
   }
-  Object.assign(ART, { PLANS, SCOPE_OUT, BOAT: PLANS.standard, planOf, boat, snorkel, craft, icon, plane, planeTop, sailor, modelLength: (type) => modelOf(type).length });
+  Object.assign(ART, { PLANS, drawnTwice, SCOPE_OUT, BOAT: PLANS.standard, planOf, boat, snorkel, craft, icon, plane, planeTop, sailor, modelLength: (type) => modelOf(type).length });
 })(globalThis);

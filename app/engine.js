@@ -33,11 +33,12 @@
 
   // --- Aufteilung ---
   // Hochkant alles übereinander, quer steht die Bedienung rechts unter dem Menüknopf
+  const unit = () => root.SCREEN?.unit || 1; // am Desktop sind die Bildpunkte feiner
   function layout(W, H) {
     const wide = W > H * 1.4, top = H > 400 ? 66 : 36;
     const left = wide ? Math.round(W * 0.5) : W, desk = wide ? { x: left, y: 54, w: W - left, h: H - 54 } : { x: 0, h: clamp(Math.round(H * 0.38), 112, 180), w: W };
     if (!wide) desk.y = H - desk.h;
-    const low = wide ? H : desk.y, dials = { x: 0, y: top, w: wide || H > 400 ? left : W - 66, /* neben dem Menüknopf */ h: clamp(Math.round(H * 0.2), 50, 88) };
+    const low = wide ? H : desk.y, dials = { x: 0, y: top, w: wide || H > 400 ? left : W - 66, /* neben dem Menüknopf */ h: clamp(Math.round(H * 0.2), 50, 88 * unit()) };
     const hall = { x: 0, y: dials.y + dials.h, w: left, h: low - dials.y - dials.h };
     // Bedienung: links der Telegraf, daneben zwei Räder und darunter zwei Hebel
     const tw = Math.round(desk.w * 0.36), cw = (desk.w - tw - 6) / 2, ch = Math.round((desk.h - 6) * 0.56), lh = desk.h - 6 - ch;
@@ -50,7 +51,7 @@
   const slot = (q) => ({ ...q, x0: Math.round(q.x + 16), x1: Math.round(q.x + q.w - 14), cy: Math.round(q.y + (q.h - 14) / 2 + 4) });
   // Wo Diesel, Kupplung, E-Maschine und Schalttafel im Raum stehen
   function machines(h) {
-    const floor = h.y + h.h - 8, shaft = floor - Math.round(clamp(h.h * 0.17, 10, 28)), tall = Math.round(clamp(h.h * 0.78, 44, 150));
+    const floor = h.y + h.h - 8, shaft = floor - Math.round(clamp(h.h * 0.17, 10, 28)), tall = Math.round(clamp(h.h * 0.78, 44, 150 * unit()));
     const diesel = { x: h.x + 8, w: Math.round(h.w * 0.58), y: floor - tall, h: tall };
     const motor = { x: Math.round(h.x + h.w * 0.71), w: Math.round(h.w * 0.25), h: Math.round(tall * 0.48) }; motor.y = floor - motor.h;
     const by = diesel.y - 2, board = { x: motor.x - 4, y: by, w: motor.w + 8, h: Math.max(20, motor.y - by - 6) };

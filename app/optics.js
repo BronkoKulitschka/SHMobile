@@ -2,7 +2,7 @@
 // Zwei Linien liegen am Schiff im Fadenkreuz, eine an der Wasserlinie, eine so hoch, wie die Mastspitze in der eingestellten Entfernung wäre.
 // Der Spieler dreht, bis die obere die Mastspitze berührt. Um diese Entfernung herum zündet auch der nächste Torpedo.
 (function (root) {
-  const DRUM = { w: 54, h: 122, gap: 12 }; // gap: Bildpunkte je Raste
+  const unit = () => root.SCREEN?.unit || 1, DRUM = { get w() { return Math.round(54 * unit()); }, get h() { return Math.round(122 * unit()); }, get gap() { return Math.round(12 * unit()); } }; // gap: Bildpunkte je Raste, am Desktop feiner gezeichnet
   const FOOT = 24; // so hoch ist die Peilskala unten im Bild
   const TALL = 28.5; // mittlere Masthöhe in Metern, solange das Schiff nicht bestimmt ist. Damit liegt man höchstens 11 % daneben
   let grab = null; // id: Das Schiff, das beim Anfassen der Trommel im Fadenkreuz war, bleibt es bis zum Loslassen
@@ -74,20 +74,20 @@
 
   function drum(g, W, H, s) {
     if (!hasDrum(s)) return;
-    const { rect, text, C } = ART, { x, y, h } = drumAt(H), { w, gap } = DRUM, mid = Math.round(y + h / 2), { step, min, max } = SIM.FUSE;
+    const { rect, text, C } = ART, { x, y, h } = drumAt(H), { w, gap } = DRUM, mid = Math.round(y + h / 2), { step, min, max } = SIM.FUSE, u = unit(), n = (v) => Math.round(v * u), size = Math.round(2 * u);
     if (s.drill && lesson(s).steps[s.drill.step]?.drum && Math.floor(performance.now() / 500) % 2 === 0) rect(g, x - 5, y - 5, w + 10, h + 10, C.lamp); // Darum geht es gerade
     rect(g, x - 2, y - 2, w + 4, h + 4, C.ink); rect(g, x - 1, y - 1, w + 2, h + 2, '#8a6226'); rect(g, x, y, w, h, '#f3e8cf');
     for (let v = min; v <= max; v += step) {
       const at = Math.round(mid - ((v - s.setRange) / step) * gap);
       if (at < y + 3 || at > y + h - 4) continue;
       const main = v % 100 === 0;
-      rect(g, x + w - (main ? 12 : 7), at, main ? 12 : 7, 1, '#2b2a22');
-      if (main && at > y + 7 && at < y + h - 8) text(g, String(v), x + 20, at - 4, '#2b2a22', 2);
+      rect(g, x + w - n(main ? 12 : 7), at, n(main ? 12 : 7), size >> 1, '#2b2a22');
+      if (main && at > y + n(7) && at < y + h - n(8)) text(g, String(v), x + n(20), at - size * 2, '#2b2a22', size);
     }
     // Zu den Rändern dunkler, damit es rund aussieht
-    [0.5, 0.32, 0.16].forEach((a, i) => { g.globalAlpha = a; rect(g, x, y + i * 9, w, 9, '#1a0c0c'); rect(g, x, y + h - (i + 1) * 9, w, 9, '#1a0c0c'); });
+    [0.5, 0.32, 0.16].forEach((a, i) => { g.globalAlpha = a; rect(g, x, y + i * n(9), w, n(9), '#1a0c0c'); rect(g, x, y + h - (i + 1) * n(9), w, n(9), '#1a0c0c'); });
     g.globalAlpha = 1;
-    rect(g, x, mid, 3, 1, C.red); rect(g, x + w - 14, mid, 14, 1, C.red); for (let i = 0; i < 5; i++) rect(g, x + w - 1 + i - 4, mid - i, 1, i * 2 + 1, C.red);
+    rect(g, x, mid, 3, 1, C.red); rect(g, x + w - n(14), mid, n(14), 1, C.red); for (let i = 0, a = n(5); i < a; i++) rect(g, x + w - a + i, mid - i, 1, i * 2 + 1, C.red);
   }
 
   root.OPTICS = { zooms, fit, closer, pinch, down, move, up, tap, holds, nudge, hasDrum, drumAt, room, target, tall, rise, lines, drum };

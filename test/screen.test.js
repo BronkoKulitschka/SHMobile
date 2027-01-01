@@ -17,3 +17,10 @@ test('Hohe Fenster zeigen die Handy-Ansicht größer', () => {
   assert.deepEqual(plan(960, 1080), { desktop: false, k: 1.25 });
   assert.deepEqual(plan(768, 1024), { desktop: false, k: 1 });
 });
+
+test('Feine Bildpunkte nur am Desktop, immer ganze Bildschirmpixel', () => {
+  const { pixelSize, unit } = require('../app/screen.js');
+  assert.equal(pixelSize({ width: 360, height: 500 }, 180), 1);
+  assert.equal(pixelSize({ width: 1410, height: 1080 }, 180, 760), 2); assert.equal(pixelSize({ width: 1026, height: 650 }, 180, 760), 1);
+  assert.equal(unit, 1);
+});

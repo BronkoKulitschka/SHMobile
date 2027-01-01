@@ -20,7 +20,7 @@
     for (const kind of station.at) {
       if (plan.spots?.[kind]) { const [x, y, w, h] = plan.spots[kind]; return { x, y, w, h, high: true }; }
       const room = plan.rooms.find((r) => r[0] === kind);
-      if (room) return { x: room[1], y: (room[3] || 0) - 12, w: room[2], h: 26, high: false };
+      if (room) return { x: room[1], y: (room[3] || 0) - 12 * (plan.k || 1), w: room[2], h: 26 * (plan.k || 1), high: false };
     }
     return null;
   }

@@ -88,9 +88,9 @@
   }
   $('overview').addEventListener('click', () => { open(!fast() ? 'control' : station === 'sea' ? 'look' : 'sea'); refresh(); });
   // Räume im Boot und ihre Schilder, für jedes Bild neu, weil das Boot steigt, sinkt und schaukelt
-  const rooms = () => STATIONS.doors(ART.planOf(game.boat.type), VIEWS.berth.x, VIEWS.berth.y);
+  const rooms = () => STATIONS.doors(VIEWS.planOf(game.boat.type), VIEWS.berth.x, VIEWS.berth.y);
   function drawDoors() {
-    const plan = ART.planOf(game.boat.type), list = rooms(), calm = VIEWS.berth.calm + plan.cy, host = $('doors'), sizes = {};
+    const plan = VIEWS.planOf(game.boat.type), list = rooms(), calm = VIEWS.berth.calm + plan.cy, host = $('doors'), sizes = {};
     const px = (el, dx = 0, dy = 0) => ({ x: (el.offsetLeft + dx) / scale, y: (el.offsetTop + dy) / scale, w: el.offsetWidth / scale, h: el.offsetHeight / scale });
     for (const el of host.children) { el.hidden = !list.some((d) => d.id === el.dataset.value); sizes[el.dataset.value] = { w: Math.ceil(el.offsetWidth / scale), h: Math.ceil(el.offsetHeight / scale) }; }
     const taken = [$('readout'), $('help'), $('pause'), ...[...$('bottom').children].map((el) => [el, $('bottom')]), ...[...$('tools').children].map((el) => [el, $('tools')])]
@@ -573,13 +573,12 @@
   const menuView = $('menuView'), menuG = menuView.getContext('2d');
   let menuW = 360, menuH = 640;
   function resizeMenu() {
-    const box = SCREEN.box($('game')), k = SCREEN.pixelSize(box, 320);
+    const box = SCREEN.box($('game')), k = SCREEN.menuSize(box, 320);
     menuW = Math.max(1, Math.ceil(box.width / k)); menuH = Math.max(1, Math.ceil(box.height / k));
     menuView.width = menuW; menuView.height = menuH; menuView.style.width = menuW * k + 'px'; menuView.style.height = menuH * k + 'px';
   }
   function resize() {
-    const box = SCREEN.box($('stage'));
-    scale = SCREEN.pixelSize(box, 180);
+    const box = SCREEN.measure($('stage'), 180); scale = box.scale;
     W = Math.max(1, Math.ceil(box.width / scale)); H = Math.max(1, Math.ceil(box.height / scale));
     if (view.width === W && view.height === H && view.style.width === W * scale + 'px') return; // sonst würde das Bild kurz leer
     view.width = W; view.height = H; view.style.width = W * scale + 'px'; view.style.height = H * scale + 'px';
@@ -748,7 +747,7 @@
   $('updateNow').addEventListener('click', () => location.reload());
   let last = 0;
   function frame(now) {
-    const real = Math.min(0.1, (now - last) / 1000 || 0); BEAMS.frame((now - last) / 1000); last = now;
+    const gap = (now - last) / 1000 || 0, real = Math.min(0.1, gap); BEAMS.frame((now - last) / 1000); last = now; SCREEN.pace(gap);
     advance(real); SOUND.follow(running || game.arcade ? game : null, { station, bearing: VIEWS.scope.bearing, hydro: RADIO.hand.a, morse: receiving, menu: !$('menu').hidden });
     // Das Erkennungsbuch verdeckt das Spiel, das dahinter steht. Ohne Neuzeichnen bleibt das Scrollen flüssig
     if ($('sheet').hidden || $('sheet').className !== 'book') { refresh(); draw(); }

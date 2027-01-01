@@ -102,6 +102,7 @@ Texte und Bilder für den Store liegen in `store/`, die Datenschutzerklärung in
 | `app/kit.js` | Baukasten für die Schiffe: gemeinsame Bauteile und je Schiff eine Teileliste |
 | `app/solid.js` | Schiffe in 3D (WebGL 2), zurzeit nur der Frachter in Periskop und Fernglas |
 | `app/relief.js` | Normal Maps und Licht für Schiffe, Boote, Wolken, Küste, Räume, Tisch und Menü (WebGL 2) |
+| `app/fine.js` | Verdoppelt Pixelgrafik für die feinere Desktop-Ansicht |
 | `app/fleet.js` | Schnittbilder und Modelle aller spielbaren Boote und Schiffe |
 | `app/scenes.js` | Szenenbilder, Porträts, Abzeichen und Symbole |
 | `app/normals.js` | Wasser mit Normal Maps auf der Grafikkarte (WebGL 2) |
@@ -158,6 +159,9 @@ Zum Lesen und Zeichnen der QR-Codes dienen [jsQR](https://github.com/cozmo/jsQR)
 
 Die Ansichten sind etwa 360 Bildpunkte breit. Jeder Bildpunkt ist eine ganze Zahl echter Bildschirmpixel groß,
 damit alle Kanten scharf bleiben (`pixelSize` in `app/screen.js`).
+
+Am Desktop sind es etwa 760, das Menü etwa 860. Was für das gröbere Raster gezeichnet ist, wird mit `SCREEN.unit` größer angelegt, das Schnittbild verdoppelt `app/fine.js`.
+Läuft das 4 Sekunden lang unter 24 Bildern pro Sekunde, schaltet das Spiel bis zum nächsten Start auf gröbere Bildpunkte.
 
 Ab 800 × 561 Pixeln im Querformat gilt die Desktop-Anordnung: Bild links, Bedienung rechts, Tafeln als Fenster in der Mitte. Die ganze Oberfläche
 wächst mit dem Fenster. Mausposition und Maße in `#game` deshalb immer über `SCREEN.at` und `SCREEN.box` holen. Die Tasten stehen in der Hilfe unter „Tastatur und Maus“.
