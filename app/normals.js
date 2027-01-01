@@ -130,19 +130,20 @@ void main() {
     const s = Math.sin(turn / 360 * TAU), c = Math.cos(turn / 360 * TAU), wrap = (v) => v - Math.floor(v);
     return [wrap((c * x - s * north) / tile), wrap((s * x + c * north + speed * t) / tile)];
   }
-  // eye: { f: Brennweite in Bildpunkten, bearing: Blick in Grad, x, y: Ort in m (y nach Süden), lights: [{ bearing, up: Höhe in Grad, color, power }] }
+  // eye: { f: Brennweite in Bildpunkten, bearing: Blick in Grad, x, y: Ort in m (y nach Süden), rows: so viele Zeilen von oben sind zu sehen, lights: [{ bearing, up: Höhe in Grad, color, power }] }
   function draw(g, W, h, y, t, colors, swell, eye) {
     if (W < 1 || h < 1 || !ready()) return false;
     if (canvas.width !== W || canvas.height !== h) { canvas.width = W; canvas.height = h; }
     const a = eye.bearing / 360 * TAU, lights = [0, 1].map((i) => eye.lights?.[i] || { bearing: 0, up: 0, color: '#000000', power: 0 });
-    gl.viewport(0, 0, W, h);
+    const rows = Math.min(h, Math.max(1, Math.ceil(eye.rows ?? h))); // Was Gehäuse oder Turm verdecken, muss niemand ausrechnen
+    gl.viewport(0, 0, W, h); gl.enable(gl.SCISSOR_TEST); gl.scissor(0, h - rows, W, rows);
     gl.uniform2f(at.size, W, h); gl.uniform2f(at.look, Math.sin(a), Math.cos(a)); gl.uniform1f(at.focal, eye.f); gl.uniform1f(at.turn, a); gl.uniform1f(at.time, t % 1000); gl.uniform1f(at.rough, swell);
     gl.uniform4fv(at.layer, LAYERS.flatMap((q) => [...drift(q, eye.x || 0, -(eye.y || 0), t), q[1], q[4] + q[5] * swell]));
     gl.uniform3fv(at.tone, colors.flatMap(unit)); gl.uniform3fv(at.lamp, lights.flatMap((q) => unit(q.color)));
     gl.uniform4fv(at.light, lights.flatMap((q) => { const b = q.bearing / 360 * TAU, u = q.up / 360 * TAU; return [Math.sin(b) * Math.cos(u), Math.cos(b) * Math.cos(u), Math.sin(u), q.power]; }));
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     if (!at || gl.isContextLost()) return false;
-    g.drawImage(canvas, 0, y);
+    g.drawImage(canvas, 0, 0, W, rows, 0, y, W, rows);
     return true;
   }
   root.NORMALS = { SIZE, LAYERS, map, drift, draw };

@@ -133,10 +133,12 @@ void main() {
     g.save(); g.globalAlpha = 1; g.globalCompositeOperation = 'screen'; g.drawImage(canvas, 0, canvas.height - h, w, h, x, y, w, h); g.restore();
     return true;
   }
-  // Sonne oder Mond bei (x, y). Vorher muss open() die Maske angelegt haben. reach: Reichweite im Dunst in Bildpunkten, horizon: Bildzeile des Horizonts
-  function sun(g, W, H, top, t, { x, y, horizon, reach, color, power }) {
+  // Sonne oder Mond bei (x, y). Vorher muss open() die Maske angelegt haben. reach: Reichweite im Dunst in Bildpunkten, horizon: Bildzeile des Horizonts,
+  // seen: [erste, letzte] Bildzeile, die zu sehen ist
+  function sun(g, W, H, top, t, { x, y, horizon, reach, color, power, seen = [-top, H - top] }) {
     if (!pace.on || !ready()) return false;
-    return paint(g, 'sun', [0, -top, W, H], W, H, t, color, power, top, (at) => gl.uniform4f(at.lamp, x, y + top, reach, horizon + top));
+    const from = Math.max(-top, Math.floor(seen[0])), to = Math.min(H - top, Math.ceil(seen[1]));
+    return paint(g, 'sun', [0, from, W, to - from], W, H, t, color, power, top, (at) => gl.uniform4f(at.lamp, x, y + top, reach, horizon + top));
   }
   // Lichtbahnen ab der Oberfläche water. x, high: Ort des Lichts darüber, fade: Tiefe in Bildpunkten, nach der es deutlich schwächer ist
   function deep(g, W, H, water, t, { x, high, fade, color, power }) {

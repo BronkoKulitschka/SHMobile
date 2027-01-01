@@ -9,10 +9,12 @@
   const smooth = (v) => { const q = Math.min(1, Math.max(0, v)); return q * q * (3 - 2 * q); };
   // Oberkante des Schanzkleids in Bildpunkten. rel: Richtung zum Bug, off: Abstand von der Blickmitte, beides in Grad.
   // Der Turm ist längs etwas gestreckt, vorn steht der Rand als Windabweiser höher.
+  const dropOf = (H) => H / 2 - Math.min(68, Math.max(42, H * 0.24));
   function rim(H, rel, off) {
-    const drop = H / 2 - Math.min(68, Math.max(42, H * 0.24));
-    return Math.round(H / 2 + drop * 1.03 / ((1 + 0.03 * Math.cos(2 * rel * RAD)) * Math.cos(off * RAD)) - 5 * smooth((58 - Math.abs(rel)) / 22));
+    return Math.round(H / 2 + dropOf(H) * 1.03 / ((1 + 0.03 * Math.cos(2 * rel * RAD)) * Math.cos(off * RAD)) - 5 * smooth((58 - Math.abs(rel)) / 22));
   }
+  // Tiefer liegt die Oberkante in keiner Richtung. off: Winkel von der Blickmitte zum Bildrand
+  const lowest = (H, off) => Math.ceil(H / 2 + dropOf(H) * 1.03 / (0.97 * Math.cos(off * RAD))) + 1;
   // Bis hierher reicht das eigene Deck, darunter verdeckt es das Schanzkleid
   const deckAt = (H) => rim(H, 0, 0) + 12;
   const STANDS = [163, 199]; // Sehrohrböcke hinter dem Wachstand
@@ -144,6 +146,6 @@
     return within(p, q, 7) ? list[SIM.clamp(list.indexOf(zoom) + (p.y < q.y + q.h / 2 ? 1 : -1), 0, list.length - 1)] : null;
   }
 
-  root.BRIDGE = { room, rim, deckAt, tower, ready, inHand, takeAt, glasses, lens, wheelAt, wheel, down, move, up, holds, tap };
+  root.BRIDGE = { room, rim, lowest, deckAt, tower, ready, inHand, takeAt, glasses, lens, wheelAt, wheel, down, move, up, holds, tap };
   if (typeof module !== 'undefined') module.exports = root.BRIDGE;
 })(globalThis);

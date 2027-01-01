@@ -110,7 +110,7 @@
   // Lampenlicht für einen ganzen Raum. room: das feste Hintergrundbild mit seinen Lampen, more: weitere Lichter
   function lamplight(g, W, H, room, t, more = []) {
     const lamps = room.lamps || [{ x: W * 0.4, y: H * 0.08 }], reach = Math.max(W, H) * 0.42;
-    root.RELIEF?.room(g, W, H, [...lamps.map((q, i) => ({ x: q.x + Math.sin(t * 0.8 + i) * 5, y: q.y, z: 46, r: reach, color: C.lamp, power: (0.75 + 0.05 * Math.sin(t * 7 + i * 3)) / Math.sqrt(lamps.length) })), ...more], { marks: room.marks });
+    root.RELIEF?.room(g, W, H, [...lamps.map((q, i) => ({ x: q.x + Math.sin(t * 0.8 + i) * 5, y: q.y, z: 46, r: reach, color: C.lamp, power: (0.75 + 0.05 * Math.sin(t * 7 + i * 3)) / Math.sqrt(lamps.length) })), ...more], { marks: room.marks, still: true });
   }
   const WALL = '#4a4f5e', STEEL = '#8d9a94', CASE = '#2f3b3c', BRASS = '#c08a3e';
   const screw = (g, x, y) => { disc(g, x, y, 2, '#1b2426'); rect(g, x - 1, y - 1, 2, 2, STEEL); rect(g, x, y, 1, 1, '#1b2426'); };

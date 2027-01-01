@@ -567,8 +567,15 @@
     // Text aus world.js: entweder für alle Sprachen gleich oder { de, en }
     pickText(value) { return typeof value === 'string' ? value : value[I18N.lang]; },
     date(iso) { return new Date(iso + 'T00:00:00Z').toLocaleDateString(I18N.lang === 'de' ? 'de-DE' : 'en-GB', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'UTC' }); },
-    number(value, digits = 0) { return value.toLocaleString(I18N.lang === 'de' ? 'de-DE' : 'en-GB', { minimumFractionDigits: digits, maximumFractionDigits: digits }); },
+    number(value, digits = 0) { return format(digits).format(value); },
   };
+  // Zahlenformate nur einmal anlegen: toLocaleString baut sie bei jedem Aufruf neu, und die Anzeige ruft das in jedem Bild auf
+  const formats = new Map();
+  function format(digits) {
+    const id = I18N.lang + digits;
+    if (!formats.has(id)) formats.set(id, new Intl.NumberFormat(I18N.lang === 'de' ? 'de-DE' : 'en-GB', { minimumFractionDigits: digits, maximumFractionDigits: digits }));
+    return formats.get(id);
+  }
   root.I18N = I18N;
   if (typeof module !== 'undefined') module.exports = I18N;
 })(globalThis);

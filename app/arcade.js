@@ -26,6 +26,7 @@
   const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
   const paragraph = (text, className = '') => el('p', { textContent: text, className });
   function show(id, title, content, actions) {
+    SCENES.banner();
     screen = id;
     const box = el('div', {}, el('h1', { id: 'arcadeTitle', textContent: title }), ...content,
       el('div', { className: 'actions' }, ...actions.map(([text, act]) => { const b = el('button', { type: 'button', textContent: text }); b.addEventListener('click', act); return b; })));

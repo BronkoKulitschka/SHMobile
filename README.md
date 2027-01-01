@@ -119,14 +119,13 @@ Texte und Bilder für den Store liegen in `store/`, die Datenschutzerklärung in
 | `app/radio.js` | Funkraum: Funksprüche, Horchgerät mit Handrad |
 | `app/engine.js` | Maschinenraum: Anzeigen, Diesel und E-Maschine, Bedienung, Lecks und Sicherungen |
 | `app/tubes.js` | Torpedoraum: Rohre, Gestell, Kettenzug, Handrad und Fluthebel |
-| `app/sound.js` | Alle Geräusche, im Code erzeugt |
+| `app/sound.js` | Alle Geräusche, im Code erzeugt, ohne Tondateien |
 | `app/net.js` | Direkte Verbindung zwischen Handys, Inhalt der QR-Codes |
 | `app/meet.js` | Raumcode: Vermittlung über PeerJS |
 | `app/arena.js` | Regeln der Arcade-Runde |
 | `app/arcade.js`, `app/arcade.css` | Arcade: QR-Codes, Lobby, Abgleich der Runde |
 | `vendor/` | Fremde Bibliotheken: QR-Codes lesen und zeichnen |
 | `app/soundscape.js` | Was wann zu hören ist, abgeleitet aus dem Spielzustand |
-| `app/sound.js` | Klangerzeugung im Browser, ohne Tondateien |
 | `app/picker.js` | Auswahl des Fahrzeugs |
 | `app/main.js` | Eingabe, Anzeige, Spielstand, Spielschleife |
 | `sw.js`, `manifest.webmanifest` | Installation und Offline-Betrieb |
@@ -162,6 +161,9 @@ damit alle Kanten scharf bleiben (`pixelSize` in `app/screen.js`).
 
 Am Desktop sind es etwa 760, das Menü etwa 860. Was für das gröbere Raster gezeichnet ist, wird mit `SCREEN.unit` größer angelegt, das Schnittbild verdoppelt `app/fine.js`.
 Läuft das 4 Sekunden lang unter 24 Bildern pro Sekunde, schaltet das Spiel bis zum nächsten Start auf gröbere Bildpunkte.
+
+Im Spiel zeichnet `frame` in `app/main.js` bis zu 60 bis 90 Bilder pro Sekunde, im Menü 30 und hinter offenen Tafeln etwa 15 (`spacing`). Das schont den Akku.
+In jedem Bild schreibt `refresh` nur Änderungen in die Seite, über `style`, `attr` und `flag`. Direkte Zuweisungen an dieser Stelle lassen den Browser alles neu anordnen.
 
 Ab 800 × 561 Pixeln im Querformat gilt die Desktop-Anordnung: Bild links, Bedienung rechts, Tafeln als Fenster in der Mitte. Die ganze Oberfläche
 wächst mit dem Fenster. Mausposition und Maße in `#game` deshalb immer über `SCREEN.at` und `SCREEN.box` holen. Die Tasten stehen in der Hilfe unter „Tastatur und Maus“.
